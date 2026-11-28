@@ -8,9 +8,12 @@ Every number traced. Every rule cited. Nothing guessed.
 
 [![CI](https://github.com/sumdocket/sumdocket/actions/workflows/ci.yml/badge.svg)](https://github.com/sumdocket/sumdocket/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/sumdocket/sumdocket.svg)](https://pkg.go.dev/github.com/sumdocket/sumdocket)
-[![Go Report Card](https://goreportcard.com/badge/github.com/sumdocket/sumdocket)](https://goreportcard.com/report/github.com/sumdocket/sumdocket)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+![Status](https://img.shields.io/badge/status-pre--release-orange)
 ![Go Version](https://img.shields.io/badge/go-1.27%2B-00ADD8.svg?logo=go)
+![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
+![Platforms](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-lightgrey)
+![Data](https://img.shields.io/badge/your%20data-local%20only-2ea44f)
 
 **Status: pre-release.** The v0.1 core engine is merged and green. Distributions, splits and the year summary are in active development. Not ready for real filings yet.
 
