@@ -79,17 +79,18 @@ func runFixture(dir string) error {
 	if err != nil {
 		return err
 	}
-	rates, err := readRates(dir, rateFiles)
-	if err != nil {
-		return err
-	}
 	wantJSON, jsonErr := os.ReadFile(filepath.Join(dir, "expected.json"))
 	wantCode, codeErr := os.ReadFile(filepath.Join(dir, "expected-error"))
 	if (jsonErr == nil) == (codeErr == nil) {
 		return errors.New("fixture needs exactly one of expected.json or expected-error")
 	}
 
-	res, runErr := run(filepath.Join(dir, "events.jsonl"), asOf, rates, summary)
+	// A refused rates file (a conflict, a bad format) counts as a run error.
+	var res any
+	rates, runErr := readRates(dir, rateFiles)
+	if runErr == nil {
+		res, runErr = run(filepath.Join(dir, "events.jsonl"), asOf, rates, summary)
+	}
 
 	if codeErr == nil {
 		want := strings.TrimSpace(string(wantCode))

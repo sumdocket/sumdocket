@@ -1,0 +1,155 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXU",
+      "units": "10",
+      "acb": "128.5",
+      "rows": [
+        {
+          "seq": 6,
+          "date": "2025-01-06",
+          "event": "buy",
+          "units_in": "10",
+          "units_out": "0",
+          "acb_delta": "143",
+          "units_after": "10",
+          "acb_after": "143",
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-01-06",
+            "observed_date": "2025-01-06",
+            "rate": "1.43",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "85e8c4720e93c5b61928e459517955e61d78ca757b169fde7d74a8e7dd2d8544"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD",
+            "R11.FX.TRANSLATED"
+          ]
+        },
+        {
+          "seq": 7,
+          "date": "2025-03-31",
+          "event": "return_of_capital",
+          "units_in": "0",
+          "units_out": "0",
+          "acb_delta": "-14.5",
+          "units_after": "10",
+          "acb_after": "128.5",
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-04-15",
+            "observed_date": "2025-04-15",
+            "rate": "1.45",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "85e8c4720e93c5b61928e459517955e61d78ca757b169fde7d74a8e7dd2d8544"
+          },
+          "status": "final",
+          "reasons": [
+            "R06.ROC.REDUCE",
+            "R11.FX.TRANSLATED",
+            "R11.FX.ROC_DATE_LIMITATION"
+          ]
+        }
+      ]
+    }
+  ],
+  "cash": [
+    {
+      "taxpayer": "T1",
+      "currency": "USD",
+      "units": "910",
+      "acb": "1184.5",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2024-12-31",
+          "event": "opening_foreign_cash",
+          "units_in": "1000",
+          "units_out": "0",
+          "acb_delta": "1300",
+          "units_after": "1000",
+          "acb_after": "1300",
+          "status": "final",
+          "reasons": [
+            "R11.CASH.ACQUIRED",
+            "R02.ACB.OPENING_ATTESTED"
+          ],
+          "note": "2024 statements; CAD cost recomputed from conversion confirmations"
+        },
+        {
+          "seq": 6,
+          "date": "2025-01-06",
+          "event": "buy",
+          "units_in": "0",
+          "units_out": "100",
+          "acb_delta": "-130",
+          "units_after": "900",
+          "acb_after": "1170",
+          "disposition": {
+            "proceeds": "143",
+            "outlays": "0",
+            "acb_allocated": "130",
+            "gain_loss": "13",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "13"
+          },
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-01-06",
+            "observed_date": "2025-01-06",
+            "rate": "1.43",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "85e8c4720e93c5b61928e459517955e61d78ca757b169fde7d74a8e7dd2d8544"
+          },
+          "status": "final",
+          "reasons": [
+            "R11.CASH.DISPOSED",
+            "R11.CASH.GAIN",
+            "R11.FX.TRANSLATED"
+          ]
+        },
+        {
+          "seq": 7,
+          "date": "2025-03-31",
+          "event": "return_of_capital",
+          "units_in": "10",
+          "units_out": "0",
+          "acb_delta": "14.5",
+          "units_after": "910",
+          "acb_after": "1184.5",
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-04-15",
+            "observed_date": "2025-04-15",
+            "rate": "1.45",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "85e8c4720e93c5b61928e459517955e61d78ca757b169fde7d74a8e7dd2d8544"
+          },
+          "status": "final",
+          "reasons": [
+            "R11.CASH.ACQUIRED",
+            "R11.FX.TRANSLATED"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

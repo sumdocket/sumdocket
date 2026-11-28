@@ -366,9 +366,16 @@ by hand from 05, not by the engine.
 | R13-07 | decision 0035 | business-classified security marked foreign property → E.R13.BUSINESS_PROPERTY; rest of summary present |
 | R13-08 | decision 0034 | `foreign_cash_transfer` from a `canada` to a `foreign` account raises the cost amount with no currency gain |
 
+**As built.** R11-16 and R11-17 are covered by R11-10 (net within ±$200, no line 6) and
+R11-09 (15199 = $1,600, 15300 = $100), so they are not separate fixtures. R11-20 is split
+into R11-20a and R11-20b. R13-06 to R13-08 (cash location, business property, transfers
+between locations) are engine tests in `engine/t1135_test.go`, together with the
+$249,999.99 case of R13-03 and the account-overdraw refusal (decision 0038).
+
 New error codes: E.R11.RATES_FILE_INVALID, E.R11.RATE_NOT_COVERED, E.R11.SERIES_MISSING,
 E.R11.RATE_CONFLICT, E.R11.RATE_GAP, E.R11.INSUFFICIENT_CASH,
-E.R13.SFP_UNDECLARED, E.R13.BUSINESS_PROPERTY.
+E.R13.SFP_UNDECLARED, E.R13.BUSINESS_PROPERTY; added while building: E.R11.BUSINESS_FOREIGN_CASH
+(decision 0037), E.R13.LOCATION_UNDECLARED and E.R13.ACCOUNT_OVERDRAWN (decision 0038).
 New reason codes: R11.FX.TRANSLATED, R11.FX.PRECEDING_DAY, R11.CASH.ACQUIRED,
 R11.CASH.DISPOSED, R11.CASH.GAIN, R11.CASH.LOSS, R11.EXCLUSION.APPLIED,
 R13.T1135.REQUIRED, R13.T1135.NOT_REQUIRED, R13.T1135.PART_B_REQUIRED,

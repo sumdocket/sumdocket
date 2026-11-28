@@ -1,0 +1,6 @@
+{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"S1","issuer":"Example Inc","class":"common","ticker":"EXU","currency":"USD"}
+{"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"opening_foreign_cash","account":"A1","date":"2024-12-31","currency":"USD","amount":"100","acb":"143","attestation":"2024 statements; CAD cost recomputed from conversion confirmations"}
+{"kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-07","settlement_date":"2025-02-07","quantity":"10","cost":"100","commission":"0","currency":"USD"}
