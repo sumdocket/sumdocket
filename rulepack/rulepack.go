@@ -17,6 +17,7 @@ import (
 
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
+	"github.com/sumdocket/sumdocket/money"
 )
 
 // shippedYears lists the tax years with a pack (decision 0013).
@@ -45,6 +46,19 @@ type Pack struct {
 	// disposition in the superficial-loss window, inclusive (ITA 54
 	// "superficial loss").
 	SuperficialLossWindowDays int
+	// InclusionRate is the fraction of a net capital gain that is taxable
+	// (ITA 38; 05 rule 12).
+	InclusionRate money.Quantity
+	// Schedule3 maps the share and fund totals to that year's Schedule 3
+	// lines, or is nil when the mapping is not yet verified (decision 0023).
+	Schedule3 *Schedule3Lines
+}
+
+// Schedule3Lines are the line numbers for "publicly traded shares, mutual
+// fund units ... and other shares" in one year's Schedule 3.
+type Schedule3Lines struct {
+	Proceeds   string // total proceeds of disposition
+	GainOrLoss string // total gain or loss
 }
 
 // pack builds the pack for year. It returns a new value on every call, so
@@ -53,7 +67,7 @@ func pack(year int) Pack {
 	// Parsing cannot fail: shippedYears are four-digit years.
 	from, _ := date.Parse(fmt.Sprintf("%d-01-01", year))
 	to, _ := date.Parse(fmt.Sprintf("%d-12-31", year))
-	return Pack{
+	p := Pack{
 		Key: Key{TaxYear: year, EffectiveFrom: from, EffectiveTo: to},
 		Rules: []Rule{
 			{1, "Classification precedes ACB", []cite.Code{cite.ClassCapital, cite.ClassBusinessExcluded}},
@@ -65,9 +79,26 @@ func pack(year int) Pack {
 			{6, "Return of capital and T3 box 42", []cite.Code{cite.ROCReduce, cite.ROCExcessGain, cite.ROCNegativeIncrease}},
 			{7, "Phantom/reinvested distributions and DRIPs", []cite.Code{cite.DistReinvested}},
 			{8, "Splits and consolidations", []cite.Code{cite.SplitUnits, cite.FractionDisposed}},
+			{12, "Inclusion rate", []cite.Code{cite.InclusionRate}},
+			{19, "Loss ledger", []cite.Code{cite.LossCarryover}},
+			{20, "Disposition reporting and records", []cite.Code{cite.ReportDispositions}},
 		},
 		SuperficialLossWindowDays: 30,
+		InclusionRate:             oneHalf, // 2025 and 2026 alike (05 rule 12)
 	}
+	if lines, ok := schedule3[year]; ok {
+		p.Schedule3 = &lines
+	}
+	return p
+}
+
+// oneHalf is the inclusion rate for 2020-2026 (05 rule 12).
+var oneHalf, _ = money.ParseQuantity("0.5")
+
+// schedule3 holds the verified line mappings (decision 0023): 2025 from CRA
+// T4037 "Capital Gains - 2025". 2026 is not yet verified.
+var schedule3 = map[int]Schedule3Lines{
+	2025: {Proceeds: "13199", GainOrLoss: "13200"},
 }
 
 // Packs returns every shipped pack, in year order.

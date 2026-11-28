@@ -1,6 +1,6 @@
 # 0022 — Net capital loss balances and opening balances
 
-- Status: accepted (PR #2, 2026-11-28)
+- Status: accepted (PR #2, 2026-11-28); point 3 refined the same day
 - Plan questions: Q9, Q10, Q14
 - Kind: engine choice
 
@@ -17,6 +17,11 @@
    ACB comes from. 05 rule 2 forbids using unverified broker book value as ACB, and the
    attestation makes that explicit and visible in the ledger.
 3. **An opening loss balance** is an event carrying the amount and the year of the loss.
+   The amount is the **net capital loss as CRA reports it** on the notice of assessment:
+   the allowable figure, already at the loss year's inclusion rate (for example $500 for a
+   $1,000 capital loss at one-half). That is the document users have. Since losses are
+   reported, not applied (point 1), the summary lists each year's balance as entered and
+   never adjusts or sums balances across years with different inclusion rates.
 4. **Opening foreign cash** (slice D) is an opening-balance event carrying its CAD cost,
    attested like an opening pool.
 

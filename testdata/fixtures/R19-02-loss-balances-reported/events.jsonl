@@ -1,0 +1,10 @@
+{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"S1","issuer":"Example Corp","class":"common","ticker":"EXA","currency":"CAD"}
+{"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"opening_loss_balance","taxpayer":"T1","year":2023,"amount":"300"}
+{"kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-03","quantity":"100","cost":"1000","commission":"0","currency":"CAD"}
+{"kind":"sell","account":"A1","security":"S1","trade_date":"2025-03-03","settlement_date":"2025-03-03","quantity":"100","proceeds":"500","commission":"0","currency":"CAD"}
+{"kind":"registered_repurchase_declaration","sale":7,"quantity":"0"}
+{"kind":"buy","account":"A1","security":"S1","trade_date":"2026-05-04","settlement_date":"2026-05-04","quantity":"100","cost":"1000","commission":"0","currency":"CAD"}
+{"kind":"sell","account":"A1","security":"S1","trade_date":"2026-08-04","settlement_date":"2026-08-04","quantity":"100","proceeds":"1800","commission":"0","currency":"CAD"}

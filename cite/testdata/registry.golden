@@ -88,3 +88,16 @@ R08.FRACTION.CASH_IN_LIEU
 R08.SPLIT.UNITS_REPLACED
   Split or consolidation: every unit is replaced proportionally; total ACB is unchanged and nothing is acquired.
   - [administrative] CRA IT-65 Stock Splits and Consolidations (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html>
+R12.INCLUSION.RATE
+  Taxable capital gain and net capital loss use the tax year's inclusion rate (one-half for 2025 and 2026).
+  - [statute] ITA 38(a)-(b) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-38.html>
+  - [guide] Department of Finance, Report on Federal Tax Expenditures 2026, Part 2 <https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html>
+R19.LOSS.CARRYOVER
+  Net capital losses carry back three years and forward indefinitely; balances are reported, not applied (the taxpayer elects on the return).
+  - [statute] ITA 111 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-111.html>
+  - decision: docs/decisions/0022-loss-balances-and-opening-balances.md
+R20.REPORT.DISPOSITIONS
+  Every actual and deemed disposition is reported, including losses and those producing no tax, with the Schedule 3 line mapping of the year.
+  - [statute] ITA 40(1), 230 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-230.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0023-schedule-3-line-mapping.md

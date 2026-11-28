@@ -12,6 +12,10 @@ const (
 	urlIT387R2 = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it387r2-consolid/archived-meaning-identical-properties.html"
 	urlIT456R  = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it456r/archived-capital-property-some-adjustments-cost-base.html"
 	urlIT65    = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html"
+	urlITA38   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-38.html"
+	urlITA111  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-111.html"
+	urlITA230  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-230.html"
+	urlFin2026 = "https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html"
 	urlITA104  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-104.html"
 	urlMutual  = "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html"
 )
@@ -29,6 +33,7 @@ const (
 	dec0020 = "docs/decisions/0020-distributions.md"
 	dec0021 = "docs/decisions/0021-fractional-cash.md"
 	dec0022 = "docs/decisions/0022-loss-balances-and-opening-balances.md"
+	dec0023 = "docs/decisions/0023-schedule-3-line-mapping.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -52,6 +57,9 @@ const (
 	ACBOpeningAttested    Code = "R02.ACB.OPENING_ATTESTED"
 	SplitUnits            Code = "R08.SPLIT.UNITS_REPLACED"
 	FractionDisposed      Code = "R08.FRACTION.CASH_IN_LIEU"
+	InclusionRate         Code = "R12.INCLUSION.RATE"
+	LossCarryover         Code = "R19.LOSS.CARRYOVER"
+	ReportDispositions    Code = "R20.REPORT.DISPOSITIONS"
 )
 
 var (
@@ -73,6 +81,10 @@ var (
 	citeMutual    = Citation{`CRA "Tax treatment of mutual funds" (Schedule 3 guidance)`, urlMutual, Guide}
 	citeITA104    = Citation{"ITA 104(13), 104(21)", urlITA104, Statute}
 	citeIT65      = Citation{"CRA IT-65 Stock Splits and Consolidations (archived)", urlIT65, Administrative}
+	citeITA38     = Citation{"ITA 38(a)-(b)", urlITA38, Statute}
+	citeFin2026   = Citation{"Department of Finance, Report on Federal Tax Expenditures 2026, Part 2", urlFin2026, Guide}
+	citeITA111    = Citation{"ITA 111", urlITA111, Statute}
+	citeITA230    = Citation{"ITA 40(1), 230", urlITA230, Statute}
 )
 
 var reasons = func() map[Code]Reason {
@@ -183,6 +195,23 @@ var reasons = func() map[Code]Reason {
 			Summary:   "Cash in lieu of a fractional unit: an ordinary disposition of exactly the fraction, with ACB allocated pro rata.",
 			Citations: []Citation{citeIT65},
 			Decisions: []string{dec0021},
+		},
+		{
+			Code:      InclusionRate,
+			Summary:   "Taxable capital gain and net capital loss use the tax year's inclusion rate (one-half for 2025 and 2026).",
+			Citations: []Citation{citeITA38, citeFin2026},
+		},
+		{
+			Code:      LossCarryover,
+			Summary:   "Net capital losses carry back three years and forward indefinitely; balances are reported, not applied (the taxpayer elects on the return).",
+			Citations: []Citation{citeITA111},
+			Decisions: []string{dec0022},
+		},
+		{
+			Code:      ReportDispositions,
+			Summary:   "Every actual and deemed disposition is reported, including losses and those producing no tax, with the Schedule 3 line mapping of the year.",
+			Citations: []Citation{citeITA230, citeT4037},
+			Decisions: []string{dec0023},
 		},
 		{
 			Code:      SLProvisional,

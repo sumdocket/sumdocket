@@ -27,19 +27,25 @@ import (
 // Entries are normally journal.Journal.Active(); their order does not
 // matter.
 func Compute(entries []journal.Entry, asOf date.Date) (*ledger.Result, error) {
+	_, res, err := compute(entries, asOf)
+	return res, err
+}
+
+// compute runs the pipeline and returns the final state with the result.
+func compute(entries []journal.Entry, asOf date.Date) (*state, *ledger.Result, error) {
 	s, err := newState(entries, asOf)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := s.classifyAll(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := s.recordMoves(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, it := range s.items {
 		if err := s.apply(it); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, a := range s.pending[it.entry.Seq] {
 			s.addACB(it, a)
@@ -47,9 +53,9 @@ func Compute(entries []journal.Entry, asOf date.Date) (*ledger.Result, error) {
 	}
 	res := s.result()
 	if err := res.Validate(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return res, nil
+	return s, res, nil
 }
 
 // item is one dated event in processing order, with its rule pack.
@@ -67,6 +73,13 @@ type context struct {
 	spouse          map[event.TaxpayerID]event.TaxpayerID
 	classifications map[event.SecurityID][]classifyAt
 	declarations    map[event.Seq]event.RegisteredRepurchaseDeclaration // by sale seq
+	taxpayers       map[event.TaxpayerID]bool
+	lossBalances    map[event.TaxpayerID][]lossBalanceAt
+}
+
+type lossBalanceAt struct {
+	Seq event.Seq
+	event.OpeningLossBalance
 }
 
 type classifyAt struct {
@@ -114,6 +127,8 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 			spouse:          map[event.TaxpayerID]event.TaxpayerID{},
 			classifications: map[event.SecurityID][]classifyAt{},
 			declarations:    map[event.Seq]event.RegisteredRepurchaseDeclaration{},
+			taxpayers:       map[event.TaxpayerID]bool{},
+			lossBalances:    map[event.TaxpayerID][]lossBalanceAt{},
 		},
 		traded:      map[event.SecurityID]bool{},
 		tickers:     map[event.SecurityID]string{},
@@ -125,11 +140,6 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		provisional: map[poolKey]bool{},
 	}
 	for _, e := range sorted {
-		switch e.Event.(type) {
-		case event.OpeningLossBalance:
-			return nil, cite.ErrUnsupportedEvent.Newf(
-				"seq %d: %s is accepted by the journal but not yet computed (plan slice B)", e.Seq, e.Event.Kind())
-		}
 		if t, ok := tradeOf(e.Event); ok {
 			s.traded[t.Security] = true
 		}
@@ -248,7 +258,10 @@ func tradeDate(e event.Event) (date.Date, bool) {
 // checked references, so this cannot fail.
 func (s *state) define(e journal.Entry) {
 	switch ev := e.Event.(type) {
+	case event.OpeningLossBalance:
+		s.ctx.lossBalances[ev.Taxpayer] = append(s.ctx.lossBalances[ev.Taxpayer], lossBalanceAt{e.Seq, ev})
 	case event.DefineTaxpayer:
+		s.ctx.taxpayers[ev.ID] = true
 		if ev.SpouseOf != "" {
 			s.ctx.spouse[ev.ID] = ev.SpouseOf
 			s.ctx.spouse[ev.SpouseOf] = ev.ID

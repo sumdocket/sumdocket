@@ -1,0 +1,48 @@
+{
+  "taxpayer": "T1",
+  "year": 2026,
+  "as_of": "2026-12-31",
+  "provisional": false,
+  "dispositions": [
+    {
+      "seq": 10,
+      "date": "2026-08-04",
+      "security": "S1",
+      "ticker": "EXA",
+      "event": "sell",
+      "units": "100",
+      "proceeds": "1800",
+      "acb_allocated": "1000",
+      "outlays": "0",
+      "gain_loss": "800",
+      "denied": "0",
+      "permanently_denied": "0",
+      "allowed": "800",
+      "status": "final"
+    }
+  ],
+  "total_proceeds": "1800",
+  "total_gains": "800",
+  "total_losses": "0",
+  "net_gain_or_loss": "800",
+  "inclusion_rate": "0.5",
+  "taxable_capital_gain": "400",
+  "net_capital_loss": "0",
+  "earlier_net_capital_losses": [
+    {
+      "year": 2023,
+      "net_capital_loss": "300",
+      "source": "opening_loss_balance seq 5"
+    },
+    {
+      "year": 2025,
+      "net_capital_loss": "250",
+      "source": "computed from the 2025 dispositions"
+    }
+  ],
+  "reasons": [
+    "R12.INCLUSION.RATE",
+    "R19.LOSS.CARRYOVER",
+    "R20.REPORT.DISPOSITIONS"
+  ]
+}

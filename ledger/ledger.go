@@ -125,10 +125,11 @@ func checkReasons(where string, codes []cite.Code) error {
 	return nil
 }
 
-// WriteJSON writes r as canonical, indented JSON with exact values.
-func WriteJSON(w io.Writer, r *Result) error {
+// WriteJSON writes a Result or YearSummary as canonical, indented JSON with
+// exact values.
+func WriteJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	return enc.Encode(r)
+	return enc.Encode(v)
 }

@@ -1,0 +1,64 @@
+{
+  "taxpayer": "T1",
+  "year": 2025,
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "dispositions": [
+    {
+      "seq": 9,
+      "date": "2025-05-05",
+      "security": "S1",
+      "ticker": "EXA",
+      "event": "sell",
+      "units": "100",
+      "proceeds": "2000",
+      "acb_allocated": "1000",
+      "outlays": "0",
+      "gain_loss": "1000",
+      "denied": "0",
+      "permanently_denied": "0",
+      "allowed": "1000",
+      "status": "final"
+    },
+    {
+      "seq": 10,
+      "date": "2025-06-02",
+      "security": "S2",
+      "ticker": "EXB",
+      "event": "sell",
+      "units": "100",
+      "proceeds": "400",
+      "acb_allocated": "1000",
+      "outlays": "0",
+      "gain_loss": "-600",
+      "denied": "0",
+      "permanently_denied": "0",
+      "allowed": "-600",
+      "status": "final"
+    }
+  ],
+  "total_proceeds": "2400",
+  "total_gains": "1000",
+  "total_losses": "-600",
+  "net_gain_or_loss": "400",
+  "inclusion_rate": "0.5",
+  "taxable_capital_gain": "200",
+  "net_capital_loss": "0",
+  "earlier_net_capital_losses": [],
+  "schedule3": [
+    {
+      "line": "13199",
+      "description": "Total proceeds of disposition: publicly traded shares, mutual fund units and other shares",
+      "amount": "2400"
+    },
+    {
+      "line": "13200",
+      "description": "Total gain or loss: publicly traded shares, mutual fund units and other shares",
+      "amount": "400"
+    }
+  ],
+  "reasons": [
+    "R12.INCLUSION.RATE",
+    "R20.REPORT.DISPOSITIONS"
+  ]
+}

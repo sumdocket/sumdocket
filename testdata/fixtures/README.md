@@ -14,9 +14,9 @@ One directory per fixture, named by rule and case (`R2-01-commissions`):
 
 | File | Contents |
 |---|---|
-| `fixture.md` | First line `as-of: YYYY-MM-DD` (the date the ledger is computed for), then what the case tests, where its numbers come from, and which values are synthetic |
+| `fixture.md` | First line `as-of: YYYY-MM-DD` (the date the ledger is computed for); for a year-summary fixture, a second line `summary: <taxpayer> <year>`; then what the case tests, where its numbers come from, and which values are synthetic |
 | `events.jsonl` | The input journal, one event per line ([format](../../docs/event-file-format.md)). Line *n* is journal sequence number *n*. |
-| `expected.json` | The exact ledger the engine must produce, **or** |
+| `expected.json` | The exact ledger (or, with a `summary:` line, year summary) the engine must produce, **or** |
 | `expected-error` | The engine error code it must stop with, e.g. `E.R03.INSUFFICIENT_UNITS` |
 
 Expected files are written by hand from the sources. The tests never regenerate them.
@@ -51,6 +51,21 @@ decimal is written as a fraction, e.g. `"100/3"`. Nothing in this file is rounde
   [`cite/testdata/registry.golden`](../../cite/testdata/registry.golden).
 - `excluded`: events kept out of the capital ledger (for example, business-classified
   trades), with their reasons.
+
+## Reading a year summary
+
+Summary fixtures (`R12-*`, `R19-*`, `R20-*`) expect one taxpayer's year:
+
+- `dispositions`: every actual and deemed disposition in the year, with proceeds,
+  allocated ACB, outlays, gain or loss, superficial-loss denial and allowed amount (05
+  rule 20).
+- `net_gain_or_loss`: the total of the allowed amounts.
+- `taxable_capital_gain` or `net_capital_loss`: the net at the year's
+  `inclusion_rate` (ITA 38, 111).
+- `earlier_net_capital_losses`: losses from earlier years. They are reported, not
+  applied; applying them is your election on the return (decision 0022).
+- `schedule3`: the year's line numbers, present only when the mapping has been verified
+  against that year's CRA guide (decision 0023).
 
 Engine behaviour choices that the law leaves open are documented in
 [`docs/decisions`](../../docs/decisions/README.md).

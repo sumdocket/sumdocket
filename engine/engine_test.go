@@ -213,16 +213,3 @@ func TestContextIsBuilt(t *testing.T) {
 		t.Errorf("classifications = %v", cls)
 	}
 }
-
-// Events the journal accepts but the engine does not compute yet are refused
-// by name, never ignored.
-func TestNotYetComputedKindsAreRefused(t *testing.T) {
-	for _, line := range []string{
-		`{"kind":"opening_loss_balance","taxpayer":"T1","year":2023,"amount":"1"}`,
-	} {
-		_, err := Compute(load(t, defs+line+"\n"), dt(t, "2025-12-31"))
-		if !cite.IsCode(err, cite.ErrUnsupportedEvent) {
-			t.Errorf("%s: err = %v, want %s", line[:40], err, cite.ErrUnsupportedEvent)
-		}
-	}
-}
