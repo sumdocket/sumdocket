@@ -56,11 +56,16 @@ func TestSplitWithNoHolding(t *testing.T) {
 }
 
 // Units held only as business property still count as held: the split
-// changes them, so it is not refused (decision 0026).
+// changes them, so it is not refused (decision 0026). The 1:3 consolidation
+// leaves 3 of the 9 units, so selling 3 works and selling 4 is an oversell.
 func TestSplitOfBusinessOnlyHolding(t *testing.T) {
-	in := unclassified + `{"kind":"classify","security":"S1","classification":"business"}` + "\n" +
-		trade("buy", "2025-01-06", "9", "90") + consolidate + trade("sell", "2025-04-01", "3", "40")
-	if _, err := Compute(load(t, in), dt(t, "2025-12-31")); err != nil {
-		t.Errorf("split of business-only units: %v", err)
+	held := unclassified + `{"kind":"classify","security":"S1","classification":"business"}` + "\n" +
+		trade("buy", "2025-01-06", "9", "90") + consolidate
+	if _, err := Compute(load(t, held+trade("sell", "2025-04-01", "3", "40")), dt(t, "2025-12-31")); err != nil {
+		t.Errorf("selling all 3 units after the consolidation: %v", err)
+	}
+	_, err := Compute(load(t, held+trade("sell", "2025-04-01", "4", "40")), dt(t, "2025-12-31"))
+	if !cite.IsCode(err, cite.ErrInsufficientUnits) {
+		t.Errorf("selling 4 of 3 units: err = %v, want %s", err, cite.ErrInsufficientUnits)
 	}
 }
