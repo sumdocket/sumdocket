@@ -34,17 +34,23 @@ func (s *state) checkClassifications() error {
 	return nil
 }
 
-// classification returns what applies to a trade: its per-event override,
-// otherwise its security's classification.
-func (s *state) classification(seq event.Seq, t event.Trade) (event.Classification, error) {
-	if t.Classification != "" {
-		return t.Classification, nil
+// capital reports whether a trade belongs in the capital ledger. A
+// business trade is recorded as excluded instead.
+func (s *state) capital(it item, t event.Trade) (bool, error) {
+	cls := t.Classification // per-event override
+	if cls == "" {
+		list := s.ctx.classifications[t.Security]
+		if len(list) == 0 {
+			return false, cite.ErrMissingClassification.Newf(
+				"seq %d: security %s has no classification and the event has no override", it.entry.Seq, t.Security)
+		}
+		cls = list[0].Classification // all entries agree (checkClassifications)
 	}
-	if list := s.ctx.classifications[t.Security]; len(list) > 0 {
-		return list[0].Classification, nil // all entries agree (checkClassifications)
+	if cls == event.Business {
+		s.exclude(it, t)
+		return false, nil
 	}
-	return "", cite.ErrMissingClassification.Newf(
-		"seq %d: security %s has no classification and the event has no override", seq, t.Security)
+	return true, nil
 }
 
 // exclude lists a business-classified trade outside the capital ledger.

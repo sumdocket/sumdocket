@@ -126,21 +126,23 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 	return s, nil
 }
 
-// apply runs the rules for one dated event.
+// apply runs the rules for one dated event, in rule order.
 func (s *state) apply(it item) error {
-	t, ok := tradeOf(it.entry.Event)
-	if !ok {
-		return nil // ticker changes: rule 3 (plan T12)
+	switch e := it.entry.Event.(type) {
+	case event.Buy:
+		capital, err := s.capital(it, e.Trade)
+		if err != nil || !capital {
+			return err
+		}
+		s.buy(it, e)
+	case event.Sell:
+		capital, err := s.capital(it, e.Trade)
+		if err != nil || !capital {
+			return err
+		}
+		return s.sell(it, e)
 	}
-	cls, err := s.classification(it.entry.Seq, t)
-	if err != nil {
-		return err
-	}
-	if cls == event.Business {
-		s.exclude(it, t)
-		return nil
-	}
-	return nil // capital trades: rules 2-4 (plan T11-T14)
+	return nil // ticker changes: rule 3 (plan T12)
 }
 
 // tradeOf returns the trade fields of a buy or sell.
