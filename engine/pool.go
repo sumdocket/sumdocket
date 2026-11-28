@@ -106,10 +106,14 @@ func (s *state) split(it item, sp event.Split) error {
 		}
 		row := ledger.Row{Seq: it.entry.Seq, Date: it.date, Event: string(event.KindSplit), Status: ledger.Final,
 			Reasons: []cite.Code{cite.SplitUnits}}
-		if after.Cmp(before) > 0 {
-			row.UnitsIn = mustSub(after, before)
+		added, change, err := unitsChange(before, after)
+		if err != nil {
+			return err
+		}
+		if added {
+			row.UnitsIn = change
 		} else {
-			row.UnitsOut = mustSub(before, after)
+			row.UnitsOut = change
 		}
 		p.Units = after
 		row.UnitsAfter, row.ACBAfter = p.Units, p.ACB
@@ -151,13 +155,9 @@ func (s *state) reinvest(it item, r event.ReinvestedDistribution) {
 
 // openingPool carries in a position held before the journal starts, with
 // its attestation as the row's note (decision 0022). It must be the pool's
-// first event, and the security must be classified.
+// first event. classifyAll has already refused an unclassified security.
 func (s *state) openingPool(it item, o event.OpeningPool) error {
-	list := s.ctx.classifications[o.Security]
-	if len(list) == 0 {
-		return cite.ErrMissingClassification.Newf("seq %d: opening position in %s, which has no classification", it.entry.Seq, o.Security)
-	}
-	if list[0].Classification == event.Business {
+	if s.classOf[it.entry.Seq] == event.Business {
 		s.excluded = append(s.excluded, ledger.Excluded{
 			Seq: it.entry.Seq, Date: it.date, Event: string(event.KindOpeningPool),
 			Taxpayer: o.Taxpayer, Security: o.Security, Reasons: []cite.Code{cite.ClassBusinessExcluded},

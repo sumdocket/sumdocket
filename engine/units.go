@@ -79,7 +79,7 @@ func (s *state) recordMoves() error {
 		switch e := it.entry.Event.(type) {
 		case event.OpeningPool:
 			m := base
-			m.tp, m.sec, m.cls, m.in, m.qty = e.Taxpayer, e.Security, event.Capital, true, e.Units
+			m.tp, m.sec, m.cls, m.in, m.qty = e.Taxpayer, e.Security, s.classOf[seq], true, e.Units
 			tl.add(unitKey{m.tp, m.sec, m.cls}, "", m.qty)
 			s.moves = append(s.moves, m)
 		case event.Split:
@@ -93,10 +93,8 @@ func (s *state) recordMoves() error {
 				}
 				m := base
 				m.tp, m.sec, m.cls = k.tp, k.sec, k.cls
-				if after.Cmp(held) > 0 {
-					m.in, m.qty = true, mustSub(after, held)
-				} else {
-					m.qty = mustSub(held, after)
+				if m.in, m.qty, err = unitsChange(held, after); err != nil {
+					return err
 				}
 				tl.units[k] = after
 				s.moves = append(s.moves, m)
@@ -111,7 +109,11 @@ func (s *state) recordMoves() error {
 			m.tp, m.sec, m.cls = s.ctx.accountOwner[e.Account], e.Security, s.classOf[seq]
 			k := unitKey{m.tp, m.sec, m.cls}
 			held := tl.units[k]
-			m.qty = mustSub(held, held.Floor())
+			fraction, err := held.Sub(held.Floor())
+			if err != nil {
+				return err
+			}
+			m.qty = fraction
 			if m.qty.IsZero() {
 				return cite.ErrNoFraction.Newf("seq %d: cash in lieu, but taxpayer %s holds a whole number of %s units (%s)",
 					seq, m.tp, m.sec, held)
@@ -151,11 +153,13 @@ func (s *state) recordMoves() error {
 	return nil
 }
 
-// mustSub returns a - b for a >= b.
-func mustSub(a, b money.Quantity) money.Quantity {
-	d, err := a.Sub(b)
-	if err != nil {
-		panic(err) // callers guarantee a >= b
+// unitsChange returns the size of the change from before to after, and
+// whether units were added.
+func unitsChange(before, after money.Quantity) (added bool, change money.Quantity, err error) {
+	if after.Cmp(before) > 0 {
+		change, err = after.Sub(before)
+		return true, change, err
 	}
-	return d
+	change, err = before.Sub(after)
+	return false, change, err
 }
