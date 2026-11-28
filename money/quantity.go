@@ -1,0 +1,67 @@
+package money
+
+import (
+	"fmt"
+	"math/big"
+)
+
+// Quantity is an exact, non-negative number of units. Fractional units are
+// supported (decision 0015).
+type Quantity struct {
+	r *big.Rat // nil means zero
+}
+
+// ParseQuantity parses a non-negative decimal quantity from input. See
+// MaxInputDecimals.
+func ParseQuantity(s string) (Quantity, error) {
+	r, err := parseNonNegative(s)
+	if err != nil {
+		return Quantity{}, err
+	}
+	return Quantity{r}, nil
+}
+
+func (q Quantity) rat() *big.Rat { return ratOrZero(q.r) }
+
+// Add returns q + o.
+func (q Quantity) Add(o Quantity) Quantity { return Quantity{new(big.Rat).Add(q.rat(), o.rat())} }
+
+// Sub returns q - o, or ErrNegativeQuantity if o > q.
+func (q Quantity) Sub(o Quantity) (Quantity, error) {
+	r := new(big.Rat).Sub(q.rat(), o.rat())
+	if r.Sign() < 0 {
+		return Quantity{}, fmt.Errorf("%w: %s - %s", ErrNegativeQuantity, q.Exact(), o.Exact())
+	}
+	return Quantity{r}, nil
+}
+
+// Cmp compares q and o and returns -1, 0 or +1.
+func (q Quantity) Cmp(o Quantity) int { return q.rat().Cmp(o.rat()) }
+
+// Equal reports whether q and o are exactly equal.
+func (q Quantity) Equal(o Quantity) bool { return q.Cmp(o) == 0 }
+
+// IsZero reports whether q is zero.
+func (q Quantity) IsZero() bool { return q.rat().Sign() == 0 }
+
+// Exact returns the exact value: a plain decimal when it terminates,
+// otherwise "numerator/denominator". It never rounds.
+func (q Quantity) Exact() string { return exactString(q.r) }
+
+// String implements fmt.Stringer with the exact value.
+func (q Quantity) String() string { return q.Exact() }
+
+// MinQuantity returns the smallest of its arguments, or zero if there are
+// none.
+func MinQuantity(qs ...Quantity) Quantity {
+	if len(qs) == 0 {
+		return Quantity{}
+	}
+	m := qs[0]
+	for _, q := range qs[1:] {
+		if q.Cmp(m) < 0 {
+			m = q
+		}
+	}
+	return m
+}
