@@ -1,0 +1,6 @@
+{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"S1","issuer":"Example Inc","class":"common","ticker":"EXU","currency":"USD"}
+{"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"fx_conversion","account":"A1","date":"2025-02-03","from_currency":"CAD","from_amount":"1370","to_currency":"USD","to_amount":"1000"}
+{"kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-10","settlement_date":"2025-02-10","quantity":"100","cost":"1000","commission":"0","currency":"USD"}

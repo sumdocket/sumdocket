@@ -110,6 +110,7 @@ type state struct {
 	pending  map[event.Seq][]addition     // 53(1)(f) additions, by the seq they follow
 	claimed  map[event.Seq]event.Seq      // acquisition -> loss sale it counted toward
 	pools    map[poolKey]*ledger.Pool
+	cash     map[cashKey]*ledger.CashPool // foreign currency held (cash.go)
 	excluded []ledger.Excluded
 	// provisional marks pools whose later rows depend on a provisional
 	// ACB addition (decision 0004).
@@ -142,12 +143,10 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		pending:     map[event.Seq][]addition{},
 		claimed:     map[event.Seq]event.Seq{},
 		pools:       map[poolKey]*ledger.Pool{},
+		cash:        map[cashKey]*ledger.CashPool{},
 		provisional: map[poolKey]bool{},
 	}
 	for _, e := range sorted {
-		if err := notYetComputed(e); err != nil {
-			return nil, err
-		}
 		if t, ok := tradeOf(e.Event); ok {
 			s.traded[t.Security] = true
 		}
@@ -159,7 +158,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 			// Not yet known at the as-of date (decision 0004).
 		default:
 			it := item{entry: e, date: d}
-			if _, opening := e.Event.(event.OpeningPool); !opening { // carried in: no year's rules apply
+			if !isOpening(e.Event) { // carried in: no year's rules apply
 				pack, err := rulepack.Select(d)
 				if err != nil {
 					return nil, err
@@ -181,20 +180,19 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 	return s, nil
 }
 
-// notYetComputed refuses the foreign cash events, which the event file
-// accepts but the engine does not compute until the cash pools exist (slice
-// D task D4).
-func notYetComputed(e journal.Entry) error {
-	switch e.Event.(type) {
-	case event.FXConversion, event.ForeignCashReceipt, event.ForeignCashPayment,
-		event.ForeignCashTransfer, event.OpeningForeignCash:
-		return cite.ErrUnsupportedEvent.Newf("seq %d: %s is accepted in the event file but not yet computed (slice D task D4)", e.Seq, e.Event.Kind())
+func isOpening(e event.Event) bool {
+	switch e.(type) {
+	case event.OpeningPool, event.OpeningForeignCash:
+		return true
 	}
-	return nil
+	return false
 }
 
 // apply runs the rules for one dated event, in rule order.
 func (s *state) apply(it item) error {
+	if err := s.businessForeignCash(it); err != nil {
+		return err
+	}
 	switch e := it.entry.Event.(type) {
 	case event.Buy:
 		if s.capital(it, e.Trade) {
@@ -204,6 +202,16 @@ func (s *state) apply(it item) error {
 		if s.capital(it, e.Trade) {
 			return s.sell(it, e)
 		}
+	case event.FXConversion:
+		return s.conversion(it, e)
+	case event.ForeignCashReceipt:
+		return s.receiptOrPayment(it, e.ForeignCash, true)
+	case event.ForeignCashPayment:
+		return s.receiptOrPayment(it, e.ForeignCash, false)
+	case event.ForeignCashTransfer:
+		return s.transfer(it, e)
+	case event.OpeningForeignCash:
+		return s.openingCash(it, e)
 	case event.TickerChange:
 		s.tickerChange(it, e)
 	case event.ReturnOfCapital:
@@ -270,6 +278,16 @@ func tradeDate(e event.Event) (date.Date, bool) {
 		return e.Date, true
 	case event.FractionalCash:
 		return e.Date, true
+	case event.FXConversion:
+		return e.Date, true
+	case event.ForeignCashReceipt:
+		return e.Date, true
+	case event.ForeignCashPayment:
+		return e.Date, true
+	case event.ForeignCashTransfer:
+		return e.Date, true
+	case event.OpeningForeignCash:
+		return e.Date, true
 	}
 	return date.Date{}, false
 }
@@ -298,7 +316,7 @@ func (s *state) define(e journal.Entry) {
 }
 
 func (s *state) result() *ledger.Result {
-	r := &ledger.Result{AsOf: s.asOf, Pools: []ledger.Pool{}, Excluded: append([]ledger.Excluded{}, s.excluded...)}
+	r := &ledger.Result{AsOf: s.asOf, Pools: []ledger.Pool{}, Cash: s.cashPools(), Excluded: append([]ledger.Excluded{}, s.excluded...)}
 	for _, p := range s.pools {
 		r.Pools = append(r.Pools, *p)
 		for _, row := range p.Rows {

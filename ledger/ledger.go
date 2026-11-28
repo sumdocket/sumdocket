@@ -70,6 +70,17 @@ type Pool struct {
 	Rows     []Row            `json:"rows"`
 }
 
+// CashPool is one taxpayer's holding of one foreign currency, which is
+// property with its own ACB (05 rule 11), averaged across the taxpayer's
+// accounts (decision 0034). Units are amounts of the currency.
+type CashPool struct {
+	Taxpayer event.TaxpayerID `json:"taxpayer"`
+	Currency string           `json:"currency"`
+	Units    money.Quantity   `json:"units"`
+	ACB      money.Amount     `json:"acb"`
+	Rows     []Row            `json:"rows"`
+}
+
 // Excluded is an event kept out of the capital ledger, with the reason.
 type Excluded struct {
 	Seq      event.Seq        `json:"seq"`
@@ -85,6 +96,7 @@ type Result struct {
 	AsOf        date.Date  `json:"as_of"`
 	Provisional bool       `json:"provisional"`
 	Pools       []Pool     `json:"pools"`
+	Cash        []CashPool `json:"cash,omitempty"` // only when there is foreign cash
 	Excluded    []Excluded `json:"excluded"`
 }
 
@@ -103,6 +115,13 @@ func (r *Result) Validate() error {
 				anyProvisional = true
 			default:
 				return fmt.Errorf("ledger: pool %s/%s seq %d has status %q", p.Taxpayer, p.Security, row.Seq, row.Status)
+			}
+		}
+	}
+	for _, c := range r.Cash {
+		for _, row := range c.Rows {
+			if err := checkReasons(fmt.Sprintf("cash %s/%s seq %d", c.Taxpayer, c.Currency, row.Seq), row.Reasons); err != nil {
+				return err
 			}
 		}
 	}

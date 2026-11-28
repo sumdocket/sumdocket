@@ -40,6 +40,9 @@ const (
 	dec0031 = "docs/decisions/0031-rates-file-inputs.md"
 	dec0032 = "docs/decisions/0032-rate-gap-limit.md"
 	dec0033 = "docs/decisions/0033-foreign-amount-dates.md"
+	dec0027 = "docs/decisions/0027-currency-conversion-cost.md"
+	dec0028 = "docs/decisions/0028-currency-losses-and-rule-4.md"
+	dec0034 = "docs/decisions/0034-foreign-cash-pools.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -66,6 +69,13 @@ const (
 	FXTranslated          Code = "R11.FX.TRANSLATED"
 	FXPrecedingDay        Code = "R11.FX.PRECEDING_DAY"
 	FXROCDateLimitation   Code = "R11.FX.ROC_DATE_LIMITATION"
+	CashAcquired          Code = "R11.CASH.ACQUIRED"
+	CashDisposed          Code = "R11.CASH.DISPOSED"
+	CashActualCAD         Code = "R11.CASH.ACTUAL_CAD"
+	CashGain              Code = "R11.CASH.GAIN"
+	CashLoss              Code = "R11.CASH.LOSS"
+	CashRule4NotApplied   Code = "R11.CASH.RULE4_NOT_APPLIED"
+	CashTransfer          Code = "R11.CASH.TRANSFER"
 	InclusionRate         Code = "R12.INCLUSION.RATE"
 	LossCarryover         Code = "R19.LOSS.CARRYOVER"
 	ReportDispositions    Code = "R20.REPORT.DISPOSITIONS"
@@ -98,6 +108,8 @@ var (
 	citeFolioRate = Citation{"CRA Folio S5-F4-C1 paras 1.3-1.8", urlFolio, Administrative}
 	citeFolio14   = Citation{"CRA Folio S5-F4-C1 para 1.4", urlFolio, Administrative}
 	citeFolioDay  = Citation{"CRA Folio S5-F4-C1 paras 1.3, 1.8 (the day the amount arises)", urlFolio, Administrative}
+	citeITA39_2   = Citation{"ITA 39(2)", urlITA39, Statute}
+	citeITA39_11  = Citation{"ITA 39(1.1)", urlITA39, Statute}
 )
 
 var reasons = func() map[Code]Reason {
@@ -226,6 +238,48 @@ var reasons = func() map[Code]Reason {
 			Summary:   "Known limitation: no authority fixes the date for translating a return of capital; the payment date is used by analogy with dividends.",
 			Citations: []Citation{citeFolioDay},
 			Decisions: []string{dec0033},
+		},
+		{
+			Code:      CashAcquired,
+			Summary:   "Foreign currency acquired; its CAD cost is averaged into the taxpayer's pool for that currency, across their accounts.",
+			Citations: []Citation{citeITA47, citeITA261},
+			Decisions: []string{dec0034},
+		},
+		{
+			Code:      CashDisposed,
+			Summary:   "Foreign currency disposed of (spent on a purchase, converted or paid out); proceeds are its CAD value, and the pool's average cost is allocated.",
+			Citations: []Citation{citeITA39_2, citeITA47, citeITA261},
+			Decisions: []string{dec0034},
+		},
+		{
+			Code:      CashActualCAD,
+			Summary:   "Conversion to or from Canadian dollars: the CAD actually paid or received is the currency's cost or proceeds; no exchange rate is used.",
+			Citations: []Citation{citeITA54ACB, citeITA261},
+			Decisions: []string{dec0027},
+		},
+		{
+			Code:      CashGain,
+			Summary:   "Capital gain on foreign currency, reported net of the year's other currency gains and losses after the $200 exclusion.",
+			Citations: []Citation{citeITA39_2, citeITA39_11, citeT4037},
+			Decisions: []string{dec0034},
+		},
+		{
+			Code:      CashLoss,
+			Summary:   "Capital loss on foreign currency, reported net of the year's other currency gains and losses after the $200 exclusion.",
+			Citations: []Citation{citeITA39_2, citeITA39_11, citeT4037},
+			Decisions: []string{dec0034},
+		},
+		{
+			Code:      CashRule4NotApplied,
+			Summary:   "Known limitation: the superficial-loss rule is not applied to a currency loss; CRA's interpretations on cash and the stop-loss rules are not consistent.",
+			Citations: []Citation{citeITA54SL},
+			Decisions: []string{dec0028},
+		},
+		{
+			Code:      CashTransfer,
+			Summary:   "Transfer between the taxpayer's own accounts: not a disposition, so no gain, no loss and no exchange rate.",
+			Citations: []Citation{citeITA39_2},
+			Decisions: []string{dec0034},
 		},
 		{
 			Code:      InclusionRate,

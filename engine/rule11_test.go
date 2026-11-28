@@ -10,8 +10,9 @@ import (
 	"github.com/sumdocket/sumdocket/ledger"
 )
 
-// usdJournal defines T1, A1 and a capital S1 (seq 1-4) for trades in USD.
-const usdJournal = defs
+// usdJournal defines T1, A1 and a capital S1 (seq 1-4), and US$10,000 of
+// opening cash at a CAD cost of $13,000 (seq 5) for USD trades to spend.
+const usdJournal = defs + `{"kind":"opening_foreign_cash","account":"A1","date":"2024-12-31","currency":"USD","amount":"10000","acb":"13000","attestation":"test"}` + "\n"
 
 // usdRates returns a table of FXUSDCAD observations, each "date=rate".
 func usdRates(t *testing.T, obs ...string) *fx.Table {
@@ -87,8 +88,8 @@ func TestForeignTradeOnUnquotedDay(t *testing.T) {
 func TestForeignTradeWithoutRate(t *testing.T) {
 	in := usdJournal + usdTrade("buy", "2025-02-11", "10", "100", "0")
 	_, err := Compute(load(t, in), dt(t, "2025-12-31"), usdRates(t, "2025-02-07=1.4300", "2025-02-10=1.4400"))
-	if !cite.IsCode(err, cite.ErrRateNotCovered) || !strings.Contains(err.Error(), "seq 5") {
-		t.Errorf("after coverage: err = %v, want %s naming seq 5", err, cite.ErrRateNotCovered)
+	if !cite.IsCode(err, cite.ErrRateNotCovered) || !strings.Contains(err.Error(), "seq 6") {
+		t.Errorf("after coverage: err = %v, want %s naming seq 6", err, cite.ErrRateNotCovered)
 	}
 	if _, err := Compute(load(t, in), dt(t, "2025-12-31"), nil); !cite.IsCode(err, cite.ErrSeriesMissing) {
 		t.Errorf("no rates files: err = %v, want %s", err, cite.ErrSeriesMissing)

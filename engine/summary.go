@@ -111,15 +111,22 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 }
 
 // foreignActivity refuses a summary for a year with foreign-currency
-// activity until the foreign cash pools and the currency gains are computed
-// (slice D tasks D4 and D5): without them the summary would leave out
-// currency gains and losses.
+// activity until the currency gains are summarized (slice D task D5):
+// without them the summary would leave out currency gains and losses.
 func foreignActivity(res *ledger.Result, tp event.TaxpayerID, year int) error {
 	for _, p := range res.Pools {
 		for _, r := range p.Rows {
 			if p.Taxpayer == tp && r.Date.Year() == year && r.FX != nil {
-				return cite.ErrNonCAD.Newf("seq %d: %d has %s amounts; year summaries with foreign currency wait for the currency gains (slice D tasks D4-D5)",
+				return cite.ErrNonCAD.Newf("seq %d: %d has %s amounts; year summaries with foreign currency wait for the currency gains (slice D task D5)",
 					r.Seq, year, r.FX.Currency)
+			}
+		}
+	}
+	for _, c := range res.Cash {
+		for _, r := range c.Rows {
+			if c.Taxpayer == tp && r.Date.Year() == year {
+				return cite.ErrNonCAD.Newf("seq %d: %d has %s cash activity; year summaries with foreign currency wait for the currency gains (slice D task D5)",
+					r.Seq, year, c.Currency)
 			}
 		}
 	}

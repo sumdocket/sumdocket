@@ -14,10 +14,11 @@ One directory per fixture, named by rule and case (`R2-01-commissions`):
 
 | File | Contents |
 |---|---|
-| `fixture.md` | First line `as-of: YYYY-MM-DD` (the date the ledger is computed for); for a year-summary fixture, a second line `summary: <taxpayer> <year>`; then what the case tests, where its numbers come from, and which values are synthetic |
+| `fixture.md` | First line `as-of: YYYY-MM-DD` (the date the ledger is computed for); then, before the first blank line, `summary: <taxpayer> <year>` for a year-summary fixture and a `rates: <file>` line for each Bank of Canada rates file it uses; then what the case tests, where its numbers come from, and which values are synthetic |
 | `events.jsonl` | The input journal, one event per line ([format](../../docs/event-file-format.md)). Line *n* is journal sequence number *n*. |
 | `expected.json` | The exact ledger (or, with a `summary:` line, year summary) the engine must produce, **or** |
 | `expected-error` | The engine error code it must stop with, e.g. `E.R03.INSUFFICIENT_UNITS` |
+| `rates.json` | For foreign-currency fixtures: a rates file in the Bank of Canada Valet layout ([format](../../docs/plan/slice-d-fx.md)). The rates in fixtures are synthetic (decision 0012). |
 
 Expected files are written by hand from the sources. The tests never regenerate them.
 
@@ -49,6 +50,13 @@ decimal is written as a fraction, e.g. `"100/3"`. Nothing in this file is rounde
 - `reasons`: the reason codes behind the row. Each code maps to the statute and CRA
   sources it implements; the full list with links is in
   [`cite/testdata/registry.golden`](../../cite/testdata/registry.golden).
+- `fx`: on rows with foreign amounts, the exchange rate used: the series (`FXUSDCAD`), the
+  date of the amount (`leg_date`), the date of the rate (`observed_date`, earlier when
+  `preceding` is true), the rate exactly as published, and the rates file's name and
+  SHA-256 (05 rule 11; decision 0024).
+- `cash`: present only when there is foreign cash. One pool per taxpayer and currency
+  (decision 0034): `units` are amounts of the currency, `acb` its CAD cost. Its rows have
+  the same shape as security rows; a `disposition` there is a currency gain or loss.
 - `excluded`: events kept out of the capital ledger (for example, business-classified
   trades), with their reasons.
 

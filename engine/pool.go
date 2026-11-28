@@ -31,12 +31,19 @@ func (s *state) pool(tp event.TaxpayerID, sec event.SecurityID) *ledger.Pool {
 }
 
 func (s *state) buy(it item, b event.Buy) error {
-	cost := b.Cost.Add(b.Commission)
+	foreign := b.Cost.Add(b.Commission)
+	cost := foreign
 	tr, err := s.translate(it, b.Currency, it.date, &cost)
 	if err != nil {
 		return err
 	}
-	p := s.pool(s.ctx.accountOwner[b.Account], b.Security)
+	tp := s.ctx.accountOwner[b.Account]
+	if tr != nil { // paying in foreign cash disposes of it (05 rule 11)
+		if err := s.disposeCash(it, tp, b.Currency, foreign, cost, tr, ""); err != nil {
+			return err
+		}
+	}
+	p := s.pool(tp, b.Security)
 	p.Units = p.Units.Add(b.Quantity)
 	p.ACB = p.ACB.Add(cost)
 	s.appendRow(p, ledger.Row{
@@ -56,11 +63,16 @@ func (s *state) buy(it item, b event.Buy) error {
 
 func (s *state) sell(it item, sl event.Sell) error {
 	// From here on the sale's amounts are in CAD, including for rule 4.
+	foreignNet := sl.Proceeds.Sub(sl.Commission)
 	tr, err := s.translate(it, sl.Currency, it.date, &sl.Proceeds, &sl.Commission)
 	if err != nil {
 		return err
 	}
-	p := s.pool(s.ctx.accountOwner[sl.Account], sl.Security)
+	tp := s.ctx.accountOwner[sl.Account]
+	if err := s.saleCash(it, tp, sl.Currency, foreignNet, sl.Proceeds.Sub(sl.Commission), tr); err != nil {
+		return err
+	}
+	p := s.pool(tp, sl.Security)
 	remaining, err := p.Units.Sub(sl.Quantity)
 	if err != nil {
 		return cite.ErrInsufficientUnits.Newf("seq %d: sells %s units of %s but taxpayer %s holds %s (decision 0010)",

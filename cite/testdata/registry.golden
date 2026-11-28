@@ -88,6 +88,42 @@ R08.FRACTION.CASH_IN_LIEU
 R08.SPLIT.UNITS_REPLACED
   Split or consolidation: every unit is replaced proportionally; total ACB is unchanged and nothing is acquired.
   - [administrative] CRA IT-65 Stock Splits and Consolidations (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html>
+R11.CASH.ACQUIRED
+  Foreign currency acquired; its CAD cost is averaged into the taxpayer's pool for that currency, across their accounts.
+  - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
+  - [statute] ITA 261(1), 261(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+  - decision: docs/decisions/0034-foreign-cash-pools.md
+R11.CASH.ACTUAL_CAD
+  Conversion to or from Canadian dollars: the CAD actually paid or received is the currency's cost or proceeds; no exchange rate is used.
+  - [statute] ITA 54 "adjusted cost base" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+  - [statute] ITA 261(1), 261(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+  - decision: docs/decisions/0027-currency-conversion-cost.md
+R11.CASH.DISPOSED
+  Foreign currency disposed of (spent on a purchase, converted or paid out); proceeds are its CAD value, and the pool's average cost is allocated.
+  - [statute] ITA 39(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
+  - [statute] ITA 261(1), 261(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+  - decision: docs/decisions/0034-foreign-cash-pools.md
+R11.CASH.GAIN
+  Capital gain on foreign currency, reported net of the year's other currency gains and losses after the $200 exclusion.
+  - [statute] ITA 39(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [statute] ITA 39(1.1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0034-foreign-cash-pools.md
+R11.CASH.LOSS
+  Capital loss on foreign currency, reported net of the year's other currency gains and losses after the $200 exclusion.
+  - [statute] ITA 39(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [statute] ITA 39(1.1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0034-foreign-cash-pools.md
+R11.CASH.RULE4_NOT_APPLIED
+  Known limitation: the superficial-loss rule is not applied to a currency loss; CRA's interpretations on cash and the stop-loss rules are not consistent.
+  - [statute] ITA 54 "superficial loss" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+  - decision: docs/decisions/0028-currency-losses-and-rule-4.md
+R11.CASH.TRANSFER
+  Transfer between the taxpayer's own accounts: not a disposition, so no gain, no loss and no exchange rate.
+  - [statute] ITA 39(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - decision: docs/decisions/0034-foreign-cash-pools.md
 R11.FX.PRECEDING_DAY
   No Bank of Canada rate was published on the amount's date; the rate of the closest preceding quoted day is used.
   - [administrative] CRA Folio S5-F4-C1 para 1.4 <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>

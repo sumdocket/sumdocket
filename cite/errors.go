@@ -31,6 +31,8 @@ const (
 	ErrSeriesMissing         ErrorCode = "E.R11.SERIES_MISSING"
 	ErrRateConflict          ErrorCode = "E.R11.RATE_CONFLICT"
 	ErrRateGap               ErrorCode = "E.R11.RATE_GAP"
+	ErrInsufficientCash      ErrorCode = "E.R11.INSUFFICIENT_CASH"
+	ErrBusinessForeignCash   ErrorCode = "E.R11.BUSINESS_FOREIGN_CASH"
 	ErrSchedule3Unverified   ErrorCode = "E.R20.SCHEDULE3_UNVERIFIED"
 	ErrPackNotFound          ErrorCode = "E.PACK.NOT_FOUND"
 	ErrBadReference          ErrorCode = "E.JOURNAL.BAD_REFERENCE"
@@ -58,6 +60,8 @@ var errorCodes = []ErrorCode{
 	ErrSeriesMissing,
 	ErrRateConflict,
 	ErrRateGap,
+	ErrInsufficientCash,
+	ErrBusinessForeignCash,
 	ErrSchedule3Unverified,
 	ErrPackNotFound,
 	ErrBadReference,

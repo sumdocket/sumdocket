@@ -81,3 +81,12 @@ func MinQuantity(qs ...Quantity) Quantity {
 	}
 	return m
 }
+
+// QuantityOf returns a non-negative amount as a quantity: an amount of a
+// foreign currency held as property, counted like units (05 rule 11).
+func QuantityOf(a Amount) (Quantity, error) {
+	if a.Sign() < 0 {
+		return Quantity{}, fmt.Errorf("%w: %s", ErrNegativeQuantity, a)
+	}
+	return Quantity{new(big.Rat).Set(a.rat())}, nil
+}

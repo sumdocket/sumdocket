@@ -213,12 +213,3 @@ func TestContextIsBuilt(t *testing.T) {
 		t.Errorf("classifications = %v", cls)
 	}
 }
-
-// Until slice D task D4 lands, the engine refuses the foreign cash events the
-// event file now accepts.
-func TestForeignCashEventsNotYetComputed(t *testing.T) {
-	conversion := `{"kind":"fx_conversion","account":"A1","date":"2025-02-03","from_currency":"CAD","from_amount":"1370","to_currency":"USD","to_amount":"1000"}` + "\n"
-	if _, err := Compute(load(t, defs+conversion), dt(t, "2025-12-31"), nil); !cite.IsCode(err, cite.ErrUnsupportedEvent) {
-		t.Errorf("fx_conversion: err = %v, want %s", err, cite.ErrUnsupportedEvent)
-	}
-}
