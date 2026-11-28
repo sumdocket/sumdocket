@@ -58,10 +58,11 @@ func (s *state) acquireCash(it item, tp event.TaxpayerID, currency string, amoun
 
 // disposeCash removes amount of currency from tp's pool for CAD proceeds
 // and records the gain or loss. Disposing of cash the taxpayer does not
-// hold is refused (like an oversell, decision 0010).
+// hold is refused (like an oversell, decision 0010). A zero amount, such as
+// a purchase that cost nothing, disposes of nothing and records nothing.
 func (s *state) disposeCash(it item, tp event.TaxpayerID, currency string, amount money.Amount, proceeds money.Amount, tr *fx.Translation, note string, reasons ...cite.Code) error {
 	units, err := money.QuantityOf(amount)
-	if err != nil {
+	if err != nil || units.IsZero() {
 		return err
 	}
 	p := s.cashPool(tp, currency)
@@ -70,7 +71,7 @@ func (s *state) disposeCash(it item, tp event.TaxpayerID, currency string, amoun
 		return cite.ErrInsufficientCash.Newf("seq %d: %s needs %s %s but taxpayer %s holds %s %s; enter the conversion, receipt or opening balance that supplied it (decision 0034)",
 			it.entry.Seq, it.entry.Event.Kind(), units, currency, tp, p.Units, currency)
 	}
-	allocated, err := p.ACB.MulQuo(units, p.Units) // p.Units > 0: Sub succeeded and units > 0
+	allocated, err := p.ACB.MulQuo(units, p.Units) // p.Units >= units > 0
 	if err != nil {
 		return err
 	}

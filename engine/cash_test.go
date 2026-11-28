@@ -167,3 +167,16 @@ func TestBusinessForeignTradeRefused(t *testing.T) {
 		t.Errorf("err = %v, want %s", err, cite.ErrBusinessForeignCash)
 	}
 }
+
+// A foreign purchase that costs nothing (cost and commission both zero, for
+// example shares received free) spends no cash: no cash row, no pool, and no
+// division by an empty pool (PR #5 review).
+func TestZeroCostForeignBuySpendsNoCash(t *testing.T) {
+	res, err := Compute(load(t, defs+usdTrade("buy", "2025-02-03", "10", "0", "0")), dt(t, "2025-12-31"), usdRates(t, "2025-02-03=1.3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Cash) != 0 {
+		t.Errorf("cash = %+v, want none", res.Cash)
+	}
+}
