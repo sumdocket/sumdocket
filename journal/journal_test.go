@@ -102,9 +102,9 @@ func TestSequenceNumbers(t *testing.T) {
 func TestAppendValidates(t *testing.T) {
 	j := setup(t)
 	bad := buy("100", "1000")
-	bad.Currency = "USD"
+	bad.Currency = "usd"
 	_, err := j.Append(bad)
-	wantCode(t, "USD buy", err, cite.ErrNonCAD)
+	wantCode(t, "lowercase currency", err, cite.ErrInvalidEvent)
 	if j.Len() != 3 {
 		t.Errorf("failed append changed the journal (len %d)", j.Len())
 	}
@@ -346,4 +346,23 @@ func TestNewKindReferences(t *testing.T) {
 		_, err := j.Append(c.e)
 		wantCode(t, name, err, c.code)
 	}
+}
+
+// Decision 0034: a foreign cash transfer stays within one taxpayer's
+// accounts, and both accounts must exist.
+func TestForeignCashTransferReferences(t *testing.T) {
+	j := setup(t)
+	mustAppend(t, j, event.DefineAccount{ID: "A2", Taxpayer: "T1", Type: event.AccountTaxable, Location: event.OutsideCanada})
+	mustAppend(t, j, event.DefineTaxpayer{ID: "T2"})
+	mustAppend(t, j, event.DefineAccount{ID: "B1", Taxpayer: "T2", Type: event.AccountTaxable})
+	transfer := func(from, to event.AccountID) event.ForeignCashTransfer {
+		return event.ForeignCashTransfer{FromAccount: from, ToAccount: to, Date: d("2025-05-01"), Currency: "USD", Amount: a("500")}
+	}
+	mustAppend(t, j, transfer("A1", "A2"))
+	_, err := j.Append(transfer("A1", "B1"))
+	wantCode(t, "to another taxpayer", err, cite.ErrInvalidEvent)
+	_, err = j.Append(transfer("A1", "Z9"))
+	wantCode(t, "to an undefined account", err, cite.ErrBadReference)
+	_, err = j.Append(event.ForeignCashReceipt{ForeignCash: event.ForeignCash{Account: "Z9", Date: d("2025-05-01"), Currency: "USD", Amount: a("1")}})
+	wantCode(t, "receipt into an undefined account", err, cite.ErrBadReference)
 }

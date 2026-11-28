@@ -16,7 +16,7 @@ never a guess.
   errors.**
 - All required keys must be present. Optional keys are omitted, not sent empty; an empty
   string is an error.
-- Event kinds the engine does not support (rollovers, spin-offs, options, FX and so on)
+- Event kinds the engine does not support (rollovers, spin-offs, options and so on)
   are refused with `E.SCOPE.UNSUPPORTED_EVENT`, naming the kind.
 
 ## Value types
@@ -25,11 +25,13 @@ never a guess.
 |---|---|---|
 | ID | string | 1–64 chars, `[A-Za-z0-9][A-Za-z0-9_.-]*` |
 | date | string | `YYYY-MM-DD`, a real calendar date |
-| amount | **string** | non-negative plain decimal, **at most 8 decimal places** (decision 0015); no sign, exponent, separators or leading zeros. CAD only. |
+| amount | **string** | non-negative plain decimal, **at most 8 decimal places** (decision 0015); no sign, exponent, separators or leading zeros. In the event's `currency`. |
 | signed amount | **string** | an amount that may start with `-`; used only for `per_unit` |
 | quantity | **string** | same rules as amount; fractional units allowed |
 | seq | number | positive integer: the journal line number being referred to |
 | year | number | positive integer, e.g. `2023` |
+| currency | string | three uppercase letters, e.g. `CAD`, `USD`, `EUR` (the codes in the Bank of Canada's `FX<CCC>CAD` series) |
+| boolean | `true` / `false` | a JSON literal, not a string; used only for `specified_foreign_property` |
 
 Amounts and quantities are strings so they are never read as binary floating point.
 Input with more than 8 decimal places is **rejected, not rounded**. The engine computes
@@ -43,8 +45,8 @@ Keys are listed in canonical order; *optional* keys may be omitted.
 | kind | keys |
 |---|---|
 | `define_taxpayer` | `id`; *`spouse_of`* (ID of an earlier taxpayer; decision 0002) |
-| `define_account` | `id`, `taxpayer`, `type` (`taxable` only; `tfsa`/`rrsp`/`rrif` are refused in v0.1-core) |
-| `define_security` | `id`, `issuer`, `class`, *`ticker`*, `currency` (`CAD`) |
+| `define_account` | `id`, `taxpayer`, `type` (`taxable` only; `tfsa`/`rrsp`/`rrif` are refused in v0.1-core), *`location`* (`canada` or `foreign`; decision 0030) |
+| `define_security` | `id`, `issuer`, `class`, *`ticker`*, `currency`, *`specified_foreign_property`* (boolean; decision 0030) |
 | `ticker_change` | `security`, `date`, `new_ticker` |
 | `classify` | `security`, `classification` (`capital` or `business`) |
 | `buy` | `account`, `security`, `trade_date`, `settlement_date`, `quantity`, `cost`, `commission`, `currency`, *`classification`* |
@@ -52,18 +54,35 @@ Keys are listed in canonical order; *optional* keys may be omitted.
 | `registered_repurchase_declaration` | `sale` (seq of the loss sale), `quantity` (`"0"` means no registered repurchase) |
 | `reversal` | `target` (seq of the event being voided) |
 | `return_of_capital` | `security`, `record_date`, `per_unit` (signed amount; negative for a negative T3 box 42), `currency`, *`payment_date`* |
-| `reinvested_distribution` | `account`, `security`, `record_date`, `units`, `amount`, `currency` |
+| `reinvested_distribution` | `account`, `security`, `record_date`, `units`, `amount`, `currency`, *`payment_date`* |
 | `split` | `security`, `date`, `new`, `old` (every `old` units become `new`; a consolidation has `new` < `old`) |
 | `fractional_cash` | `account`, `security`, `date`, `proceeds`, `currency` |
 | `opening_pool` | `taxpayer`, `security`, `date`, `units`, `acb`, `attestation` (where the ACB comes from) |
 | `opening_loss_balance` | `taxpayer`, `year` (year of the loss), `amount` |
+| `fx_conversion` | `account`, `date`, `from_currency`, `from_amount`, `to_currency`, `to_amount` |
+| `foreign_cash_receipt` | `account`, `date`, `currency` (not `CAD`), `amount`, *`note`* |
+| `foreign_cash_payment` | `account`, `date`, `currency` (not `CAD`), `amount`, *`note`* |
+| `foreign_cash_transfer` | `from_account`, `to_account`, `date`, `currency` (not `CAD`), `amount` |
+| `opening_foreign_cash` | `account`, `date`, `currency` (not `CAD`), `amount`, `acb` (CAD cost), `attestation` |
 
 Notes:
 
 - `cost` and `proceeds` are **totals**, not per-unit prices, and exclude commission.
 - A return of capital is **per unit**: the engine multiplies it by the units each
   taxpayer holds on the record date, and refuses one with no units held (decision 0020).
-  The record date drives the calculation; `payment_date` is stored but not used.
+  The record date drives the calculation. For a CAD distribution `payment_date` is
+  optional and not used. A distribution in any other currency **must** have a
+  `payment_date`: its exchange rate is taken on that date (decision 0033).
+- Every amount in an event is in that event's one `currency`, commission included, so a
+  CAD commission on a USD trade cannot be written; it is refused until an importer shows
+  the case (decision 0034).
+- Foreign currency is property with its own cost (05 rule 11). `fx_conversion`,
+  `foreign_cash_receipt`, `foreign_cash_payment` and `opening_foreign_cash` acquire or
+  dispose of it. `foreign_cash_transfer` moves it between one taxpayer's own accounts
+  and is **not** a disposition (decision 0034). On a conversion to or from CAD, the CAD
+  side is the actual cost or proceeds (decision 0027).
+- `location` and `specified_foreign_property` are attestations for the T1135 flag; an
+  omitted one means "not stated", never "no" (decision 0030).
 - A DRIP purchase is an ordinary `buy` with commission `"0"`. A reinvested distribution
   followed by a consolidation is a `reinvested_distribution` and then a `split`
   (decision 0020).

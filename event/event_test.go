@@ -94,7 +94,8 @@ func TestKinds(t *testing.T) {
 		KindDefineTaxpayer, KindDefineAccount, KindDefineSecurity, KindTickerChange,
 		KindClassify, KindBuy, KindSell, KindRegisteredRepurchaseDeclaration, KindReversal,
 		KindReturnOfCapital, KindReinvestedDistribution, KindSplit, KindFractionalCash,
-		KindOpeningPool, KindOpeningLossBalance,
+		KindOpeningPool, KindOpeningLossBalance, KindFXConversion, KindForeignCashReceipt,
+		KindForeignCashPayment, KindForeignCashTransfer, KindOpeningForeignCash,
 	}
 	got := Kinds()
 	if len(got) != len(want) {
@@ -130,15 +131,21 @@ func TestAccountValidation(t *testing.T) {
 
 func TestSecurityValidation(t *testing.T) {
 	ok := DefineSecurity{ID: "S1", Issuer: "X", Class: "common", Ticker: "X", Currency: "CAD"}
-	missingIssuer, missingClass, missingCcy, usd := ok, ok, ok, ok
+	missingIssuer, missingClass, missingCcy, lowercase := ok, ok, ok, ok
 	missingIssuer.Issuer = ""
 	missingClass.Class = ""
 	missingCcy.Currency = ""
-	usd.Currency = "USD"
+	lowercase.Currency = "usd"
 	wantCode(t, "missing issuer", missingIssuer.Validate(), cite.ErrInvalidEvent)
 	wantCode(t, "missing class", missingClass.Validate(), cite.ErrInvalidEvent)
 	wantCode(t, "missing currency", missingCcy.Validate(), cite.ErrInvalidEvent)
-	wantCode(t, "USD security", usd.Validate(), cite.ErrNonCAD)
+	wantCode(t, "lowercase currency", lowercase.Validate(), cite.ErrInvalidEvent)
+	yes := true
+	usd := ok
+	usd.Currency, usd.SpecifiedForeignProperty = "USD", &yes
+	if err := usd.Validate(); err != nil {
+		t.Errorf("USD security attested as foreign property: %v", err)
+	}
 	noTicker := ok
 	noTicker.Ticker = ""
 	if err := noTicker.Validate(); err != nil {
@@ -171,7 +178,8 @@ func TestTradeValidation(t *testing.T) {
 		"settles before trade": {func(b *Buy) { b.SettlementDate = d(t, "2025-02-02") }, cite.ErrInvalidEvent},
 		"zero quantity":        {func(b *Buy) { b.Quantity = money.Quantity{} }, cite.ErrInvalidEvent},
 		"missing currency":     {func(b *Buy) { b.Currency = "" }, cite.ErrInvalidEvent},
-		"USD":                  {func(b *Buy) { b.Currency = "USD" }, cite.ErrNonCAD},
+		"lowercase currency":   {func(b *Buy) { b.Currency = "usd" }, cite.ErrInvalidEvent},
+		"four-letter currency": {func(b *Buy) { b.Currency = "USDT" }, cite.ErrInvalidEvent},
 		"bad override":         {func(b *Buy) { b.Classification = "trading" }, cite.ErrInvalidEvent},
 	}
 	for name, c := range buyCases {
@@ -190,7 +198,9 @@ func TestTradeValidation(t *testing.T) {
 	wantCode(t, "sell zero quantity", s.Validate(), cite.ErrInvalidEvent)
 	s = validSell(t)
 	s.Currency = "EUR"
-	wantCode(t, "sell EUR", s.Validate(), cite.ErrNonCAD)
+	if err := s.Validate(); err != nil {
+		t.Errorf("sell in EUR: %v", err)
+	}
 	s = validSell(t)
 	s.SettlementDate = d(t, "2025-08-04")
 	wantCode(t, "sell settles before trade", s.Validate(), cite.ErrInvalidEvent)
@@ -206,7 +216,7 @@ func TestDeclarationAndReversalValidation(t *testing.T) {
 // silently mis-treated (04 §4 extension boundaries; decision 0001).
 func TestOutOfScopeKindsRejectedByName(t *testing.T) {
 	deferred := []string{
-		"drip", "consolidation", "fx_conversion",
+		"drip", "consolidation",
 		"rollover_51", "rollover_85_1", "rollover_86", "rollover_87", "rollover_85",
 		"spin_off", "option_buy", "option_write", "option_exercise", "option_expiry",
 		"option_assignment", "worthless_shares_election",
@@ -277,7 +287,71 @@ func TestDistributionAndOpeningEvents(t *testing.T) {
 	for name, e := range invalid {
 		wantCode(t, name, e.Validate(), cite.ErrInvalidEvent)
 	}
-	wantCode(t, "ROC in USD",
-		ReturnOfCapital{Security: "S1", RecordDate: d(t, "2025-03-31"), PerUnit: amt(t, "1"), Currency: "USD"}.Validate(),
-		cite.ErrNonCAD)
+}
+
+// Decision 0033: a foreign-currency distribution is translated on its
+// payment date, so it must carry one. CAD distributions need not.
+func TestForeignDistributionNeedsPaymentDate(t *testing.T) {
+	roc := ReturnOfCapital{Security: "S1", RecordDate: d(t, "2025-03-31"), PerUnit: amt(t, "1"), Currency: "USD"}
+	wantCode(t, "USD ROC without payment date", roc.Validate(), cite.ErrInvalidEvent)
+	roc.PaymentDate = d(t, "2025-04-15")
+	if err := roc.Validate(); err != nil {
+		t.Errorf("USD ROC with payment date: %v", err)
+	}
+
+	re := ReinvestedDistribution{Account: "A1", Security: "S1", RecordDate: d(t, "2025-12-31"),
+		Units: qty(t, "2"), Amount: amt(t, "150"), Currency: "USD"}
+	wantCode(t, "USD reinvestment without payment date", re.Validate(), cite.ErrInvalidEvent)
+	re.PaymentDate = d(t, "2025-12-30")
+	wantCode(t, "USD reinvestment paid before record", re.Validate(), cite.ErrInvalidEvent)
+	re.PaymentDate = d(t, "2026-01-15")
+	if err := re.Validate(); err != nil {
+		t.Errorf("USD reinvestment with payment date: %v", err)
+	}
+}
+
+func TestAccountLocation(t *testing.T) {
+	for _, loc := range []AccountLocation{"", InCanada, OutsideCanada} {
+		if err := (DefineAccount{ID: "A1", Taxpayer: "T1", Type: AccountTaxable, Location: loc}).Validate(); err != nil {
+			t.Errorf("location %q: %v", loc, err)
+		}
+	}
+	wantCode(t, "unknown location", DefineAccount{ID: "A1", Taxpayer: "T1", Type: AccountTaxable, Location: "abroad"}.Validate(), cite.ErrInvalidEvent)
+}
+
+func TestForeignCashEvents(t *testing.T) {
+	cash := ForeignCash{Account: "A1", Date: d(t, "2025-03-14"), Currency: "USD", Amount: amt(t, "42.5"), Note: "dividend"}
+	valid := []Event{
+		FXConversion{Account: "A1", Date: d(t, "2025-02-03"), FromCurrency: "CAD", FromAmount: amt(t, "1370"), ToCurrency: "USD", ToAmount: amt(t, "1000")},
+		FXConversion{Account: "A1", Date: d(t, "2025-02-03"), FromCurrency: "USD", FromAmount: amt(t, "1000"), ToCurrency: "EUR", ToAmount: amt(t, "910")},
+		ForeignCashReceipt{ForeignCash: cash},
+		ForeignCashPayment{ForeignCash: cash},
+		ForeignCashTransfer{FromAccount: "A1", ToAccount: "A2", Date: d(t, "2025-05-01"), Currency: "USD", Amount: amt(t, "500")},
+		OpeningForeignCash{Account: "A1", Date: d(t, "2024-12-31"), Currency: "USD", Amount: amt(t, "2000"), ACB: amt(t, "2650"), Attestation: "statements"},
+	}
+	for _, e := range valid {
+		if err := e.Validate(); err != nil {
+			t.Errorf("%s: %v", e.Kind(), err)
+		}
+	}
+
+	cadCash, zeroCash, undated := cash, cash, cash
+	cadCash.Currency = "CAD"
+	zeroCash.Amount = money.Amount{}
+	undated.Date = date.Date{}
+	invalid := map[string]Event{
+		"conversion same currency": FXConversion{Account: "A1", Date: d(t, "2025-02-03"), FromCurrency: "USD", FromAmount: amt(t, "1"), ToCurrency: "USD", ToAmount: amt(t, "1")},
+		"conversion zero amount":   FXConversion{Account: "A1", Date: d(t, "2025-02-03"), FromCurrency: "CAD", FromAmount: amt(t, "1"), ToCurrency: "USD"},
+		"conversion bad currency":  FXConversion{Account: "A1", Date: d(t, "2025-02-03"), FromCurrency: "C$", FromAmount: amt(t, "1"), ToCurrency: "USD", ToAmount: amt(t, "1")},
+		"receipt in CAD":           ForeignCashReceipt{ForeignCash: cadCash},
+		"payment of zero":          ForeignCashPayment{ForeignCash: zeroCash},
+		"receipt with no date":     ForeignCashReceipt{ForeignCash: undated},
+		"transfer to itself":       ForeignCashTransfer{FromAccount: "A1", ToAccount: "A1", Date: d(t, "2025-05-01"), Currency: "USD", Amount: amt(t, "1")},
+		"transfer of CAD":          ForeignCashTransfer{FromAccount: "A1", ToAccount: "A2", Date: d(t, "2025-05-01"), Currency: "CAD", Amount: amt(t, "1")},
+		"opening no attestation":   OpeningForeignCash{Account: "A1", Date: d(t, "2024-12-31"), Currency: "USD", Amount: amt(t, "1"), ACB: amt(t, "1")},
+		"opening of CAD":           OpeningForeignCash{Account: "A1", Date: d(t, "2024-12-31"), Currency: "CAD", Amount: amt(t, "1"), ACB: amt(t, "1"), Attestation: "x"},
+	}
+	for name, e := range invalid {
+		wantCode(t, name, e.Validate(), cite.ErrInvalidEvent)
+	}
 }

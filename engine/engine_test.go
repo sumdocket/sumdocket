@@ -213,3 +213,16 @@ func TestContextIsBuilt(t *testing.T) {
 		t.Errorf("classifications = %v", cls)
 	}
 }
+
+// Until slice D tasks D3 and D4 land, the engine refuses what the event file
+// now accepts, instead of computing a USD amount as if it were CAD.
+func TestForeignInputNotYetComputed(t *testing.T) {
+	usd := strings.Replace(trade("buy", "2025-02-03", "10", "100"), `"currency":"CAD"`, `"currency":"USD"`, 1)
+	if _, err := Compute(load(t, defs+usd), dt(t, "2025-12-31")); !cite.IsCode(err, cite.ErrNonCAD) {
+		t.Errorf("USD buy: err = %v, want %s", err, cite.ErrNonCAD)
+	}
+	conversion := `{"kind":"fx_conversion","account":"A1","date":"2025-02-03","from_currency":"CAD","from_amount":"1370","to_currency":"USD","to_amount":"1000"}` + "\n"
+	if _, err := Compute(load(t, defs+conversion), dt(t, "2025-12-31")); !cite.IsCode(err, cite.ErrUnsupportedEvent) {
+		t.Errorf("fx_conversion: err = %v, want %s", err, cite.ErrUnsupportedEvent)
+	}
+}

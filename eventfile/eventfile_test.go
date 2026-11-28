@@ -25,8 +25,8 @@ func TestReadAllKinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(evs) != 16 {
-		t.Fatalf("got %d events, want 16", len(evs))
+	if len(evs) != 24 {
+		t.Fatalf("got %d events, want 24", len(evs))
 	}
 	seen := map[event.Kind]bool{}
 	for _, e := range evs {
@@ -53,6 +53,30 @@ func TestReadAllKinds(t *testing.T) {
 	}
 	if lb := evs[15].(event.OpeningLossBalance); lb.Year != 2023 {
 		t.Errorf("year decoded wrong: %+v", lb)
+	}
+	if acct := evs[16].(event.DefineAccount); acct.Location != event.OutsideCanada {
+		t.Errorf("location decoded wrong: %+v", acct)
+	}
+	if sec := evs[17].(event.DefineSecurity); sec.SpecifiedForeignProperty == nil || !*sec.SpecifiedForeignProperty || sec.Currency != "USD" {
+		t.Errorf("specified_foreign_property decoded wrong: %+v", sec)
+	}
+	if evs[3].(event.DefineSecurity).SpecifiedForeignProperty != nil {
+		t.Error("an omitted specified_foreign_property must stay unstated (nil), not false")
+	}
+	if re := evs[18].(event.ReinvestedDistribution); re.PaymentDate.String() != "2025-07-15" {
+		t.Errorf("reinvestment payment_date decoded wrong: %+v", re)
+	}
+	if c := evs[19].(event.FXConversion); c.FromCurrency != "CAD" || c.FromAmount.Exact() != "1370" || c.ToAmount.Exact() != "1000" {
+		t.Errorf("fx_conversion decoded wrong: %+v", c)
+	}
+	if r := evs[20].(event.ForeignCashReceipt); r.Note == "" || r.Amount.Exact() != "42.5" {
+		t.Errorf("foreign_cash_receipt decoded wrong: %+v", r)
+	}
+	if tr := evs[22].(event.ForeignCashTransfer); tr.FromAccount != "A1" || tr.ToAccount != "A2" {
+		t.Errorf("foreign_cash_transfer decoded wrong: %+v", tr)
+	}
+	if o := evs[23].(event.OpeningForeignCash); o.ACB.Exact() != "2650" || o.Attestation == "" {
+		t.Errorf("opening_foreign_cash decoded wrong: %+v", o)
 	}
 }
 
@@ -112,7 +136,11 @@ func TestStrictParsing(t *testing.T) {
 		"9 decimals":            {strings.Replace(buy(``), `"quantity":"1"`, `"quantity":"0.123456789"`, 1), cite.ErrInvalidEvent},
 		"bad date":              {strings.Replace(buy(``), `"2025-02-03"`, `"2025-2-3"`, 1), cite.ErrInvalidEvent},
 		"null value":            {strings.Replace(buy(``), `"cost":"1"`, `"cost":null`, 1), cite.ErrInvalidEvent},
-		"USD":                   {strings.Replace(buy(``), `"currency":"CAD"`, `"currency":"USD"`, 1), cite.ErrNonCAD},
+		"lowercase currency":    {strings.Replace(buy(``), `"currency":"CAD"`, `"currency":"usd"`, 1), cite.ErrInvalidEvent},
+		"bool as string":        {`{"kind":"define_security","id":"S2","issuer":"X","class":"c","currency":"USD","specified_foreign_property":"true"}`, cite.ErrInvalidEvent},
+		"bool as number":        {`{"kind":"define_security","id":"S2","issuer":"X","class":"c","currency":"USD","specified_foreign_property":1}`, cite.ErrInvalidEvent},
+		"unknown location":      {`{"kind":"define_account","id":"A2","taxpayer":"T1","type":"taxable","location":"abroad"}`, cite.ErrInvalidEvent},
+		"USD ROC no payment":    {`{"kind":"return_of_capital","security":"S1","record_date":"2025-03-31","per_unit":"1","currency":"USD"}`, cite.ErrInvalidEvent},
 		"seq as string":         {`{"kind":"reversal","target":"3"}`, cite.ErrInvalidEvent},
 		"seq fractional":        {`{"kind":"reversal","target":3.0}`, cite.ErrInvalidEvent},
 		"seq negative":          {`{"kind":"reversal","target":-3}`, cite.ErrInvalidEvent},

@@ -140,6 +140,9 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		provisional: map[poolKey]bool{},
 	}
 	for _, e := range sorted {
+		if err := notYetComputed(e); err != nil {
+			return nil, err
+		}
 		if t, ok := tradeOf(e.Event); ok {
 			s.traded[t.Security] = true
 		}
@@ -171,6 +174,33 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// notYetComputed refuses input the event file accepts but the engine does
+// not compute yet: foreign-currency amounts until they are translated (slice
+// D task D3), and foreign cash events until the cash pools exist (task D4).
+// Without it, a USD amount would be computed as if it were CAD.
+func notYetComputed(e journal.Entry) error {
+	var currency string
+	switch ev := e.Event.(type) {
+	case event.Buy:
+		currency = ev.Currency
+	case event.Sell:
+		currency = ev.Currency
+	case event.ReturnOfCapital:
+		currency = ev.Currency
+	case event.ReinvestedDistribution:
+		currency = ev.Currency
+	case event.FractionalCash:
+		currency = ev.Currency
+	case event.FXConversion, event.ForeignCashReceipt, event.ForeignCashPayment,
+		event.ForeignCashTransfer, event.OpeningForeignCash:
+		return cite.ErrUnsupportedEvent.Newf("seq %d: %s is accepted in the event file but not yet computed (slice D task D4)", e.Seq, e.Event.Kind())
+	}
+	if currency != "" && currency != event.CAD {
+		return cite.ErrNonCAD.Newf("seq %d: %s amounts are accepted in the event file but not yet translated (slice D task D3)", e.Seq, currency)
+	}
+	return nil
 }
 
 // apply runs the rules for one dated event, in rule order.
