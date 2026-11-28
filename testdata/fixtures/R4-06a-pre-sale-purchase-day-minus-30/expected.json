@@ -1,0 +1,88 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXA",
+      "units": "100",
+      "acb": "900",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2025-01-06",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 6,
+          "date": "2025-05-17",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "500",
+          "units_after": "200",
+          "acb_after": "1500",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 7,
+          "date": "2025-06-16",
+          "event": "sell",
+          "units_in": "0",
+          "units_out": "100",
+          "acb_delta": "-750",
+          "units_after": "100",
+          "acb_after": "750",
+          "disposition": {
+            "proceeds": "600",
+            "outlays": "0",
+            "acb_allocated": "750",
+            "gain_loss": "-150",
+            "denied": "150",
+            "permanently_denied": "0",
+            "allowed": "0"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.GAIN.DISPOSITION",
+            "R03.POOL.ALLOCATE",
+            "R04.SL.DENIED"
+          ]
+        },
+        {
+          "seq": 7,
+          "date": "2025-06-16",
+          "event": "superficial_loss_acb_add",
+          "units_in": "0",
+          "units_out": "0",
+          "acb_delta": "150",
+          "units_after": "100",
+          "acb_after": "900",
+          "status": "final",
+          "reasons": [
+            "R04.SL.ACB_ADD"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

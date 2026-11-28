@@ -50,3 +50,18 @@ func (q Quantity) String() string { return q.Exact() }
 
 // MarshalText encodes the exact value (see Exact). It never rounds.
 func (q Quantity) MarshalText() ([]byte, error) { return []byte(q.Exact()), nil }
+
+// MinQuantity returns the smallest of its arguments, or zero if there are
+// none.
+func MinQuantity(qs ...Quantity) Quantity {
+	if len(qs) == 0 {
+		return Quantity{}
+	}
+	m := qs[0]
+	for _, q := range qs[1:] {
+		if q.Cmp(m) < 0 {
+			m = q
+		}
+	}
+	return m
+}

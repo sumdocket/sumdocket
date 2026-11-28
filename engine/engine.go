@@ -30,9 +30,16 @@ func Compute(entries []journal.Entry, asOf date.Date) (*ledger.Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := s.classifyAll(); err != nil {
+		return nil, err
+	}
+	s.recordMoves()
 	for _, it := range s.items {
 		if err := s.apply(it); err != nil {
 			return nil, err
+		}
+		for _, a := range s.pending[it.entry.Seq] {
+			s.addACB(it, a)
 		}
 	}
 	res := s.result()
@@ -47,6 +54,7 @@ type item struct {
 	entry journal.Entry
 	date  date.Date
 	pack  rulepack.Pack
+	pos   int // index in state.items
 }
 
 // context is what the undated events define. Security tickers live in
@@ -75,8 +83,15 @@ type state struct {
 	items    []item
 	traded   map[event.SecurityID]bool   // securities with any trade in the journal
 	tickers  map[event.SecurityID]string // current ticker, updated in date order
+	classOf  map[event.Seq]event.Classification
+	moves    []move                   // unit movements of known trades (rule 4)
+	pending  map[event.Seq][]addition // 53(1)(f) additions, by the seq they follow
+	claimed  map[event.Seq]event.Seq  // acquisition -> loss sale it counted toward
 	pools    map[poolKey]*ledger.Pool
 	excluded []ledger.Excluded
+	// provisional marks pools whose later rows depend on a provisional
+	// ACB addition (decision 0004).
+	provisional map[poolKey]bool
 }
 
 // newState builds the definition context and the ordered, pack-tagged list
@@ -96,9 +111,13 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 			classifications: map[event.SecurityID][]classifyAt{},
 			declarations:    map[event.Seq]event.RegisteredRepurchaseDeclaration{},
 		},
-		traded:  map[event.SecurityID]bool{},
-		tickers: map[event.SecurityID]string{},
-		pools:   map[poolKey]*ledger.Pool{},
+		traded:      map[event.SecurityID]bool{},
+		tickers:     map[event.SecurityID]string{},
+		classOf:     map[event.Seq]event.Classification{},
+		pending:     map[event.Seq][]addition{},
+		claimed:     map[event.Seq]event.Seq{},
+		pools:       map[poolKey]*ledger.Pool{},
+		provisional: map[poolKey]bool{},
 	}
 	for _, e := range sorted {
 		if t, ok := tradeOf(e.Event); ok {
@@ -121,6 +140,9 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 	// Trade date, then journal sequence (decision 0007). The sort is stable
 	// and items are already in sequence order.
 	slices.SortStableFunc(s.items, func(a, b item) int { return a.date.Compare(b.date) })
+	for i := range s.items {
+		s.items[i].pos = i
+	}
 	if err := s.checkClassifications(); err != nil {
 		return nil, err
 	}
@@ -131,17 +153,13 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 func (s *state) apply(it item) error {
 	switch e := it.entry.Event.(type) {
 	case event.Buy:
-		capital, err := s.capital(it, e.Trade)
-		if err != nil || !capital {
-			return err
+		if s.capital(it, e.Trade) {
+			s.buy(it, e)
 		}
-		s.buy(it, e)
 	case event.Sell:
-		capital, err := s.capital(it, e.Trade)
-		if err != nil || !capital {
-			return err
+		if s.capital(it, e.Trade) {
+			return s.sell(it, e)
 		}
-		return s.sell(it, e)
 	case event.TickerChange:
 		s.tickerChange(it, e)
 	}

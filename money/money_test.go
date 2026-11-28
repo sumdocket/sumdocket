@@ -261,3 +261,13 @@ func TestMarshalTextIsExact(t *testing.T) {
 		}
 	}
 }
+
+func TestMinQuantity(t *testing.T) {
+	// The superficial-loss formula (decision 0003): min(sold, acquired, held at end).
+	if got := MinQuantity(mustQty(t, "100"), mustQty(t, "40"), mustQty(t, "40")); got.Exact() != "40" {
+		t.Errorf("min(100, 40, 40) = %s", got.Exact())
+	}
+	if !MinQuantity().IsZero() {
+		t.Error("MinQuantity() should be zero")
+	}
+}

@@ -36,6 +36,7 @@ day). No open points remain.
 | [0015](0015-exact-arithmetic-and-rounding.md) | Exact arithmetic; fractional units; display rounding | Q18, Q20 | 05 Part 7 D | engine choice (rounding is not law) |
 | [0016](0016-reason-code-naming.md) | Reason-code and citation naming | Q19 | 04 §8 | engine choice |
 | [0017](0017-engineering-baseline.md) | JSON Lines, modernc SQLite, module path, Go version | Q21–Q24 | 04 §10 | engine choice |
+| [0018](0018-superficial-loss-refusals.md) | Superficial loss: refuse overlapping windows and business-classified units | — | 05 rule 4, Part 7 B | engine choice (refusal) |
 
 Decisions are changed by adding a new record that supersedes an old one; superseded
 records stay in place with a pointer to their replacement.

@@ -19,6 +19,8 @@ const (
 	ErrInsufficientUnits     ErrorCode = "E.R03.INSUFFICIENT_UNITS"
 	ErrUnknownSecurity       ErrorCode = "E.R03.UNKNOWN_SECURITY"
 	ErrDeclarationMissing    ErrorCode = "E.R04.DECLARATION_MISSING"
+	ErrOverlappingWindows    ErrorCode = "E.R04.OVERLAPPING_WINDOWS"
+	ErrMixedClassification   ErrorCode = "E.R04.MIXED_CLASSIFICATION"
 	ErrPackNotFound          ErrorCode = "E.PACK.NOT_FOUND"
 	ErrBadReference          ErrorCode = "E.JOURNAL.BAD_REFERENCE"
 	ErrAsOfRequired          ErrorCode = "E.INPUT.AS_OF_REQUIRED"
@@ -33,6 +35,8 @@ var errorCodes = []ErrorCode{
 	ErrInsufficientUnits,
 	ErrUnknownSecurity,
 	ErrDeclarationMissing,
+	ErrOverlappingWindows,
+	ErrMixedClassification,
 	ErrPackNotFound,
 	ErrBadReference,
 	ErrAsOfRequired,
