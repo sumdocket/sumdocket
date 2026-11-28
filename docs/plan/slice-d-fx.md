@@ -268,7 +268,7 @@ real download. Goldens updated.
 **D8 — fixtures, fuzz, docs.** The §5 fixtures. The fuzz generator gains a USD account
 with a generated rates table (dates bracketed so it does not mostly hit refusals).
 Invariants: cash pools never go negative, and translated CAD = rate × foreign amount on
-every row. README rows to done, decision records 0026+ for the answers, and a self-review.
+every row. README rows to done, decision records 0027+ for the answers (0026 is the split refusal), and a self-review.
 
 ---
 
