@@ -33,7 +33,7 @@ var (
 // decimalInput is a non-negative plain decimal: no sign, no exponent, no
 // separators, no leading zeros (other than a single "0"), and 1 to
 // MaxInputDecimals fractional digits when a point is present.
-var decimalInput = regexp.MustCompile(`^(0|[1-9][0-9]*)(\.[0-9]{1,8})?$`)
+var decimalInput = regexp.MustCompile(fmt.Sprintf(`^(0|[1-9][0-9]*)(\.[0-9]{1,%d})?$`, MaxInputDecimals))
 
 func parseNonNegative(s string) (*big.Rat, error) {
 	if !decimalInput.MatchString(s) {
