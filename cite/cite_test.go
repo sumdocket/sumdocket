@@ -141,7 +141,7 @@ func TestEngineError(t *testing.T) {
 	if got := err.Error(); got != "E.R03.INSUFFICIENT_UNITS: sell 150 of S1, pool holds 100" {
 		t.Errorf("Error() = %q", got)
 	}
-	if !IsCode(err, ErrInsufficientUnits) || IsCode(err, ErrNonCAD) {
+	if !IsCode(err, ErrInsufficientUnits) || IsCode(err, ErrUnsupportedEvent) {
 		t.Error("IsCode")
 	}
 }

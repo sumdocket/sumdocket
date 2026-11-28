@@ -13,7 +13,6 @@ type ErrorCode string
 const (
 	ErrInvalidEvent          ErrorCode = "E.EVENT.INVALID"
 	ErrUnsupportedEvent      ErrorCode = "E.SCOPE.UNSUPPORTED_EVENT"
-	ErrNonCAD                ErrorCode = "E.SCOPE.NON_CAD"
 	ErrMissingClassification ErrorCode = "E.R01.MISSING_CLASSIFICATION"
 	ErrClassificationChange  ErrorCode = "E.R01.CLASSIFICATION_CHANGE"
 	ErrInsufficientUnits     ErrorCode = "E.R03.INSUFFICIENT_UNITS"
@@ -46,7 +45,6 @@ const (
 var errorCodes = []ErrorCode{
 	ErrInvalidEvent,
 	ErrUnsupportedEvent,
-	ErrNonCAD,
 	ErrMissingClassification,
 	ErrClassificationChange,
 	ErrInsufficientUnits,
