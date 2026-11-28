@@ -1,0 +1,196 @@
+package eventfile
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/sumdocket/sumdocket/cite"
+	"github.com/sumdocket/sumdocket/event"
+)
+
+func readFile(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestReadAllKinds(t *testing.T) {
+	evs, err := ReadAll(bytes.NewReader(readFile(t, "all_kinds.jsonl")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 10 {
+		t.Fatalf("got %d events, want 10", len(evs))
+	}
+	seen := map[event.Kind]bool{}
+	for _, e := range evs {
+		seen[e.Kind()] = true
+	}
+	for _, k := range event.Kinds() {
+		if !seen[k] {
+			t.Errorf("sample file lacks kind %s", k)
+		}
+	}
+	b := evs[5].(event.Buy)
+	if b.Cost.Exact() != "1000" || b.Commission.Exact() != "10" || b.Quantity.Exact() != "100" ||
+		b.TradeDate.String() != "2025-02-03" || b.Account != "A1" {
+		t.Errorf("buy decoded wrong: %+v", b)
+	}
+	if evs[1].(event.DefineTaxpayer).SpouseOf != "T1" {
+		t.Error("spouse_of not decoded")
+	}
+	if evs[8].(event.RegisteredRepurchaseDeclaration).Sale != 8 {
+		t.Error("sale seq not decoded")
+	}
+}
+
+// The sample is already canonical: read -> write is byte-identical.
+func TestCanonicalRoundTripIsByteStable(t *testing.T) {
+	in := readFile(t, "all_kinds.jsonl")
+	evs, err := ReadAll(bytes.NewReader(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := WriteAll(&out, evs); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(in, out.Bytes()) {
+		t.Errorf("canonical write differs:\n--- in ---\n%s--- out ---\n%s", in, out.Bytes())
+	}
+}
+
+func TestNormalisesToCanonical(t *testing.T) {
+	in := `{"currency":"CAD","kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-04","quantity":"100.000","cost":"1000.50","commission":"0.00"}`
+	evs, err := ReadAll(strings.NewReader(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Encode(evs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-04","quantity":"100","cost":"1000.5","commission":"0","currency":"CAD"}`
+	if string(got) != want {
+		t.Errorf("Encode =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestStrictParsing(t *testing.T) {
+	buy := func(extra string) string {
+		return `{"kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-04","quantity":"1","cost":"1","commission":"0","currency":"CAD"` + extra + `}`
+	}
+	cases := map[string]struct {
+		in   string
+		code cite.ErrorCode
+	}{
+		"unknown field":         {buy(`,"price":"10"`), cite.ErrInvalidEvent},
+		"duplicate key":         {buy(`,"cost":"2"`), cite.ErrInvalidEvent},
+		"trailing data":         {buy(``) + ` {}`, cite.ErrInvalidEvent},
+		"trailing garbage":      {buy(``) + `x`, cite.ErrInvalidEvent},
+		"not an object":         {`["buy"]`, cite.ErrInvalidEvent},
+		"empty object":          {`{}`, cite.ErrInvalidEvent},
+		"missing kind":          {`{"id":"T1"}`, cite.ErrInvalidEvent},
+		"kind not string":       {`{"kind":1}`, cite.ErrInvalidEvent},
+		"unsupported kind":      {`{"kind":"split"}`, cite.ErrUnsupportedEvent},
+		"missing commission":    {strings.Replace(buy(``), `,"commission":"0"`, ``, 1), cite.ErrInvalidEvent},
+		"amount as number":      {strings.Replace(buy(``), `"cost":"1"`, `"cost":1`, 1), cite.ErrInvalidEvent},
+		"amount with exponent":  {strings.Replace(buy(``), `"cost":"1"`, `"cost":"1e3"`, 1), cite.ErrInvalidEvent},
+		"negative amount":       {strings.Replace(buy(``), `"cost":"1"`, `"cost":"-1"`, 1), cite.ErrInvalidEvent},
+		"9 decimals":            {strings.Replace(buy(``), `"quantity":"1"`, `"quantity":"0.123456789"`, 1), cite.ErrInvalidEvent},
+		"bad date":              {strings.Replace(buy(``), `"2025-02-03"`, `"2025-2-3"`, 1), cite.ErrInvalidEvent},
+		"null value":            {strings.Replace(buy(``), `"cost":"1"`, `"cost":null`, 1), cite.ErrInvalidEvent},
+		"USD":                   {strings.Replace(buy(``), `"currency":"CAD"`, `"currency":"USD"`, 1), cite.ErrNonCAD},
+		"seq as string":         {`{"kind":"reversal","target":"3"}`, cite.ErrInvalidEvent},
+		"seq fractional":        {`{"kind":"reversal","target":3.0}`, cite.ErrInvalidEvent},
+		"seq negative":          {`{"kind":"reversal","target":-3}`, cite.ErrInvalidEvent},
+		"seq huge":              {`{"kind":"reversal","target":99999999999999999999}`, cite.ErrInvalidEvent},
+		"registered account":    {`{"kind":"define_account","id":"A1","taxpayer":"T1","type":"tfsa"}`, cite.ErrUnsupportedEvent},
+		"empty optional string": {`{"kind":"define_taxpayer","id":"T1","spouse_of":""}`, cite.ErrInvalidEvent},
+		"blank line":            {"", cite.ErrInvalidEvent},
+		"invalid json":          {`{"kind":`, cite.ErrInvalidEvent},
+	}
+	for name, c := range cases {
+		_, err := ReadAll(strings.NewReader(c.in + "\n"))
+		if !cite.IsCode(err, c.code) {
+			t.Errorf("%s: err = %v, want %s", name, err, c.code)
+		}
+	}
+}
+
+func TestErrorsNameTheLine(t *testing.T) {
+	in := `{"kind":"define_taxpayer","id":"T1"}` + "\n" + `{"kind":"define_taxpayer","id":"T 2"}` + "\n"
+	_, err := ReadAll(strings.NewReader(in))
+	if err == nil || !strings.Contains(err.Error(), "line 2") {
+		t.Errorf("err = %v, want mention of line 2", err)
+	}
+}
+
+func TestMissingFinalNewlineIsAccepted(t *testing.T) {
+	evs, err := ReadAll(strings.NewReader(`{"kind":"define_taxpayer","id":"T1"}`))
+	if err != nil || len(evs) != 1 {
+		t.Errorf("got %d events, err %v", len(evs), err)
+	}
+}
+
+func TestEmptyInput(t *testing.T) {
+	evs, err := ReadAll(strings.NewReader(""))
+	if err != nil || len(evs) != 0 {
+		t.Errorf("empty input: %d events, %v", len(evs), err)
+	}
+}
+
+func TestNoHTMLEscaping(t *testing.T) {
+	e := event.DefineSecurity{ID: "S1", Issuer: "A&B <Holdings>", Class: "common", Currency: "CAD"}
+	b, err := Encode(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(b, []byte(`"A&B <Holdings>"`)) {
+		t.Errorf("Encode escaped HTML: %s", b)
+	}
+}
+
+func FuzzReadAll(f *testing.F) {
+	for _, line := range strings.Split(string(readFileF(f, "all_kinds.jsonl")), "\n") {
+		if line != "" {
+			f.Add(line)
+		}
+	}
+	f.Add(`{"kind":"buy","cost":"1","cost":"2"}`)
+	f.Fuzz(func(t *testing.T, line string) {
+		evs, err := ReadAll(strings.NewReader(line))
+		if err != nil {
+			return
+		}
+		var once bytes.Buffer
+		if err := WriteAll(&once, evs); err != nil {
+			t.Fatalf("WriteAll after successful read: %v", err)
+		}
+		again, err := ReadAll(bytes.NewReader(once.Bytes()))
+		if err != nil {
+			t.Fatalf("re-read of canonical output failed: %v\n%s", err, once.Bytes())
+		}
+		var twice bytes.Buffer
+		if err := WriteAll(&twice, again); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(once.Bytes(), twice.Bytes()) {
+			t.Fatalf("canonical form not stable:\n%s\n%s", once.Bytes(), twice.Bytes())
+		}
+	})
+}
+
+func readFileF(f *testing.F, name string) []byte {
+	b, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		f.Fatal(err)
+	}
+	return b
+}
