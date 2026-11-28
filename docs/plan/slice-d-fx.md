@@ -1,8 +1,8 @@
 # Sumdocket v0.1 slice D — Foreign currency and T1135: Task Breakdown
 
-Status: **draft for review.** No code has been written for this slice. Updated after the
-research pass on PR #5: Q8, Q9 and Q14 are settled (decisions 0027–0030), the Valet
-parameters are verified, and §2.3 and §3 reflect the CRA pages read on 2026-11-28.
+Status: **approved** (PR #5, 2026-11-28). All sixteen questions are answered and recorded
+as decisions 0027–0036; where this plan and a decision record disagree, the record wins.
+Tasks D1–D8 follow.
 
 Scope (decision 0019; v0.1-remainder §2): 05 rule 11 (foreign-currency securities and
 cash, Bank of Canada rates, the ITA 39(1.1) $200 exclusion) and 05 rule 13 (the T1135
@@ -67,8 +67,9 @@ Rules:
 2. **Observation date.** `d` is `YYYY-MM-DD`. Dates must be strictly increasing; a
    duplicate or out-of-order date refuses the file.
 3. **Value.** `v` is a decimal string, parsed exactly into `big.Rat` (decision 0015). It
-   must be positive. A non-numeric, empty, zero or negative value refuses the file. The
-   decimal places allowed are Q2.
+   must be positive. A non-numeric, empty, zero or negative value refuses the file. It is
+   used exactly as published, up to 8 decimal places; more refuses the file (decision
+   0031). The Bank publishes 4, 5 or 6 places depending on the series.
 4. **Absent series in a row.** In a group file, a row without a key for a series means
    no rate for that series that day. This is how the group shows currencies the Bank
    started or stopped publishing (for example, the ringgit, zloty and baht were added and
@@ -122,7 +123,7 @@ per series:
 | falls after the series' last observation | **refuses**; today's rate may not be published yet, or the file is stale. Fix: download a newer file. | E.R11.RATE_NOT_COVERED |
 | falls before the series' first observation | **refuses**; the closest preceding day is not in the file, or the currency was not yet quoted | E.R11.RATE_NOT_COVERED |
 | uses a currency with no `FX<CCC>CAD` series in any file | **refuses** | E.R11.SERIES_MISSING |
-| falls in a gap longer than the limit (Q4) | **refuses**, the file looks truncated or hand-edited | E.R11.RATE_GAP |
+| falls in a gap longer than 10 calendar days (decision 0032) | **refuses**: no rate was ordinarily quoted (the THB and MYR series had none from 2020 to April 2026), or the file was truncated or edited | E.R11.RATE_GAP |
 
 Consequences, stated plainly:
 
@@ -148,12 +149,10 @@ Consequences, stated plainly:
 Each leg is translated at its own date (05 rule 11; decision 0024 point 2):
 
 - trades, with commissions: the trade date (decision 0007);
-- returns of capital and reinvested distributions: the date is **open (Q7)**. 05 rule 6
-  says "distribution-date rate". Folio S5-F4-C1 ¶1.3 and ¶1.8 use the rate for "the day
-  on which the relevant amount arises", but the folio does not say when a distribution
-  arises. The T4037 2025 text read for this plan says nothing about distributions. The
-  candidates are the record date (which decision 0020 already uses for distributions)
-  or a payment date the event would have to carry;
+- returns of capital and reinvested distributions: their **payment date**, which a
+  foreign-currency distribution must carry (decision 0033). The record date still drives
+  everything else (decision 0020). The return-of-capital date is a documented known
+  limitation;
 - foreign cash receipts and payments: their own date.
 
 The translated CAD amount is exact (rate × amount, no rounding). Rounding happens only
@@ -176,6 +175,7 @@ averaging (05 rule 3), on the same terms as securities. Registered accounts stay
 | `foreign_cash_receipt` (new): dividend, interest, deposit | — | acquires, cost = translated amount |
 | `foreign_cash_payment` (new): fee, withdrawal, spending | — | disposes, proceeds = translated amount |
 | `opening_foreign_cash` (new, decision 0022 point 4) | — | opening pool: amount + attested CAD cost, first event for that currency |
+| `foreign_cash_transfer` (new, decision 0034) | — | none: moves cash between the taxpayer's own accounts, which only changes T1135 location |
 
 A disposal that exceeds the pool is refused with **E.R11.INSUFFICIENT_CASH**, in the same
 way as an oversell (decision 0010). The message tells the user which conversion,
@@ -187,7 +187,7 @@ losses. That is a documented known limitation, cited on each currency loss row, 
 settled law (decision 0028).
 
 **Mixed-currency trades.** A commission in a currency other than the trade's is refused
-(E.EVENT.INVALID) until an importer shows the case (Q10).
+(E.EVENT.INVALID) until an importer shows the case (decision 0034).
 
 ### 2.3 The $200 exclusion (ITA 39(1.1))
 
@@ -211,11 +211,11 @@ debentures, promissory notes, and other similar properties (line 6)", entered wi
 proceeds on **line 15199** and gain or loss on **line 15300**. So the 2025 rule pack gains
 a second section next to 13199/13200. Two things are still open:
 
-- **The proceeds figure for currency (new Q16).** T4037 says to report only the net
-  amount above $200, but not what goes on 15199 for it. Until you decide, a 2025 year
-  with reportable currency gain or loss refuses `-schedule3` with
-  E.R20.SCHEDULE3_UNVERIFIED. A year whose currency net is within ±$200 has nothing to
-  report on line 6 and is not refused.
+- **The proceeds figure (decision 0036):** line 15199 is the year's total CAD proceeds
+  of currency dispositions, and line 15300 the reportable amount after the $200
+  exclusion. A year whose currency net is within ±$200 has nothing to report on line 6.
+  How the $200 relief appears on the physical form is still unknown, so the summary flags
+  it as an open form-mapping question.
 - **2026:** no 2026 guide or schedule was found, so 2026 stays refused (decision 0023).
 
 I read T4037 2025, not the 5000-S3 form itself. The schedule page did not load from here
@@ -269,6 +269,8 @@ the account × pool ACB ÷ pool units), plus the cash pool's ACB share for cash 
 - If any security held during the year lacks the attribute, the T1135 block is refused
   with **E.R13.SFP_UNDECLARED**, naming the securities. The rest of the summary still
   computes.
+- If a business-classified security would count, the T1135 block is refused with
+  **E.R13.BUSINESS_PROPERTY** (decision 0035).
 
 Output: `YearSummary.t1135` = {max_cost_amount, first_reached, required, part}, where
 part is `B required` or `A or B`. Reasons: R13.T1135.REQUIRED or R13.T1135.NOT_REQUIRED,
@@ -293,8 +295,10 @@ the hand-reviewed golden.
 
 **D2 — events.**
 Lift E.SCOPE.NON_CAD for any currency other than CAD. New kinds: `fx_conversion`,
-`foreign_cash_receipt`, `foreign_cash_payment`, `opening_foreign_cash`. New fields:
-`specified_foreign_property` and `location`. Covers the strict JSONL reader, the
+`foreign_cash_receipt`, `foreign_cash_payment`, `opening_foreign_cash`,
+`foreign_cash_transfer`. New fields: `specified_foreign_property`, `location`, and
+`payment_date` on `reinvested_distribution`. `payment_date` is required on
+foreign-currency distributions (decision 0033). Covers the strict JSONL reader, the
 canonical writer and scope. Documented in the event format spec.
 
 **D3 — translation in the engine.**
@@ -321,7 +325,7 @@ real download. Goldens updated.
 **D8 — fixtures, fuzz, docs.** The §5 fixtures. The fuzz generator gains a USD account
 with a generated rates table (dates bracketed so it does not mostly hit refusals).
 Invariants: cash pools never go negative, and translated CAD = rate × foreign amount on
-every row. README rows to done, decision records 0031+ for the answers still open (0027–0030 are settled), and a self-review.
+every row. README rows to done, and a self-review.
 
 ---
 
@@ -347,26 +351,36 @@ by hand from 05, not by the engine.
 | R11-12 | §2.2 | USD buy with no USD held → E.R11.INSUFFICIENT_CASH |
 | R11-14 | decision 0027 | buy US$1,000 for C$1,370 at a broker → USD cost 1,370, not the BoC-translated amount; then spend the USD on a trade → currency gain against 1,370 |
 | R11-15 | decision 0028 | currency loss with USD still held at the window's end → loss allowed in full, known-limitation reason cited |
-| R11-16 | §2.3, Q11 | 2025 year with currency net within ±200 → `-schedule3` gives 13199/13200 only, not refused |
-| R11-13 | 05 rule 6 (FX) | USD return of capital translated at its own date, not the purchase date |
+| R11-16 | decision 0036 | 2025 year with currency net within ±200 → Schedule 3 gives 13199/13200 only |
+| R11-17 | decision 0036 | 2025 year with reportable currency gain → 15199 = total currency proceeds, 15300 = net − 200 |
+| R11-18 | decision 0033 | USD return of capital with record and payment dates on different rates → payment-date rate; missing payment_date → E.EVENT.INVALID |
+| R11-19 | decision 0032 | leg inside a gap of 11+ days between observations → E.R11.RATE_GAP; a 5-day Christmas gap → preceding day |
+| R11-20 | decision 0034 | transfer between own accounts → no gain, no rate; to another taxpayer's account → E.EVENT.INVALID |
+| R11-13 | 05 rule 6 (FX); decision 0033 | USD return of capital translated at its own (payment) date, not the purchase date. Assumes a genuine Canadian-tax return of capital |
 | R13-01 | 05 rule 13 example | foreign shares 75,000 + foreign deposits 35,000 = 110,000 → required, even though all sold by year-end |
 | R13-02 | 05 rule 13 | max exactly 100,000.00 → not required |
 | R13-03 | 05 rule 13; CRA Part A/B wording | max 250,000.00 → `B required`; a variant at 249,999.99 → `A or B` |
 | R13-04 | §3 | held security without the attribute → E.R13.SFP_UNDECLARED, rest of summary present |
 | R13-05 | decision 0030 | Canadian shares (`specified_foreign_property: false`) held in a `foreign` account count toward cost amount; the same shares in a `canada` account do not |
 | R13-06 | decision 0030 | USD cash in a `canada` account does not count; in a `foreign` account it does |
+| R13-07 | decision 0035 | business-classified security marked foreign property → E.R13.BUSINESS_PROPERTY; rest of summary present |
+| R13-08 | decision 0034 | `foreign_cash_transfer` from a `canada` to a `foreign` account raises the cost amount with no currency gain |
 
 New error codes: E.R11.RATES_FILE_INVALID, E.R11.RATE_NOT_COVERED, E.R11.SERIES_MISSING,
-E.R11.RATE_CONFLICT, E.R11.RATE_GAP (if Q4 is approved), E.R11.INSUFFICIENT_CASH,
-E.R13.SFP_UNDECLARED.
+E.R11.RATE_CONFLICT, E.R11.RATE_GAP, E.R11.INSUFFICIENT_CASH,
+E.R13.SFP_UNDECLARED, E.R13.BUSINESS_PROPERTY.
 New reason codes: R11.FX.TRANSLATED, R11.FX.PRECEDING_DAY, R11.CASH.ACQUIRED,
 R11.CASH.DISPOSED, R11.CASH.GAIN, R11.CASH.LOSS, R11.EXCLUSION.APPLIED,
 R13.T1135.REQUIRED, R13.T1135.NOT_REQUIRED, R13.T1135.PART_B_REQUIRED,
-R11.CASH.RULE4_NOT_APPLIED (decision 0028).
+R11.CASH.RULE4_NOT_APPLIED (decision 0028), R11.FX.ROC_DATE_LIMITATION (decision 0033).
 
 ---
 
 ## 6. Questions
+
+All answered (PR #5, 2026-11-28). Answers: Q1, Q2, Q3, Q5, Q6 → 0031; Q4 → 0032; Q7, Q13 →
+0033; Q8 → 0027; Q9 → 0028; Q10, Q12 → 0034; Q11, Q16 → 0036; Q14 → 0030; Q15 → 0035.
+The questions are kept below as asked.
 
 **Rates file**
 
