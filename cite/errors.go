@@ -26,6 +26,11 @@ const (
 	ErrNoFraction            ErrorCode = "E.R08.NO_FRACTION"
 	ErrMultipleAccounts      ErrorCode = "E.R08.MULTIPLE_ACCOUNTS"
 	ErrSplitNoHolding        ErrorCode = "E.R08.NO_HOLDING"
+	ErrRatesFileInvalid      ErrorCode = "E.R11.RATES_FILE_INVALID"
+	ErrRateNotCovered        ErrorCode = "E.R11.RATE_NOT_COVERED"
+	ErrSeriesMissing         ErrorCode = "E.R11.SERIES_MISSING"
+	ErrRateConflict          ErrorCode = "E.R11.RATE_CONFLICT"
+	ErrRateGap               ErrorCode = "E.R11.RATE_GAP"
 	ErrSchedule3Unverified   ErrorCode = "E.R20.SCHEDULE3_UNVERIFIED"
 	ErrPackNotFound          ErrorCode = "E.PACK.NOT_FOUND"
 	ErrBadReference          ErrorCode = "E.JOURNAL.BAD_REFERENCE"
@@ -48,6 +53,11 @@ var errorCodes = []ErrorCode{
 	ErrNoFraction,
 	ErrMultipleAccounts,
 	ErrSplitNoHolding,
+	ErrRatesFileInvalid,
+	ErrRateNotCovered,
+	ErrSeriesMissing,
+	ErrRateConflict,
+	ErrRateGap,
 	ErrSchedule3Unverified,
 	ErrPackNotFound,
 	ErrBadReference,
