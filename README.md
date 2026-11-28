@@ -44,6 +44,7 @@ go install github.com/sumdocket/sumdocket/cmd/sumdocket@latest
 sumdocket init journal.db
 sumdocket load journal.db events.jsonl
 sumdocket ledger -as-of 2025-12-31 journal.db
+sumdocket year -as-of 2025-12-31 -taxpayer T1 -year 2025 journal.db
 ```
 
 Events are plain JSON Lines; see [docs/event-file-format.md](docs/event-file-format.md).

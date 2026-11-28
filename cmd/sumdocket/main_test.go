@@ -2,13 +2,17 @@ package main
 
 import (
 	"bytes"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
 	"github.com/sumdocket/sumdocket/engine"
+	"github.com/sumdocket/sumdocket/event"
 	"github.com/sumdocket/sumdocket/eventfile"
 	"github.com/sumdocket/sumdocket/journal"
 )
@@ -163,5 +167,130 @@ func TestLoadAppends(t *testing.T) {
 	}
 	if code, _, stderr := runCLI("load", db, second); code != 1 || !strings.Contains(stderr, "already defined") {
 		t.Errorf("duplicate definition: exit %d, stderr %q", code, stderr)
+	}
+}
+
+// yearCases maps a golden file to a summary fixture and whether it renders
+// the -schedule3 output instead of the full summary.
+var yearCases = map[string]struct {
+	fixture   string
+	schedule3 bool
+}{
+	"r20-01-year.golden":      {"R20-01-disposition-record", false},
+	"r20-01-schedule3.golden": {"R20-01-disposition-record", true},
+	"r19-02-year.golden":      {"R19-02-loss-balances-reported", false},
+}
+
+// fixtureSummary reads a summary fixture's "summary: <taxpayer> <year>" line.
+func fixtureSummary(t *testing.T, name string) (taxpayer, year string) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(fixtureDir(name), "fixture.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.SplitN(string(b), "\n", 3)
+	taxpayer, year, _ = strings.Cut(strings.TrimPrefix(lines[1], "summary: "), " ")
+	return taxpayer, year
+}
+
+func TestFormatYear(t *testing.T) {
+	for file, c := range yearCases {
+		t.Run(file, func(t *testing.T) {
+			b, err := os.ReadFile(filepath.Join(fixtureDir(c.fixture), "events.jsonl"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			events, err := eventfile.ReadAll(bytes.NewReader(b))
+			if err != nil {
+				t.Fatal(err)
+			}
+			j := journal.New()
+			for _, e := range events {
+				if _, err := j.Append(e); err != nil {
+					t.Fatal(err)
+				}
+			}
+			asOf, err := date.Parse(fixtureAsOf(t, c.fixture))
+			if err != nil {
+				t.Fatal(err)
+			}
+			tp, yearText := fixtureSummary(t, c.fixture)
+			var year int
+			if _, err := fmt.Sscan(yearText, &year); err != nil {
+				t.Fatal(err)
+			}
+			sum, err := engine.Summarize(j.Active(), asOf, event.TaxpayerID(tp), year)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out bytes.Buffer
+			if c.schedule3 {
+				err = writeSchedule3(&out, sum)
+			} else {
+				err = writeYear(&out, sum)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := out.String(), golden(t, file); got != want {
+				t.Errorf("output differs from testdata/%s:\n%s", file, got)
+			}
+		})
+	}
+}
+
+// Decision 0023: no verified 2026 mapping, so -schedule3 refuses.
+func TestSchedule3Unverified(t *testing.T) {
+	j := journal.New()
+	if _, err := j.Append(event.DefineTaxpayer{ID: "T1"}); err != nil {
+		t.Fatal(err)
+	}
+	asOf, _ := date.Parse("2026-12-31")
+	sum, err := engine.Summarize(j.Active(), asOf, "T1", 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeSchedule3(io.Discard, sum); !cite.IsCode(err, cite.ErrSchedule3Unverified) {
+		t.Errorf("err = %v, want %s", err, cite.ErrSchedule3Unverified)
+	}
+}
+
+func TestYearRequiresFlags(t *testing.T) {
+	for _, args := range [][]string{
+		{"year", "journal.db"},
+		{"year", "-as-of", "2025-12-31", "-taxpayer", "T1", "journal.db"},
+		{"year", "-as-of", "2025-12-31", "-year", "2025", "journal.db"},
+		{"year", "-taxpayer", "T1", "-year", "2025", "journal.db"},
+		{"year", "-as-of", "2025-12-31", "-taxpayer", "T1", "-year", "twenty", "journal.db"},
+	} {
+		if code, _, stderr := runCLI(args...); code != 2 {
+			t.Errorf("%v: exit %d (%s), want 2", args, code, stderr)
+		}
+	}
+}
+
+func TestEndToEndYear(t *testing.T) {
+	for file, c := range yearCases {
+		t.Run(file, func(t *testing.T) {
+			db := filepath.Join(t.TempDir(), "journal.db")
+			if code, _, stderr := runCLI("init", db); code != 0 {
+				t.Fatalf("init: %s", stderr)
+			}
+			if code, _, stderr := runCLI("load", db, filepath.Join(fixtureDir(c.fixture), "events.jsonl")); code != 0 {
+				t.Fatalf("load: %s", stderr)
+			}
+			tp, year := fixtureSummary(t, c.fixture)
+			args := []string{"year", "-as-of", fixtureAsOf(t, c.fixture), "-taxpayer", tp, "-year", year}
+			if c.schedule3 {
+				args = append(args, "-schedule3")
+			}
+			code, stdout, stderr := runCLI(append(args, db)...)
+			if code != 0 {
+				t.Fatalf("year: exit %d: %s", code, stderr)
+			}
+			if want := golden(t, file); stdout != want {
+				t.Errorf("output differs from testdata/%s:\n%s", file, stdout)
+			}
+		})
 	}
 }
