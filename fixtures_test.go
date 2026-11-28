@@ -155,9 +155,9 @@ func run(eventsPath string, asOf date.Date, spec *summarySpec) (any, error) {
 		}
 	}
 	if spec != nil {
-		return engine.Summarize(j.Active(), asOf, spec.taxpayer, spec.year)
+		return engine.Summarize(j.Active(), asOf, nil, spec.taxpayer, spec.year)
 	}
-	return engine.Compute(j.Active(), asOf)
+	return engine.Compute(j.Active(), asOf, nil)
 }
 
 // diff reports the first differing line, with the full output for context.

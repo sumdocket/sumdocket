@@ -13,7 +13,7 @@ const (
 
 func TestFractionalCashWithoutFraction(t *testing.T) {
 	in := defs + trade("buy", "2025-01-06", "99", "990") + consolidate + fraction // 99 / 3 = 33 exactly
-	if _, err := Compute(load(t, in), dt(t, "2025-12-31")); !cite.IsCode(err, cite.ErrNoFraction) {
+	if _, err := Compute(load(t, in), dt(t, "2025-12-31"), nil); !cite.IsCode(err, cite.ErrNoFraction) {
 		t.Errorf("err = %v, want %s", err, cite.ErrNoFraction)
 	}
 }
@@ -27,7 +27,7 @@ func TestFractionalCashWithTwoAccounts(t *testing.T) {
 {"kind":"define_security","id":"S1","issuer":"X","class":"common","currency":"CAD"}
 {"kind":"classify","security":"S1","classification":"capital"}
 ` + tradeIn("A1", "buy", "2025-01-06", "50", "500") + tradeIn("A2", "buy", "2025-01-07", "50", "500") + consolidate + fraction
-	if _, err := Compute(load(t, in), dt(t, "2025-12-31")); !cite.IsCode(err, cite.ErrMultipleAccounts) {
+	if _, err := Compute(load(t, in), dt(t, "2025-12-31"), nil); !cite.IsCode(err, cite.ErrMultipleAccounts) {
 		t.Errorf("err = %v, want %s", err, cite.ErrMultipleAccounts)
 	}
 }
@@ -37,7 +37,7 @@ func TestFractionalCashWithTwoAccounts(t *testing.T) {
 func TestFractionalLossNeedsDeclaration(t *testing.T) {
 	in := defs + trade("buy", "2025-01-06", "100", "1000") + consolidate +
 		`{"kind":"fractional_cash","account":"A1","security":"S1","date":"2025-03-10","proceeds":"1","currency":"CAD"}` + "\n"
-	if _, err := Compute(load(t, in), dt(t, "2025-12-31")); !cite.IsCode(err, cite.ErrDeclarationMissing) {
+	if _, err := Compute(load(t, in), dt(t, "2025-12-31"), nil); !cite.IsCode(err, cite.ErrDeclarationMissing) {
 		t.Errorf("err = %v, want %s", err, cite.ErrDeclarationMissing)
 	}
 }
@@ -49,7 +49,7 @@ func TestSplitWithNoHolding(t *testing.T) {
 		"never held":      defs + consolidate,
 		"after full sale": defs + trade("buy", "2025-01-06", "10", "100") + trade("sell", "2025-02-03", "10", "120") + consolidate,
 	} {
-		if _, err := Compute(load(t, in), dt(t, "2025-12-31")); !cite.IsCode(err, cite.ErrSplitNoHolding) {
+		if _, err := Compute(load(t, in), dt(t, "2025-12-31"), nil); !cite.IsCode(err, cite.ErrSplitNoHolding) {
 			t.Errorf("%s: err = %v, want %s", name, err, cite.ErrSplitNoHolding)
 		}
 	}
@@ -61,10 +61,10 @@ func TestSplitWithNoHolding(t *testing.T) {
 func TestSplitOfBusinessOnlyHolding(t *testing.T) {
 	held := unclassified + `{"kind":"classify","security":"S1","classification":"business"}` + "\n" +
 		trade("buy", "2025-01-06", "9", "90") + consolidate
-	if _, err := Compute(load(t, held+trade("sell", "2025-04-01", "3", "40")), dt(t, "2025-12-31")); err != nil {
+	if _, err := Compute(load(t, held+trade("sell", "2025-04-01", "3", "40")), dt(t, "2025-12-31"), nil); err != nil {
 		t.Errorf("selling all 3 units after the consolidation: %v", err)
 	}
-	_, err := Compute(load(t, held+trade("sell", "2025-04-01", "4", "40")), dt(t, "2025-12-31"))
+	_, err := Compute(load(t, held+trade("sell", "2025-04-01", "4", "40")), dt(t, "2025-12-31"), nil)
 	if !cite.IsCode(err, cite.ErrInsufficientUnits) {
 		t.Errorf("selling 4 of 3 units: err = %v, want %s", err, cite.ErrInsufficientUnits)
 	}

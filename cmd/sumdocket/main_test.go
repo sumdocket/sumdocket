@@ -69,7 +69,7 @@ func TestFormat(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			res, err := engine.Compute(j.Active(), asOf)
+			res, err := engine.Compute(j.Active(), asOf, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -219,7 +219,7 @@ func TestFormatYear(t *testing.T) {
 			if _, err := fmt.Sscan(yearText, &year); err != nil {
 				t.Fatal(err)
 			}
-			sum, err := engine.Summarize(j.Active(), asOf, event.TaxpayerID(tp), year)
+			sum, err := engine.Summarize(j.Active(), asOf, nil, event.TaxpayerID(tp), year)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -246,7 +246,7 @@ func TestSchedule3Unverified(t *testing.T) {
 		t.Fatal(err)
 	}
 	asOf, _ := date.Parse("2026-12-31")
-	sum, err := engine.Summarize(j.Active(), asOf, "T1", 2026)
+	sum, err := engine.Summarize(j.Active(), asOf, nil, "T1", 2026)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
 	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/fx"
 	"github.com/sumdocket/sumdocket/journal"
 	"github.com/sumdocket/sumdocket/ledger"
 	"github.com/sumdocket/sumdocket/money"
@@ -23,7 +24,7 @@ import (
 
 // Summarize returns tp's summary for tax year as of asOf. It is provisional
 // if the year is not over at asOf or any of its rows is provisional.
-func Summarize(entries []journal.Entry, asOf date.Date, tp event.TaxpayerID, year int) (*ledger.YearSummary, error) {
+func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp event.TaxpayerID, year int) (*ledger.YearSummary, error) {
 	yearEnd, err := date.Parse(fmt.Sprintf("%04d-12-31", year))
 	if err != nil {
 		return nil, cite.ErrInvalidEvent.Newf("year %d: %v", year, err)
@@ -32,12 +33,15 @@ func Summarize(entries []journal.Entry, asOf date.Date, tp event.TaxpayerID, yea
 	if err != nil {
 		return nil, err
 	}
-	s, res, err := compute(entries, asOf)
+	s, res, err := compute(entries, asOf, rates)
 	if err != nil {
 		return nil, err
 	}
 	if !s.ctx.taxpayers[tp] {
 		return nil, cite.ErrBadReference.Newf("taxpayer %s is not defined in the journal", tp)
+	}
+	if err := foreignActivity(res, tp, year); err != nil {
+		return nil, err
 	}
 
 	sum := &ledger.YearSummary{
@@ -104,6 +108,22 @@ func Summarize(entries []journal.Entry, asOf date.Date, tp event.TaxpayerID, yea
 	}
 	sum.Reasons = append(sum.Reasons, cite.ReportDispositions)
 	return sum, nil
+}
+
+// foreignActivity refuses a summary for a year with foreign-currency
+// activity until the foreign cash pools and the currency gains are computed
+// (slice D tasks D4 and D5): without them the summary would leave out
+// currency gains and losses.
+func foreignActivity(res *ledger.Result, tp event.TaxpayerID, year int) error {
+	for _, p := range res.Pools {
+		for _, r := range p.Rows {
+			if p.Taxpayer == tp && r.Date.Year() == year && r.FX != nil {
+				return cite.ErrNonCAD.Newf("seq %d: %d has %s amounts; year summaries with foreign currency wait for the currency gains (slice D tasks D4-D5)",
+					r.Seq, year, r.FX.Currency)
+			}
+		}
+	}
+	return nil
 }
 
 // dispositions lists tp's rows with a disposition in year, by date and

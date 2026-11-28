@@ -14,6 +14,7 @@ import (
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
 	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/fx"
 	"github.com/sumdocket/sumdocket/money"
 )
 
@@ -51,9 +52,12 @@ type Row struct {
 	UnitsAfter  money.Quantity `json:"units_after"`
 	ACBAfter    money.Amount   `json:"acb_after"`
 	Disposition *Disposition   `json:"disposition,omitempty"`
-	Status      Status         `json:"status"`
-	Reasons     []cite.Code    `json:"reasons"`
-	Note        string         `json:"note,omitempty"` // e.g. an opening position's attestation
+	// FX is the exchange rate used for the row's foreign amounts and where it
+	// came from (05 Part 7 D; decision 0024). Nil for a CAD row.
+	FX      *fx.Translation `json:"fx,omitempty"`
+	Status  Status          `json:"status"`
+	Reasons []cite.Code     `json:"reasons"`
+	Note    string          `json:"note,omitempty"` // e.g. an opening position's attestation
 }
 
 // Pool is one (taxpayer, security) identical-property pool (ITA 47(1)).

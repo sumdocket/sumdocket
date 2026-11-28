@@ -1,5 +1,6 @@
 // Package engine computes the capital ledger as a pure function of journal
-// entries, the rule packs and an explicit as-of date (decision 0004).
+// entries, the rule packs, an explicit as-of date (decision 0004) and the
+// Bank of Canada rates files given (decision 0031).
 //
 // Pipeline: sort entries by sequence; build the definition context
 // (taxpayers, accounts, securities, classifications, declarations) from the
@@ -17,26 +18,29 @@ import (
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
 	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/fx"
 	"github.com/sumdocket/sumdocket/journal"
 	"github.com/sumdocket/sumdocket/ledger"
 	"github.com/sumdocket/sumdocket/money"
 	"github.com/sumdocket/sumdocket/rulepack"
 )
 
-// Compute returns the ledger for the active journal entries as of asOf.
-// Entries are normally journal.Journal.Active(); their order does not
-// matter.
-func Compute(entries []journal.Entry, asOf date.Date) (*ledger.Result, error) {
-	_, res, err := compute(entries, asOf)
+// Compute returns the ledger for the active journal entries as of asOf,
+// translating foreign amounts with rates. Entries are normally
+// journal.Journal.Active(); their order does not matter. rates may be nil
+// when every amount is in CAD.
+func Compute(entries []journal.Entry, asOf date.Date, rates *fx.Table) (*ledger.Result, error) {
+	_, res, err := compute(entries, asOf, rates)
 	return res, err
 }
 
 // compute runs the pipeline and returns the final state with the result.
-func compute(entries []journal.Entry, asOf date.Date) (*state, *ledger.Result, error) {
+func compute(entries []journal.Entry, asOf date.Date, rates *fx.Table) (*state, *ledger.Result, error) {
 	s, err := newState(entries, asOf)
 	if err != nil {
 		return nil, nil, err
 	}
+	s.rates = rates
 	if err := s.classifyAll(); err != nil {
 		return nil, nil, err
 	}
@@ -95,6 +99,7 @@ type poolKey struct {
 // state is the engine's working state for one computation.
 type state struct {
 	asOf     date.Date
+	rates    *fx.Table // Bank of Canada rates; nil when every amount is in CAD
 	ctx      context
 	items    []item
 	traded   map[event.SecurityID]bool   // securities with any trade in the journal
@@ -176,29 +181,14 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 	return s, nil
 }
 
-// notYetComputed refuses input the event file accepts but the engine does
-// not compute yet: foreign-currency amounts until they are translated (slice
-// D task D3), and foreign cash events until the cash pools exist (task D4).
-// Without it, a USD amount would be computed as if it were CAD.
+// notYetComputed refuses the foreign cash events, which the event file
+// accepts but the engine does not compute until the cash pools exist (slice
+// D task D4).
 func notYetComputed(e journal.Entry) error {
-	var currency string
-	switch ev := e.Event.(type) {
-	case event.Buy:
-		currency = ev.Currency
-	case event.Sell:
-		currency = ev.Currency
-	case event.ReturnOfCapital:
-		currency = ev.Currency
-	case event.ReinvestedDistribution:
-		currency = ev.Currency
-	case event.FractionalCash:
-		currency = ev.Currency
+	switch e.Event.(type) {
 	case event.FXConversion, event.ForeignCashReceipt, event.ForeignCashPayment,
 		event.ForeignCashTransfer, event.OpeningForeignCash:
 		return cite.ErrUnsupportedEvent.Newf("seq %d: %s is accepted in the event file but not yet computed (slice D task D4)", e.Seq, e.Event.Kind())
-	}
-	if currency != "" && currency != event.CAD {
-		return cite.ErrNonCAD.Newf("seq %d: %s amounts are accepted in the event file but not yet translated (slice D task D3)", e.Seq, currency)
 	}
 	return nil
 }
@@ -208,7 +198,7 @@ func (s *state) apply(it item) error {
 	switch e := it.entry.Event.(type) {
 	case event.Buy:
 		if s.capital(it, e.Trade) {
-			s.buy(it, e)
+			return s.buy(it, e)
 		}
 	case event.Sell:
 		if s.capital(it, e.Trade) {
@@ -220,7 +210,7 @@ func (s *state) apply(it item) error {
 		return s.returnOfCapital(it, e)
 	case event.ReinvestedDistribution:
 		if s.capital(it, tradeView(e)) {
-			s.reinvest(it, e)
+			return s.reinvest(it, e)
 		}
 	case event.OpeningPool:
 		return s.openingPool(it, e)

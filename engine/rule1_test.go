@@ -21,7 +21,7 @@ func withOverride(line, classification string) string {
 // (decision 0005).
 func TestOverrideWithoutSecurityClassification(t *testing.T) {
 	in := unclassified + withOverride(trade("buy", "2025-02-03", "10", "100"), "business")
-	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestOverrideWithoutSecurityClassification(t *testing.T) {
 // A per-event override beats the security's classification.
 func TestOverrideBeatsSecurityClassification(t *testing.T) {
 	in := defs + trade("buy", "2025-02-03", "10", "100") + withOverride(trade("buy", "2025-02-04", "10", "100"), "business")
-	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestOverrideBeatsSecurityClassification(t *testing.T) {
 
 func TestRepeatedSameClassificationIsNotAConflict(t *testing.T) {
 	in := defs + `{"kind":"classify","security":"S1","classification":"capital"}` + "\n" + trade("buy", "2025-02-03", "10", "100")
-	if _, err := Compute(load(t, in), dt(t, "2025-12-31")); err != nil {
+	if _, err := Compute(load(t, in), dt(t, "2025-12-31"), nil); err != nil {
 		t.Errorf("repeating the same classification: %v", err)
 	}
 }
@@ -55,10 +55,10 @@ func TestConflictNeedsATrade(t *testing.T) {
 	conflict := unclassified +
 		`{"kind":"classify","security":"S1","classification":"capital"}` + "\n" +
 		`{"kind":"classify","security":"S1","classification":"business"}` + "\n"
-	if _, err := Compute(load(t, conflict), dt(t, "2025-12-31")); err != nil {
+	if _, err := Compute(load(t, conflict), dt(t, "2025-12-31"), nil); err != nil {
 		t.Errorf("untraded security with disagreeing classifications: %v", err)
 	}
-	_, err := Compute(load(t, conflict+trade("buy", "2026-03-01", "1", "1")), dt(t, "2025-12-31"))
+	_, err := Compute(load(t, conflict+trade("buy", "2026-03-01", "1", "1")), dt(t, "2025-12-31"), nil)
 	if !cite.IsCode(err, cite.ErrClassificationChange) {
 		t.Errorf("err = %v, want %s", err, cite.ErrClassificationChange)
 	}
@@ -69,7 +69,7 @@ func TestReversalResolvesConflict(t *testing.T) {
 	in := defs + trade("buy", "2025-02-03", "10", "100") +
 		`{"kind":"classify","security":"S1","classification":"business"}` + "\n" +
 		`{"kind":"reversal","target":4}` + "\n"
-	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestBusinessOpeningPoolThenSell(t *testing.T) {
 		`{"kind":"classify","security":"S1","classification":"business"}` + "\n" +
 		`{"kind":"opening_pool","taxpayer":"T1","security":"S1","date":"2024-12-31","units":"100","acb":"1000","attestation":"statements"}` + "\n" +
 		trade("sell", "2025-03-03", "50", "700")
-	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

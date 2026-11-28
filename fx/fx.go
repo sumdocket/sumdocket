@@ -168,14 +168,14 @@ func Merge(files ...*File) (*Table, error) {
 // Translation is the rate used for one foreign amount, with where it came
 // from (05 Part 7 D; decision 0024 point 3).
 type Translation struct {
-	Currency     string         // CCC: 1 CCC = Rate CAD
-	Series       string         // FXCCCCAD
-	LegDate      date.Date      // the date of the amount being translated
-	ObservedDate date.Date      // the date of the rate used
-	Rate         money.Quantity // exactly as published
-	Preceding    bool           // ObservedDate is the closest preceding quoted day
-	File         string         // the rates file's name
-	SHA256       string         // the rates file's identity
+	Currency     string         `json:"currency"`      // CCC: 1 CCC = Rate CAD
+	Series       string         `json:"series"`        // FXCCCCAD
+	LegDate      date.Date      `json:"leg_date"`      // the date of the amount being translated
+	ObservedDate date.Date      `json:"observed_date"` // the date of the rate used
+	Rate         money.Quantity `json:"rate"`          // exactly as published
+	Preceding    bool           `json:"preceding"`     // ObservedDate is the closest preceding quoted day
+	File         string         `json:"file"`          // the rates file's name
+	SHA256       string         `json:"sha256"`        // the rates file's identity
 }
 
 // Rate returns the rate for currency on d (slice D plan §1.4): the day's

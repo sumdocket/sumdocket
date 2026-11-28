@@ -18,6 +18,8 @@ const (
 	urlFin2026 = "https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html"
 	urlITA104  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-104.html"
 	urlMutual  = "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html"
+	urlITA261  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html"
+	urlFolio   = "https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html"
 )
 
 // Decision record paths (repo-relative).
@@ -34,6 +36,10 @@ const (
 	dec0021 = "docs/decisions/0021-fractional-cash.md"
 	dec0022 = "docs/decisions/0022-loss-balances-and-opening-balances.md"
 	dec0023 = "docs/decisions/0023-schedule-3-line-mapping.md"
+	dec0024 = "docs/decisions/0024-foreign-exchange-rates.md"
+	dec0031 = "docs/decisions/0031-rates-file-inputs.md"
+	dec0032 = "docs/decisions/0032-rate-gap-limit.md"
+	dec0033 = "docs/decisions/0033-foreign-amount-dates.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -57,6 +63,9 @@ const (
 	ACBOpeningAttested    Code = "R02.ACB.OPENING_ATTESTED"
 	SplitUnits            Code = "R08.SPLIT.UNITS_REPLACED"
 	FractionDisposed      Code = "R08.FRACTION.CASH_IN_LIEU"
+	FXTranslated          Code = "R11.FX.TRANSLATED"
+	FXPrecedingDay        Code = "R11.FX.PRECEDING_DAY"
+	FXROCDateLimitation   Code = "R11.FX.ROC_DATE_LIMITATION"
 	InclusionRate         Code = "R12.INCLUSION.RATE"
 	LossCarryover         Code = "R19.LOSS.CARRYOVER"
 	ReportDispositions    Code = "R20.REPORT.DISPOSITIONS"
@@ -85,6 +94,10 @@ var (
 	citeFin2026   = Citation{"Department of Finance, Report on Federal Tax Expenditures 2026, Part 2", urlFin2026, Guide}
 	citeITA111    = Citation{"ITA 111", urlITA111, Statute}
 	citeITA230    = Citation{"ITA 40(1), 230", urlITA230, Statute}
+	citeITA261    = Citation{"ITA 261(1), 261(2)", urlITA261, Statute}
+	citeFolioRate = Citation{"CRA Folio S5-F4-C1 paras 1.3-1.8", urlFolio, Administrative}
+	citeFolio14   = Citation{"CRA Folio S5-F4-C1 para 1.4", urlFolio, Administrative}
+	citeFolioDay  = Citation{"CRA Folio S5-F4-C1 paras 1.3, 1.8 (the day the amount arises)", urlFolio, Administrative}
 )
 
 var reasons = func() map[Code]Reason {
@@ -195,6 +208,24 @@ var reasons = func() map[Code]Reason {
 			Summary:   "Cash in lieu of a fractional unit: an ordinary disposition of exactly the fraction, with ACB allocated pro rata.",
 			Citations: []Citation{citeIT65},
 			Decisions: []string{dec0021},
+		},
+		{
+			Code:      FXTranslated,
+			Summary:   "Foreign-currency amount translated to Canadian dollars at the Bank of Canada rate for its own date, used exactly as published.",
+			Citations: []Citation{citeITA261, citeFolioRate, citeT4037},
+			Decisions: []string{dec0024, dec0031, dec0033},
+		},
+		{
+			Code:      FXPrecedingDay,
+			Summary:   "No Bank of Canada rate was published on the amount's date; the rate of the closest preceding quoted day is used.",
+			Citations: []Citation{citeFolio14},
+			Decisions: []string{dec0024, dec0032},
+		},
+		{
+			Code:      FXROCDateLimitation,
+			Summary:   "Known limitation: no authority fixes the date for translating a return of capital; the payment date is used by analogy with dividends.",
+			Citations: []Citation{citeFolioDay},
+			Decisions: []string{dec0033},
 		},
 		{
 			Code:      InclusionRate,

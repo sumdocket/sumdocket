@@ -132,7 +132,7 @@ func ledgerCmd(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	res, err := engine.Compute(entries, when)
+	res, err := engine.Compute(entries, when, nil)
 	if err != nil {
 		return err
 	}
@@ -159,7 +159,7 @@ func yearCmd(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	sum, err := engine.Summarize(entries, when, event.TaxpayerID(*taxpayer), *year)
+	sum, err := engine.Summarize(entries, when, nil, event.TaxpayerID(*taxpayer), *year)
 	if err != nil {
 		return err
 	}

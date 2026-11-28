@@ -88,6 +88,23 @@ R08.FRACTION.CASH_IN_LIEU
 R08.SPLIT.UNITS_REPLACED
   Split or consolidation: every unit is replaced proportionally; total ACB is unchanged and nothing is acquired.
   - [administrative] CRA IT-65 Stock Splits and Consolidations (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html>
+R11.FX.PRECEDING_DAY
+  No Bank of Canada rate was published on the amount's date; the rate of the closest preceding quoted day is used.
+  - [administrative] CRA Folio S5-F4-C1 para 1.4 <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>
+  - decision: docs/decisions/0024-foreign-exchange-rates.md
+  - decision: docs/decisions/0032-rate-gap-limit.md
+R11.FX.ROC_DATE_LIMITATION
+  Known limitation: no authority fixes the date for translating a return of capital; the payment date is used by analogy with dividends.
+  - [administrative] CRA Folio S5-F4-C1 paras 1.3, 1.8 (the day the amount arises) <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>
+  - decision: docs/decisions/0033-foreign-amount-dates.md
+R11.FX.TRANSLATED
+  Foreign-currency amount translated to Canadian dollars at the Bank of Canada rate for its own date, used exactly as published.
+  - [statute] ITA 261(1), 261(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+  - [administrative] CRA Folio S5-F4-C1 paras 1.3-1.8 <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0024-foreign-exchange-rates.md
+  - decision: docs/decisions/0031-rates-file-inputs.md
+  - decision: docs/decisions/0033-foreign-amount-dates.md
 R12.INCLUSION.RATE
   Taxable capital gain and net capital loss use the tax year's inclusion rate (one-half for 2025 and 2026).
   - [statute] ITA 38(a)-(b) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-38.html>

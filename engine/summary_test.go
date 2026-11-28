@@ -10,7 +10,7 @@ import (
 // open superficial-loss window.
 func TestSummaryOfUnfinishedYearIsProvisional(t *testing.T) {
 	in := defs + trade("buy", "2025-01-06", "100", "1000") + trade("sell", "2025-03-03", "100", "1500")
-	sum, err := Summarize(load(t, in), dt(t, "2025-06-30"), "T1", 2025)
+	sum, err := Summarize(load(t, in), dt(t, "2025-06-30"), nil, "T1", 2025)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,17 +21,17 @@ func TestSummaryOfUnfinishedYearIsProvisional(t *testing.T) {
 
 func TestSummaryRefusesUnknownTaxpayerAndYear(t *testing.T) {
 	entries := load(t, defs)
-	if _, err := Summarize(entries, dt(t, "2025-12-31"), "T9", 2025); !cite.IsCode(err, cite.ErrBadReference) {
+	if _, err := Summarize(entries, dt(t, "2025-12-31"), nil, "T9", 2025); !cite.IsCode(err, cite.ErrBadReference) {
 		t.Errorf("unknown taxpayer: err = %v", err)
 	}
-	if _, err := Summarize(entries, dt(t, "2025-12-31"), "T1", 2024); !cite.IsCode(err, cite.ErrPackNotFound) {
+	if _, err := Summarize(entries, dt(t, "2025-12-31"), nil, "T1", 2024); !cite.IsCode(err, cite.ErrPackNotFound) {
 		t.Errorf("year without a pack: err = %v", err)
 	}
 }
 
 // Decision 0023: no verified 2026 Schedule 3 mapping, so no lines.
 func TestSummary2026HasNoSchedule3(t *testing.T) {
-	sum, err := Summarize(load(t, defs), dt(t, "2026-12-31"), "T1", 2026)
+	sum, err := Summarize(load(t, defs), dt(t, "2026-12-31"), nil, "T1", 2026)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestSummary2026HasNoSchedule3(t *testing.T) {
 func TestSummaryCountsReturnOfCapitalExcess(t *testing.T) {
 	in := defs + trade("buy", "2025-01-06", "10", "80") +
 		`{"kind":"return_of_capital","security":"S1","record_date":"2025-03-31","per_unit":"12","currency":"CAD"}` + "\n"
-	sum, err := Summarize(load(t, in), dt(t, "2025-12-31"), "T1", 2025)
+	sum, err := Summarize(load(t, in), dt(t, "2025-12-31"), nil, "T1", 2025)
 	if err != nil {
 		t.Fatal(err)
 	}

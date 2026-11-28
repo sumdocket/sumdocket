@@ -154,8 +154,8 @@ func FuzzCompute(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte) {
 		entries := randomJournal(t, data)
 		for _, asOf := range []string{"2025-09-30", "2026-12-31"} {
-			first, err := Compute(entries, dt(t, asOf))
-			second, err2 := Compute(entries, dt(t, asOf))
+			first, err := Compute(entries, dt(t, asOf), nil)
+			second, err2 := Compute(entries, dt(t, asOf), nil)
 			if (err == nil) != (err2 == nil) {
 				t.Fatalf("non-deterministic error: %v vs %v", err, err2)
 			}

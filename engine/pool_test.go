@@ -9,7 +9,7 @@ import (
 // Decision 0010: selling more units than the pool holds is an error.
 func TestOversellIsAnError(t *testing.T) {
 	in := defs + trade("buy", "2025-02-03", "100", "1000") + trade("sell", "2025-04-07", "150", "1800")
-	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if res != nil || !cite.IsCode(err, cite.ErrInsufficientUnits) {
 		t.Errorf("res = %v, err = %v; want nil, %s", res, err, cite.ErrInsufficientUnits)
 	}
@@ -18,7 +18,7 @@ func TestOversellIsAnError(t *testing.T) {
 // Allocation stays exact when the average cost does not terminate.
 func TestPartialAllocationIsExact(t *testing.T) {
 	in := defs + trade("buy", "2025-02-03", "3", "100") + trade("sell", "2025-04-07", "1", "50")
-	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestTickerChangeBeforeFirstBuy(t *testing.T) {
 {"kind":"classify","security":"S1","classification":"capital"}
 {"kind":"ticker_change","security":"S1","date":"2025-01-02","new_ticker":"NEW"}
 ` + trade("buy", "2025-02-03", "10", "100")
-	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

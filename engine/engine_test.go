@@ -74,7 +74,7 @@ func order(t *testing.T, entries []journal.Entry, asOf string) []event.Seq {
 }
 
 func TestAsOfRequired(t *testing.T) {
-	_, err := Compute(load(t, defs), date.Date{})
+	_, err := Compute(load(t, defs), date.Date{}, nil)
 	if !cite.IsCode(err, cite.ErrAsOfRequired) {
 		t.Errorf("err = %v, want %s", err, cite.ErrAsOfRequired)
 	}
@@ -131,7 +131,7 @@ func TestPackSelectedPerEvent(t *testing.T) {
 }
 
 func TestNoPackStopsWithNoResult(t *testing.T) {
-	res, err := Compute(load(t, defs+trade("buy", "2024-06-01", "1", "1")), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, defs+trade("buy", "2024-06-01", "1", "1")), dt(t, "2025-12-31"), nil)
 	if !cite.IsCode(err, cite.ErrPackNotFound) || res != nil {
 		t.Errorf("res = %v, err = %v; want nil, %s", res, err, cite.ErrPackNotFound)
 	}
@@ -148,11 +148,11 @@ func jsonOf(t *testing.T, r *ledger.Result) []byte {
 
 func TestDeterministicOutput(t *testing.T) {
 	in := defs + trade("buy", "2025-02-01", "10", "100") + trade("sell", "2025-08-01", "5", "70")
-	a, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	a, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	b, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,11 +167,11 @@ func TestReversalEquivalence(t *testing.T) {
 	if got := order(t, with, "2025-12-31"); len(got) != 0 {
 		t.Errorf("reversed event is still processed: %v", got)
 	}
-	resWith, err := Compute(with, dt(t, "2025-12-31"))
+	resWith, err := Compute(with, dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resWithout, err := Compute(load(t, defs), dt(t, "2025-12-31"))
+	resWithout, err := Compute(load(t, defs), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +181,7 @@ func TestReversalEquivalence(t *testing.T) {
 }
 
 func TestEmptyResultShape(t *testing.T) {
-	res, err := Compute(load(t, defs), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, defs), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,15 +214,11 @@ func TestContextIsBuilt(t *testing.T) {
 	}
 }
 
-// Until slice D tasks D3 and D4 land, the engine refuses what the event file
-// now accepts, instead of computing a USD amount as if it were CAD.
-func TestForeignInputNotYetComputed(t *testing.T) {
-	usd := strings.Replace(trade("buy", "2025-02-03", "10", "100"), `"currency":"CAD"`, `"currency":"USD"`, 1)
-	if _, err := Compute(load(t, defs+usd), dt(t, "2025-12-31")); !cite.IsCode(err, cite.ErrNonCAD) {
-		t.Errorf("USD buy: err = %v, want %s", err, cite.ErrNonCAD)
-	}
+// Until slice D task D4 lands, the engine refuses the foreign cash events the
+// event file now accepts.
+func TestForeignCashEventsNotYetComputed(t *testing.T) {
 	conversion := `{"kind":"fx_conversion","account":"A1","date":"2025-02-03","from_currency":"CAD","from_amount":"1370","to_currency":"USD","to_amount":"1000"}` + "\n"
-	if _, err := Compute(load(t, defs+conversion), dt(t, "2025-12-31")); !cite.IsCode(err, cite.ErrUnsupportedEvent) {
+	if _, err := Compute(load(t, defs+conversion), dt(t, "2025-12-31"), nil); !cite.IsCode(err, cite.ErrUnsupportedEvent) {
 		t.Errorf("fx_conversion: err = %v, want %s", err, cite.ErrUnsupportedEvent)
 	}
 }
