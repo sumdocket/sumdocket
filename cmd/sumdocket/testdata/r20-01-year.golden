@@ -1,0 +1,28 @@
+Capital gains summary for T1, tax year 2025, as of 2025-12-31. Amounts in CAD, shown rounded to cents.
+
+Dispositions
+  seq  date        security  event  units  proceeds  ACB      outlays  gain/loss  denied  allowed  status
+  6    2025-07-07  S1        sell   100    6500.00   4000.00  60.00    2440.00    0.00    2440.00  final
+
+Totals
+  total proceeds        6500.00
+  gains                 2440.00
+  losses                0.00
+  net gain or loss      2440.00
+  inclusion rate        0.5
+  taxable capital gain  1220.00
+  net capital loss      0.00
+
+Schedule 3 (2025)
+  line   amount   description
+  13199  6500.00  Total proceeds of disposition: publicly traded shares, mutual fund units and other shares
+  13200  2440.00  Total gain or loss: publicly traded shares, mutual fund units and other shares
+
+Reasons
+  R12.INCLUSION.RATE  Taxable capital gain and net capital loss use the tax year's inclusion rate (one-half for 2025 and 2026).
+      ITA 38(a)-(b)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-38.html>
+      Department of Finance, Report on Federal Tax Expenditures 2026, Part 2  <https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html>
+  R20.REPORT.DISPOSITIONS  Every actual and deemed disposition is reported, including losses and those producing no tax, with the Schedule 3 line mapping of the year.
+      ITA 40(1), 230  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-230.html>
+      CRA T4037 Capital Gains  <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+      engine choice: docs/decisions/0023-schedule-3-line-mapping.md

@@ -1,0 +1,6 @@
+{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"S1","issuer":"Example Fund Trust","class":"units","ticker":"EXF","currency":"CAD"}
+{"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"buy","account":"A1","security":"S1","trade_date":"2025-01-06","settlement_date":"2025-01-06","quantity":"100","cost":"1000","commission":"0","currency":"CAD"}
+{"kind":"return_of_capital","security":"S1","record_date":"2025-03-31","per_unit":"-0.5","currency":"CAD"}

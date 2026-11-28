@@ -25,8 +25,8 @@ func TestReadAllKinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(evs) != 10 {
-		t.Fatalf("got %d events, want 10", len(evs))
+	if len(evs) != 16 {
+		t.Fatalf("got %d events, want 16", len(evs))
 	}
 	seen := map[event.Kind]bool{}
 	for _, e := range evs {
@@ -47,6 +47,12 @@ func TestReadAllKinds(t *testing.T) {
 	}
 	if evs[8].(event.RegisteredRepurchaseDeclaration).Sale != 8 {
 		t.Error("sale seq not decoded")
+	}
+	if roc := evs[10].(event.ReturnOfCapital); roc.PerUnit.Exact() != "-0.25" || roc.PaymentDate.String() != "2025-04-15" {
+		t.Errorf("return of capital decoded wrong: %+v", roc)
+	}
+	if lb := evs[15].(event.OpeningLossBalance); lb.Year != 2023 {
+		t.Errorf("year decoded wrong: %+v", lb)
 	}
 }
 
@@ -98,7 +104,7 @@ func TestStrictParsing(t *testing.T) {
 		"empty object":          {`{}`, cite.ErrInvalidEvent},
 		"missing kind":          {`{"id":"T1"}`, cite.ErrInvalidEvent},
 		"kind not string":       {`{"kind":1}`, cite.ErrInvalidEvent},
-		"unsupported kind":      {`{"kind":"split"}`, cite.ErrUnsupportedEvent},
+		"unsupported kind":      {`{"kind":"spin_off"}`, cite.ErrUnsupportedEvent},
 		"missing commission":    {strings.Replace(buy(``), `,"commission":"0"`, ``, 1), cite.ErrInvalidEvent},
 		"amount as number":      {strings.Replace(buy(``), `"cost":"1"`, `"cost":1`, 1), cite.ErrInvalidEvent},
 		"amount with exponent":  {strings.Replace(buy(``), `"cost":"1"`, `"cost":"1e3"`, 1), cite.ErrInvalidEvent},
@@ -111,6 +117,9 @@ func TestStrictParsing(t *testing.T) {
 		"seq fractional":        {`{"kind":"reversal","target":3.0}`, cite.ErrInvalidEvent},
 		"seq negative":          {`{"kind":"reversal","target":-3}`, cite.ErrInvalidEvent},
 		"seq huge":              {`{"kind":"reversal","target":99999999999999999999}`, cite.ErrInvalidEvent},
+		"year as string":        {`{"kind":"opening_loss_balance","taxpayer":"T1","year":"2023","amount":"5"}`, cite.ErrInvalidEvent},
+		"negative cost":         {`{"kind":"reinvested_distribution","account":"A1","security":"S1","record_date":"2025-12-31","units":"1","amount":"-5","currency":"CAD"}`, cite.ErrInvalidEvent},
+		"bad payment date":      {`{"kind":"return_of_capital","security":"S1","record_date":"2025-03-31","per_unit":"1","currency":"CAD","payment_date":"soon"}`, cite.ErrInvalidEvent},
 		"registered account":    {`{"kind":"define_account","id":"A1","taxpayer":"T1","type":"tfsa"}`, cite.ErrUnsupportedEvent},
 		"empty optional string": {`{"kind":"define_taxpayer","id":"T1","spouse_of":""}`, cite.ErrInvalidEvent},
 		"blank line":            {"", cite.ErrInvalidEvent},

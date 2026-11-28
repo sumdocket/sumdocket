@@ -13,6 +13,11 @@ R02.ACB.ACQUISITION_COST
   - [statute] ITA 53 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
   - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
   - decision: docs/decisions/0011-commissions.md
+R02.ACB.OPENING_ATTESTED
+  Opening position carried in with units and ACB attested by the user (not unverified broker book value).
+  - [statute] ITA 54 "adjusted cost base" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+  - [statute] ITA 53 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
+  - decision: docs/decisions/0022-loss-balances-and-opening-balances.md
 R02.GAIN.DISPOSITION
   Capital gain or loss: proceeds of disposition minus allocated ACB minus outlays and expenses of disposition.
   - [statute] ITA 40(1)(a)-(b) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-40.html>
@@ -57,3 +62,42 @@ R04.SL.REGISTERED_PERMANENT
   - [statute] ITA 54 "superficial loss" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
   - [statute] ITA 40(2)(g)(i) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-40.html>
   - decision: docs/decisions/0009-registered-repurchase-declaration.md
+R06.ROC.EXCESS_GAIN
+  Return of capital in excess of ACB is an immediate capital gain; ACB is reset to zero.
+  - [statute] ITA 40(3), 53(1)(a) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-40.html>
+  - [statute] ITA 54 "adjusted cost base" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+  - decision: docs/decisions/0020-distributions.md
+R06.ROC.NEGATIVE_INCREASE
+  A negative return of capital (negative T3 box 42) increases ACB by its magnitude.
+  - [guide] CRA "Tax treatment of mutual funds" (Schedule 3 guidance) <https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html>
+  - decision: docs/decisions/0020-distributions.md
+R06.ROC.REDUCE
+  Return of capital (per unit x units held on the record date) reduces ACB, never below zero.
+  - [statute] ITA 53(2)(h)(i.1) (trust units), 53(2)(a)(ii) (corporate capital reductions) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
+  - [guide] CRA "Tax treatment of mutual funds" (Schedule 3 guidance) <https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html>
+  - decision: docs/decisions/0020-distributions.md
+R07.DIST.REINVESTED
+  Reinvested distribution: the actual reinvestment cost and units are added to the pool; the distribution itself is income, reported separately.
+  - [statute] ITA 104(13), 104(21) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-104.html>
+  - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
+  - decision: docs/decisions/0020-distributions.md
+R08.FRACTION.CASH_IN_LIEU
+  Cash in lieu of a fractional unit: an ordinary disposition of exactly the fraction, with ACB allocated pro rata.
+  - [administrative] CRA IT-65 Stock Splits and Consolidations (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html>
+  - decision: docs/decisions/0021-fractional-cash.md
+R08.SPLIT.UNITS_REPLACED
+  Split or consolidation: every unit is replaced proportionally; total ACB is unchanged and nothing is acquired.
+  - [administrative] CRA IT-65 Stock Splits and Consolidations (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html>
+R12.INCLUSION.RATE
+  Taxable capital gain and net capital loss use the tax year's inclusion rate (one-half for 2025 and 2026).
+  - [statute] ITA 38(a)-(b) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-38.html>
+  - [guide] Department of Finance, Report on Federal Tax Expenditures 2026, Part 2 <https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html>
+R19.LOSS.CARRYOVER
+  Net capital losses carry back three years and forward indefinitely; balances are reported, not applied (the taxpayer elects on the return).
+  - [statute] ITA 111 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-111.html>
+  - decision: docs/decisions/0022-loss-balances-and-opening-balances.md
+R20.REPORT.DISPOSITIONS
+  Every actual and deemed disposition is reported, including losses and those producing no tax, with the Schedule 3 line mapping of the year.
+  - [statute] ITA 40(1), 230 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-230.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0023-schedule-3-line-mapping.md

@@ -1,0 +1,31 @@
+Capital gains summary for T1, tax year 2026, as of 2026-12-31. Amounts in CAD, shown rounded to cents.
+
+Dispositions
+  seq  date        security  event  units  proceeds  ACB      outlays  gain/loss  denied  allowed  status
+  10   2026-08-04  S1        sell   100    1800.00   1000.00  0.00     800.00     0.00    800.00   final
+
+Totals
+  total proceeds        1800.00
+  gains                 800.00
+  losses                0.00
+  net gain or loss      800.00
+  inclusion rate        0.5
+  taxable capital gain  400.00
+  net capital loss      0.00
+
+Earlier net capital losses (reported, not applied: you choose how to apply them on your return)
+  year  net capital loss  source
+  2023  300.00            opening_loss_balance seq 5
+  2025  250.00            computed from the 2025 dispositions
+
+Reasons
+  R12.INCLUSION.RATE  Taxable capital gain and net capital loss use the tax year's inclusion rate (one-half for 2025 and 2026).
+      ITA 38(a)-(b)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-38.html>
+      Department of Finance, Report on Federal Tax Expenditures 2026, Part 2  <https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html>
+  R19.LOSS.CARRYOVER  Net capital losses carry back three years and forward indefinitely; balances are reported, not applied (the taxpayer elects on the return).
+      ITA 111  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-111.html>
+      engine choice: docs/decisions/0022-loss-balances-and-opening-balances.md
+  R20.REPORT.DISPOSITIONS  Every actual and deemed disposition is reported, including losses and those producing no tax, with the Schedule 3 line mapping of the year.
+      ITA 40(1), 230  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-230.html>
+      CRA T4037 Capital Gains  <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+      engine choice: docs/decisions/0023-schedule-3-line-mapping.md

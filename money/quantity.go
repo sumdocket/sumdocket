@@ -51,6 +51,22 @@ func (q Quantity) String() string { return q.Exact() }
 // MarshalText encodes the exact value (see Exact). It never rounds.
 func (q Quantity) MarshalText() ([]byte, error) { return []byte(q.Exact()), nil }
 
+// MulQuo returns q × num / den exactly (for example, units after a split).
+// It fails if den is zero.
+func (q Quantity) MulQuo(num, den Quantity) (Quantity, error) {
+	if den.IsZero() {
+		return Quantity{}, fmt.Errorf("%w: MulQuo denominator", ErrDivideByZero)
+	}
+	r := new(big.Rat).Mul(q.rat(), num.rat())
+	return Quantity{r.Quo(r, den.rat())}, nil
+}
+
+// Floor returns the whole-unit part of q.
+func (q Quantity) Floor() Quantity {
+	r := q.rat()
+	return Quantity{new(big.Rat).SetInt(new(big.Int).Quo(r.Num(), r.Denom()))}
+}
+
 // MinQuantity returns the smallest of its arguments, or zero if there are
 // none.
 func MinQuantity(qs ...Quantity) Quantity {

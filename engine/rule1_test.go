@@ -77,3 +77,23 @@ func TestReversalResolvesConflict(t *testing.T) {
 		t.Errorf("after reversing the capital classification the buy is business: %+v", res.Excluded)
 	}
 }
+
+// An opening position in a business-classified security sits in the
+// business units bucket, so selling it is not an oversell. Both events are
+// listed as excluded (review of PR #2).
+func TestBusinessOpeningPoolThenSell(t *testing.T) {
+	in := unclassified +
+		`{"kind":"classify","security":"S1","classification":"business"}` + "\n" +
+		`{"kind":"opening_pool","taxpayer":"T1","security":"S1","date":"2024-12-31","units":"100","acb":"1000","attestation":"statements"}` + "\n" +
+		trade("sell", "2025-03-03", "50", "700")
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Excluded) != 2 || res.Excluded[0].Seq != 5 || res.Excluded[1].Seq != 6 {
+		t.Errorf("excluded = %+v, want seq 5 and 6", res.Excluded)
+	}
+	if len(res.Pools) != 0 {
+		t.Errorf("pools = %+v, want none", res.Pools)
+	}
+}

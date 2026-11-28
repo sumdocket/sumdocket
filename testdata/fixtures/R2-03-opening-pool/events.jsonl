@@ -1,0 +1,6 @@
+{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"S1","issuer":"Example Corp","class":"common","ticker":"EXA","currency":"CAD"}
+{"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"opening_pool","taxpayer":"T1","security":"S1","date":"2024-12-31","units":"100","acb":"1000","attestation":"2024 broker statements, ACB recomputed by hand from trade confirmations"}
+{"kind":"sell","account":"A1","security":"S1","trade_date":"2025-03-03","settlement_date":"2025-03-03","quantity":"50","proceeds":"700","commission":"0","currency":"CAD"}

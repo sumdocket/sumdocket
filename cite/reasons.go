@@ -11,6 +11,13 @@ const (
 	urlT4037   = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html"
 	urlIT387R2 = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it387r2-consolid/archived-meaning-identical-properties.html"
 	urlIT456R  = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it456r/archived-capital-property-some-adjustments-cost-base.html"
+	urlIT65    = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html"
+	urlITA38   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-38.html"
+	urlITA111  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-111.html"
+	urlITA230  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-230.html"
+	urlFin2026 = "https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html"
+	urlITA104  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-104.html"
+	urlMutual  = "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html"
 )
 
 // Decision record paths (repo-relative).
@@ -23,6 +30,10 @@ const (
 	dec0008 = "docs/decisions/0008-superficial-loss-acb-addition-timing.md"
 	dec0009 = "docs/decisions/0009-registered-repurchase-declaration.md"
 	dec0011 = "docs/decisions/0011-commissions.md"
+	dec0020 = "docs/decisions/0020-distributions.md"
+	dec0021 = "docs/decisions/0021-fractional-cash.md"
+	dec0022 = "docs/decisions/0022-loss-balances-and-opening-balances.md"
+	dec0023 = "docs/decisions/0023-schedule-3-line-mapping.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -39,6 +50,16 @@ const (
 	SLPartial             Code = "R04.SL.PARTIAL"
 	SLRegisteredPermanent Code = "R04.SL.REGISTERED_PERMANENT"
 	SLProvisional         Code = "R04.SL.PROVISIONAL"
+	ROCReduce             Code = "R06.ROC.REDUCE"
+	ROCExcessGain         Code = "R06.ROC.EXCESS_GAIN"
+	ROCNegativeIncrease   Code = "R06.ROC.NEGATIVE_INCREASE"
+	DistReinvested        Code = "R07.DIST.REINVESTED"
+	ACBOpeningAttested    Code = "R02.ACB.OPENING_ATTESTED"
+	SplitUnits            Code = "R08.SPLIT.UNITS_REPLACED"
+	FractionDisposed      Code = "R08.FRACTION.CASH_IN_LIEU"
+	InclusionRate         Code = "R12.INCLUSION.RATE"
+	LossCarryover         Code = "R19.LOSS.CARRYOVER"
+	ReportDispositions    Code = "R20.REPORT.DISPOSITIONS"
 )
 
 var (
@@ -55,6 +76,15 @@ var (
 	citeIT387R2   = Citation{"CRA IT-387R2 paras 1-3 (archived)", urlIT387R2, Administrative}
 	citeIT456R12  = Citation{"CRA IT-456R para 12 (archived; administrative practice, not statute)", urlIT456R, Administrative}
 	citeITA39Full = Citation{"ITA 39(1), 39(4)-(6)", urlITA39, Statute}
+	citeITA53ROC  = Citation{"ITA 53(2)(h)(i.1) (trust units), 53(2)(a)(ii) (corporate capital reductions)", urlITA53, Statute}
+	citeITA40_3   = Citation{"ITA 40(3), 53(1)(a)", urlITA40, Statute}
+	citeMutual    = Citation{`CRA "Tax treatment of mutual funds" (Schedule 3 guidance)`, urlMutual, Guide}
+	citeITA104    = Citation{"ITA 104(13), 104(21)", urlITA104, Statute}
+	citeIT65      = Citation{"CRA IT-65 Stock Splits and Consolidations (archived)", urlIT65, Administrative}
+	citeITA38     = Citation{"ITA 38(a)-(b)", urlITA38, Statute}
+	citeFin2026   = Citation{"Department of Finance, Report on Federal Tax Expenditures 2026, Part 2", urlFin2026, Guide}
+	citeITA111    = Citation{"ITA 111", urlITA111, Statute}
+	citeITA230    = Citation{"ITA 40(1), 230", urlITA230, Statute}
 )
 
 var reasons = func() map[Code]Reason {
@@ -124,6 +154,64 @@ var reasons = func() map[Code]Reason {
 			Summary:   "Denied loss attributable to a registered-plan repurchase; permanently denied, no taxable ACB addition.",
 			Citations: []Citation{citeITA54SL, citeITA40g},
 			Decisions: []string{dec0009},
+		},
+		{
+			Code:      ROCReduce,
+			Summary:   "Return of capital (per unit x units held on the record date) reduces ACB, never below zero.",
+			Citations: []Citation{citeITA53ROC, citeMutual},
+			Decisions: []string{dec0020},
+		},
+		{
+			Code:      ROCExcessGain,
+			Summary:   "Return of capital in excess of ACB is an immediate capital gain; ACB is reset to zero.",
+			Citations: []Citation{citeITA40_3, citeITA54ACB},
+			Decisions: []string{dec0020},
+		},
+		{
+			Code:      ROCNegativeIncrease,
+			Summary:   "A negative return of capital (negative T3 box 42) increases ACB by its magnitude.",
+			Citations: []Citation{citeMutual},
+			Decisions: []string{dec0020},
+		},
+		{
+			Code:      DistReinvested,
+			Summary:   "Reinvested distribution: the actual reinvestment cost and units are added to the pool; the distribution itself is income, reported separately.",
+			Citations: []Citation{citeITA104, citeITA47},
+			Decisions: []string{dec0020},
+		},
+		{
+			Code:      ACBOpeningAttested,
+			Summary:   "Opening position carried in with units and ACB attested by the user (not unverified broker book value).",
+			Citations: []Citation{citeITA54ACB, citeITA53},
+			Decisions: []string{dec0022},
+		},
+		{
+			Code:      SplitUnits,
+			Summary:   "Split or consolidation: every unit is replaced proportionally; total ACB is unchanged and nothing is acquired.",
+			Citations: []Citation{citeIT65},
+		},
+		{
+			Code:      FractionDisposed,
+			Summary:   "Cash in lieu of a fractional unit: an ordinary disposition of exactly the fraction, with ACB allocated pro rata.",
+			Citations: []Citation{citeIT65},
+			Decisions: []string{dec0021},
+		},
+		{
+			Code:      InclusionRate,
+			Summary:   "Taxable capital gain and net capital loss use the tax year's inclusion rate (one-half for 2025 and 2026).",
+			Citations: []Citation{citeITA38, citeFin2026},
+		},
+		{
+			Code:      LossCarryover,
+			Summary:   "Net capital losses carry back three years and forward indefinitely; balances are reported, not applied (the taxpayer elects on the return).",
+			Citations: []Citation{citeITA111},
+			Decisions: []string{dec0022},
+		},
+		{
+			Code:      ReportDispositions,
+			Summary:   "Every actual and deemed disposition is reported, including losses and those producing no tax, with the Schedule 3 line mapping of the year.",
+			Citations: []Citation{citeITA230, citeT4037},
+			Decisions: []string{dec0023},
 		},
 		{
 			Code:      SLProvisional,

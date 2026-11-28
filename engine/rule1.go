@@ -34,11 +34,18 @@ func (s *state) checkClassifications() error {
 	return nil
 }
 
-// classifyAll records the classification of every known trade: its
-// per-event override, otherwise its security's classification.
+// classifyAll records the classification of every event that changes units:
+// a trade's per-event override, otherwise its security's classification.
+// Opening positions and cash in lieu have no override.
 func (s *state) classifyAll() error {
 	for _, it := range s.items {
 		t, ok := tradeOf(it.entry.Event)
+		switch e := it.entry.Event.(type) {
+		case event.FractionalCash:
+			t, ok = event.Trade{Account: e.Account, Security: e.Security}, true
+		case event.OpeningPool:
+			t, ok = event.Trade{Security: e.Security}, true
+		}
 		if !ok {
 			continue
 		}
@@ -64,6 +71,13 @@ func (s *state) capital(it item, t event.Trade) bool {
 		return false
 	}
 	return true
+}
+
+// isBusiness reports whether a security's own classification is business.
+// All of its classify events agree (checkClassifications).
+func (c context) isBusiness(sec event.SecurityID) bool {
+	list := c.classifications[sec]
+	return len(list) > 0 && list[0].Classification == event.Business
 }
 
 // exclude lists a business-classified trade outside the capital ledger.

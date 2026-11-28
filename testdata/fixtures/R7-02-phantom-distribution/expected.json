@@ -1,0 +1,62 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXF",
+      "units": "100",
+      "acb": "1200",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2025-01-06",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 6,
+          "date": "2025-12-31",
+          "event": "reinvested_distribution",
+          "units_in": "10",
+          "units_out": "0",
+          "acb_delta": "200",
+          "units_after": "110",
+          "acb_after": "1200",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R07.DIST.REINVESTED",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 7,
+          "date": "2025-12-31",
+          "event": "split",
+          "units_in": "0",
+          "units_out": "10",
+          "acb_delta": "0",
+          "units_after": "100",
+          "acb_after": "1200",
+          "status": "final",
+          "reasons": [
+            "R08.SPLIT.UNITS_REPLACED"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

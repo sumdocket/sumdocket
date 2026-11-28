@@ -1,0 +1,57 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXA",
+      "units": "50",
+      "acb": "500",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2024-12-31",
+          "event": "opening_pool",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.OPENING_ATTESTED"
+          ],
+          "note": "2024 broker statements, ACB recomputed by hand from trade confirmations"
+        },
+        {
+          "seq": 6,
+          "date": "2025-03-03",
+          "event": "sell",
+          "units_in": "0",
+          "units_out": "50",
+          "acb_delta": "-500",
+          "units_after": "50",
+          "acb_after": "500",
+          "disposition": {
+            "proceeds": "700",
+            "outlays": "0",
+            "acb_allocated": "500",
+            "gain_loss": "200",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "200"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.GAIN.DISPOSITION",
+            "R03.POOL.ALLOCATE"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

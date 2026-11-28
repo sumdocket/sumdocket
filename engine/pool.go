@@ -65,7 +65,7 @@ func (s *state) sell(it item, sl event.Sell) error {
 	row := ledger.Row{
 		Seq:        it.entry.Seq,
 		Date:       it.date,
-		Event:      string(event.KindSell),
+		Event:      string(it.entry.Event.Kind()), // sell, or fractional_cash
 		UnitsOut:   sl.Quantity,
 		ACBDelta:   money.Amount{}.Sub(allocated),
 		UnitsAfter: p.Units,
@@ -85,7 +85,40 @@ func (s *state) sell(it item, sl event.Sell) error {
 			return err
 		}
 	}
+	if _, ok := it.entry.Event.(event.FractionalCash); ok {
+		row.Reasons = append(row.Reasons, cite.FractionDisposed) // decision 0021
+	}
 	s.appendRow(p, row)
+	return nil
+}
+
+// split replaces every unit of the security in proportion; total ACB is
+// unchanged (05 rule 8; CRA IT-65).
+func (s *state) split(it item, sp event.Split) error {
+	for k, p := range s.pools { // order is irrelevant: each pool gets its own row
+		if k.security != sp.Security || p.Units.IsZero() {
+			continue
+		}
+		before := p.Units
+		after, err := before.MulQuo(sp.New, sp.Old)
+		if err != nil {
+			return err
+		}
+		row := ledger.Row{Seq: it.entry.Seq, Date: it.date, Event: string(event.KindSplit), Status: ledger.Final,
+			Reasons: []cite.Code{cite.SplitUnits}}
+		added, change, err := unitsChange(before, after)
+		if err != nil {
+			return err
+		}
+		if added {
+			row.UnitsIn = change
+		} else {
+			row.UnitsOut = change
+		}
+		p.Units = after
+		row.UnitsAfter, row.ACBAfter = p.Units, p.ACB
+		s.appendRow(p, row)
+	}
 	return nil
 }
 
@@ -99,6 +132,57 @@ func (s *state) appendRow(p *ledger.Pool, row ledger.Row) {
 		}
 	}
 	p.Rows = append(p.Rows, row)
+}
+
+// reinvest adds a reinvested distribution's actual cost and units (05 rule
+// 7; decision 0020).
+func (s *state) reinvest(it item, r event.ReinvestedDistribution) {
+	p := s.pool(s.ctx.accountOwner[r.Account], r.Security)
+	p.Units = p.Units.Add(r.Units)
+	p.ACB = p.ACB.Add(r.Amount)
+	s.appendRow(p, ledger.Row{
+		Seq:        it.entry.Seq,
+		Date:       it.date,
+		Event:      string(event.KindReinvestedDistribution),
+		UnitsIn:    r.Units,
+		ACBDelta:   r.Amount,
+		UnitsAfter: p.Units,
+		ACBAfter:   p.ACB,
+		Status:     ledger.Final,
+		Reasons:    []cite.Code{cite.ClassCapital, cite.DistReinvested, cite.PoolAdd},
+	})
+}
+
+// openingPool carries in a position held before the journal starts, with
+// its attestation as the row's note (decision 0022). It must be the pool's
+// first event. classifyAll has already refused an unclassified security.
+func (s *state) openingPool(it item, o event.OpeningPool) error {
+	if s.classOf[it.entry.Seq] == event.Business {
+		s.excluded = append(s.excluded, ledger.Excluded{
+			Seq: it.entry.Seq, Date: it.date, Event: string(event.KindOpeningPool),
+			Taxpayer: o.Taxpayer, Security: o.Security, Reasons: []cite.Code{cite.ClassBusinessExcluded},
+		})
+		return nil
+	}
+	if _, exists := s.pools[poolKey{o.Taxpayer, o.Security}]; exists {
+		return cite.ErrOpeningNotFirst.Newf("seq %d: opening position for %s in %s comes after other activity in that pool",
+			it.entry.Seq, o.Taxpayer, o.Security)
+	}
+	p := s.pool(o.Taxpayer, o.Security)
+	p.Units, p.ACB = o.Units, o.ACB
+	s.appendRow(p, ledger.Row{
+		Seq:        it.entry.Seq,
+		Date:       it.date,
+		Event:      string(event.KindOpeningPool),
+		UnitsIn:    o.Units,
+		ACBDelta:   o.ACB,
+		UnitsAfter: p.Units,
+		ACBAfter:   p.ACB,
+		Status:     ledger.Final,
+		Reasons:    []cite.Code{cite.ClassCapital, cite.ACBOpeningAttested},
+		Note:       o.Attestation,
+	})
+	return nil
 }
 
 // tickerChange records a new display ticker. Identity and pools are

@@ -29,20 +29,6 @@ import (
 // business-classified units are refused (decision 0018). A window still open
 // at the as-of date makes the result provisional (decision 0004).
 
-// move is a unit movement of a dated trade, recorded before the main pass so
-// that a sale can look ahead to its window's end. Units never depend on ACB,
-// so the lookahead is safe.
-type move struct {
-	pos  int // processing position in state.items
-	seq  event.Seq
-	date date.Date
-	tp   event.TaxpayerID
-	sec  event.SecurityID
-	cls  event.Classification
-	buy  bool
-	qty  money.Quantity
-}
-
 // addition is a pending 53(1)(f) ACB addition, applied after the event at
 // state.items[pos] is processed.
 type addition struct {
@@ -50,23 +36,6 @@ type addition struct {
 	sale        event.Seq
 	amount      money.Amount
 	provisional bool
-}
-
-// recordMoves lists the unit movements of all known trades, in processing
-// order. It runs after classifyAll.
-func (s *state) recordMoves() {
-	for i, it := range s.items {
-		t, ok := tradeOf(it.entry.Event)
-		if !ok {
-			continue
-		}
-		_, isBuy := it.entry.Event.(event.Buy)
-		s.moves = append(s.moves, move{
-			pos: i, seq: it.entry.Seq, date: it.date,
-			tp: s.ctx.accountOwner[t.Account], sec: t.Security,
-			cls: s.classOf[it.entry.Seq], buy: isBuy, qty: t.Quantity,
-		})
-	}
 }
 
 // window holds what a loss sale's superficial-loss window contains.
@@ -89,13 +58,13 @@ func (s *state) scan(sale item, sec event.SecurityID, group []event.TaxpayerID, 
 		}
 		units := w.held
 		if m.cls == event.Business {
-			if m.buy && inWindow(m.date) {
+			if m.acquire && inWindow(m.date) {
 				return w, cite.ErrMixedClassification.Newf(
 					"loss sale seq %d: seq %d acquires %s in the window as business (decision 0018)", sale.entry.Seq, m.seq, sec)
 			}
 			units = business
 		}
-		if m.buy {
+		if m.in {
 			units[m.tp] = units[m.tp].Add(m.qty)
 		} else {
 			left, err := units[m.tp].Sub(m.qty)
@@ -104,7 +73,7 @@ func (s *state) scan(sale item, sec event.SecurityID, group []event.TaxpayerID, 
 			}
 			units[m.tp] = left
 		}
-		if m.cls == event.Capital && m.buy && inWindow(m.date) {
+		if m.cls == event.Capital && m.acquire && inWindow(m.date) {
 			w.acquired = w.acquired.Add(m.qty)
 			w.acquisitions = append(w.acquisitions, m.seq)
 			w.last = max(w.last, m.pos)

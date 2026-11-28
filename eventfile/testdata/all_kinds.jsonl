@@ -8,3 +8,9 @@
 {"kind":"sell","account":"A1","security":"S1","trade_date":"2025-08-05","settlement_date":"2025-08-06","quantity":"100","proceeds":"1300","commission":"15","currency":"CAD","classification":"capital"}
 {"kind":"registered_repurchase_declaration","sale":8,"quantity":"0"}
 {"kind":"reversal","target":9}
+{"kind":"return_of_capital","security":"S1","record_date":"2025-03-31","per_unit":"-0.25","currency":"CAD","payment_date":"2025-04-15"}
+{"kind":"reinvested_distribution","account":"A1","security":"S1","record_date":"2025-12-31","units":"10","amount":"200","currency":"CAD"}
+{"kind":"split","security":"S1","date":"2025-06-25","new":"2","old":"1"}
+{"kind":"fractional_cash","account":"A1","security":"S1","date":"2025-07-02","proceeds":"4.1","currency":"CAD"}
+{"kind":"opening_pool","taxpayer":"T1","security":"S1","date":"2024-12-31","units":"100","acb":"1000","attestation":"2024 broker statements, ACB recomputed by hand"}
+{"kind":"opening_loss_balance","taxpayer":"T1","year":2023,"amount":"500"}

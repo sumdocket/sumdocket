@@ -1,0 +1,48 @@
+{
+  "taxpayer": "T1",
+  "year": 2025,
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "dispositions": [
+    {
+      "seq": 6,
+      "date": "2025-09-02",
+      "security": "S1",
+      "ticker": "EXA",
+      "event": "sell",
+      "units": "100",
+      "proceeds": "400000",
+      "acb_allocated": "100000",
+      "outlays": "0",
+      "gain_loss": "300000",
+      "denied": "0",
+      "permanently_denied": "0",
+      "allowed": "300000",
+      "status": "final"
+    }
+  ],
+  "total_proceeds": "400000",
+  "total_gains": "300000",
+  "total_losses": "0",
+  "net_gain_or_loss": "300000",
+  "inclusion_rate": "0.5",
+  "taxable_capital_gain": "150000",
+  "net_capital_loss": "0",
+  "earlier_net_capital_losses": [],
+  "schedule3": [
+    {
+      "line": "13199",
+      "description": "Total proceeds of disposition: publicly traded shares, mutual fund units and other shares",
+      "amount": "400000"
+    },
+    {
+      "line": "13200",
+      "description": "Total gain or loss: publicly traded shares, mutual fund units and other shares",
+      "amount": "300000"
+    }
+  ],
+  "reasons": [
+    "R12.INCLUSION.RATE",
+    "R20.REPORT.DISPOSITIONS"
+  ]
+}

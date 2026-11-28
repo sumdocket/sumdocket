@@ -1,0 +1,76 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXF",
+      "units": "150",
+      "acb": "1475",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2025-01-06",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 6,
+          "date": "2025-03-31",
+          "event": "return_of_capital",
+          "units_in": "0",
+          "units_out": "0",
+          "acb_delta": "-50",
+          "units_after": "100",
+          "acb_after": "950",
+          "status": "final",
+          "reasons": [
+            "R06.ROC.REDUCE"
+          ]
+        },
+        {
+          "seq": 7,
+          "date": "2025-05-01",
+          "event": "buy",
+          "units_in": "50",
+          "units_out": "0",
+          "acb_delta": "600",
+          "units_after": "150",
+          "acb_after": "1550",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 8,
+          "date": "2025-06-30",
+          "event": "return_of_capital",
+          "units_in": "0",
+          "units_out": "0",
+          "acb_delta": "-75",
+          "units_after": "150",
+          "acb_after": "1475",
+          "status": "final",
+          "reasons": [
+            "R06.ROC.REDUCE"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

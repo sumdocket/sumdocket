@@ -144,6 +144,19 @@ func (o *object) amount(key string) money.Amount {
 	return a
 }
 
+// signedAmount is amount allowing a leading minus sign.
+func (o *object) signedAmount(key string) money.Amount {
+	s := o.str(key, true)
+	if o.err != nil {
+		return money.Amount{}
+	}
+	a, err := money.ParseSignedAmount(s)
+	if err != nil {
+		o.fail(cite.ErrInvalidEvent.Newf("key %q: %v", key, err))
+	}
+	return a
+}
+
 func (o *object) quantity(key string) money.Quantity {
 	s := o.str(key, true)
 	if o.err != nil {
@@ -168,9 +181,17 @@ func (o *object) date(key string) date.Date {
 	return d
 }
 
-// seq returns a journal sequence number: a positive JSON integer with no
-// sign, fraction, exponent or leading zero.
-func (o *object) seq(key string) event.Seq {
+// optionalDate is date for a key that may be omitted.
+func (o *object) optionalDate(key string) date.Date {
+	if _, ok := o.raw[key]; !ok {
+		return date.Date{}
+	}
+	return o.date(key)
+}
+
+// positive returns a positive JSON integer with no sign, fraction, exponent
+// or leading zero: a journal sequence number or a year.
+func (o *object) positive(key string) int64 {
 	v, ok := o.raw[key]
 	if o.err != nil {
 		return 0
@@ -185,7 +206,7 @@ func (o *object) seq(key string) event.Seq {
 		o.fail(cite.ErrInvalidEvent.Newf("key %q must be a positive integer", key))
 		return 0
 	}
-	return event.Seq(n)
+	return n
 }
 
 // parseLine parses one event line and validates the event on its own.
@@ -266,17 +287,72 @@ func decodeKind(k event.Kind, o *object) event.Event {
 	case event.KindSell:
 		return event.Sell{Trade: trade(), Proceeds: o.amount("proceeds")}
 	case event.KindRegisteredRepurchaseDeclaration:
-		return event.RegisteredRepurchaseDeclaration{Sale: o.seq("sale"), Quantity: o.quantity("quantity")}
-	default: // event.KindReversal
-		return event.Reversal{Target: o.seq("target")}
+		return event.RegisteredRepurchaseDeclaration{Sale: event.Seq(o.positive("sale")), Quantity: o.quantity("quantity")}
+	case event.KindReversal:
+		return event.Reversal{Target: event.Seq(o.positive("target"))}
+	case event.KindReturnOfCapital:
+		return event.ReturnOfCapital{
+			Security:    event.SecurityID(o.str("security", true)),
+			RecordDate:  o.date("record_date"),
+			PerUnit:     o.signedAmount("per_unit"),
+			Currency:    o.str("currency", true),
+			PaymentDate: o.optionalDate("payment_date"),
+		}
+	case event.KindReinvestedDistribution:
+		return event.ReinvestedDistribution{
+			Account:    event.AccountID(o.str("account", true)),
+			Security:   event.SecurityID(o.str("security", true)),
+			RecordDate: o.date("record_date"),
+			Units:      o.quantity("units"),
+			Amount:     o.amount("amount"),
+			Currency:   o.str("currency", true),
+		}
+	case event.KindSplit:
+		return event.Split{
+			Security: event.SecurityID(o.str("security", true)),
+			Date:     o.date("date"),
+			New:      o.quantity("new"),
+			Old:      o.quantity("old"),
+		}
+	case event.KindFractionalCash:
+		return event.FractionalCash{
+			Account:  event.AccountID(o.str("account", true)),
+			Security: event.SecurityID(o.str("security", true)),
+			Date:     o.date("date"),
+			Proceeds: o.amount("proceeds"),
+			Currency: o.str("currency", true),
+		}
+	case event.KindOpeningPool:
+		return event.OpeningPool{
+			Taxpayer:    event.TaxpayerID(o.str("taxpayer", true)),
+			Security:    event.SecurityID(o.str("security", true)),
+			Date:        o.date("date"),
+			Units:       o.quantity("units"),
+			ACB:         o.amount("acb"),
+			Attestation: o.str("attestation", true),
+		}
+	default: // event.KindOpeningLossBalance
+		return event.OpeningLossBalance{
+			Taxpayer: event.TaxpayerID(o.str("taxpayer", true)),
+			Year:     int(o.positive("year")),
+			Amount:   o.amount("amount"),
+		}
 	}
 }
 
 // kv is one key/value pair of the canonical output, in order.
 type kv struct {
 	key string
-	val any // string, or event.Seq for integers
+	val any // string, or int64 for integers
 	opt bool
+}
+
+// optDate renders an optional date as "" when absent.
+func optDate(d date.Date) string {
+	if d.IsZero() {
+		return ""
+	}
+	return d.String()
 }
 
 func pairs(e event.Event) ([]kv, error) {
@@ -305,9 +381,30 @@ func pairs(e event.Event) ([]kv, error) {
 			{"commission", e.Commission.Exact(), false}, {"currency", e.Currency, false},
 			{"classification", string(e.Classification), true}}, nil
 	case event.RegisteredRepurchaseDeclaration:
-		return []kv{{"sale", e.Sale, false}, {"quantity", e.Quantity.Exact(), false}}, nil
+		return []kv{{"sale", int64(e.Sale), false}, {"quantity", e.Quantity.Exact(), false}}, nil
 	case event.Reversal:
-		return []kv{{"target", e.Target, false}}, nil
+		return []kv{{"target", int64(e.Target), false}}, nil
+	case event.ReturnOfCapital:
+		return []kv{{"security", string(e.Security), false}, {"record_date", e.RecordDate.String(), false},
+			{"per_unit", e.PerUnit.Exact(), false}, {"currency", e.Currency, false},
+			{"payment_date", optDate(e.PaymentDate), true}}, nil
+	case event.ReinvestedDistribution:
+		return []kv{{"account", string(e.Account), false}, {"security", string(e.Security), false},
+			{"record_date", e.RecordDate.String(), false}, {"units", e.Units.Exact(), false},
+			{"amount", e.Amount.Exact(), false}, {"currency", e.Currency, false}}, nil
+	case event.Split:
+		return []kv{{"security", string(e.Security), false}, {"date", e.Date.String(), false},
+			{"new", e.New.Exact(), false}, {"old", e.Old.Exact(), false}}, nil
+	case event.FractionalCash:
+		return []kv{{"account", string(e.Account), false}, {"security", string(e.Security), false},
+			{"date", e.Date.String(), false}, {"proceeds", e.Proceeds.Exact(), false}, {"currency", e.Currency, false}}, nil
+	case event.OpeningPool:
+		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"security", string(e.Security), false},
+			{"date", e.Date.String(), false}, {"units", e.Units.Exact(), false}, {"acb", e.ACB.Exact(), false},
+			{"attestation", e.Attestation, false}}, nil
+	case event.OpeningLossBalance:
+		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"year", int64(e.Year), false},
+			{"amount", e.Amount.Exact(), false}}, nil
 	default:
 		return nil, fmt.Errorf("eventfile: cannot encode event kind %q", e.Kind())
 	}
@@ -336,8 +433,8 @@ func Encode(e event.Event) ([]byte, error) {
 		switch v := p.val.(type) {
 		case string:
 			writeString(&b, v)
-		case event.Seq:
-			b.WriteString(strconv.FormatInt(int64(v), 10))
+		case int64:
+			b.WriteString(strconv.FormatInt(v, 10))
 		}
 	}
 	b.WriteByte('}')

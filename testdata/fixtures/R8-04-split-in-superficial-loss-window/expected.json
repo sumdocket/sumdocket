@@ -1,0 +1,71 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXA",
+      "units": "100",
+      "acb": "500",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2025-01-06",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 6,
+          "date": "2025-06-16",
+          "event": "sell",
+          "units_in": "0",
+          "units_out": "50",
+          "acb_delta": "-500",
+          "units_after": "50",
+          "acb_after": "500",
+          "disposition": {
+            "proceeds": "300",
+            "outlays": "0",
+            "acb_allocated": "500",
+            "gain_loss": "-200",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "-200"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.GAIN.DISPOSITION",
+            "R03.POOL.ALLOCATE"
+          ]
+        },
+        {
+          "seq": 8,
+          "date": "2025-06-25",
+          "event": "split",
+          "units_in": "50",
+          "units_out": "0",
+          "acb_delta": "0",
+          "units_after": "100",
+          "acb_after": "500",
+          "status": "final",
+          "reasons": [
+            "R08.SPLIT.UNITS_REPLACED"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

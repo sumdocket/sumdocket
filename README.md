@@ -11,11 +11,11 @@ Every number traced. Every rule cited. Nothing guessed.
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 ![Status](https://img.shields.io/badge/status-pre--release-orange)
 ![Go Version](https://img.shields.io/badge/go-1.27%2B-00ADD8.svg?logo=go)
-![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
+![Engine dependencies](https://img.shields.io/badge/engine%20dependencies-0-brightgreen)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-lightgrey)
 ![Data](https://img.shields.io/badge/your%20data-local%20only-2ea44f)
 
-**Status: pre-release.** The v0.1 core engine is merged and green. Distributions, splits and the year summary are in active development. Not ready for real filings yet.
+**Status: pre-release.** Rules 1–4, return of capital, reinvested distributions, splits, the loss ledger, the year summary and the 2025 Schedule 3 export are implemented and tested. Foreign currency, rollovers and broker importers are next. Not ready for real filings yet.
 
 </div>
 
@@ -42,7 +42,7 @@ You keep an append-only journal of events (buys, sells, splits, distributions, .
 events.jsonl ──▶ rule pack (2025) ──▶ ledger (reason codes + citations)
                                    ├─▶ year summary
                                    ├─▶ Schedule 3 export
-                                   └─▶ explain mode
+                                   └─▶ explain mode (planned)
 ```
 
 Corrections are new events; history is never rewritten. If the engine cannot compute a number from the facts you gave it, it refuses. It never guesses.
@@ -53,26 +53,30 @@ Corrections are new events; history is never rewritten. If the engine cannot com
 |---|---|
 | 🔒 **Local-first** | Your data lives in a SQLite file on your machine. No account, no cloud, no network. |
 | 🧮 **Exact arithmetic** | Exact rational math end to end. No floating point, ever. |
-| 📖 **Cited to the Act** | Every output row carries a reason code and an Income Tax Act citation. |
+| 📖 **Cited to the source** | Every output row carries reason codes, each citing the Income Tax Act section or CRA guidance it implements. |
 | 🚫 **Refuses to guess** | Missing classification, missing FMV, ambiguous window? You get an error, not a silently wrong number. |
 | 🧾 **Event-sourced** | Immutable journal; corrections are new events, never edits. |
 | 🧪 **Golden fixtures** | Public worked examples with expected outputs, so anyone can verify the engine against known-correct math. |
-| 📦 **Zero-dependency engine** | Standard library only. For a tax engine, that is a trust feature. |
+| 📦 **Stdlib-only engine** | The computation packages (engine, rules, journal, event file, money) use only the Go standard library. For a tax engine, that is a trust feature. The local store, and therefore the CLI binary, adds one dependency: [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite), a pure-Go SQLite. |
 
 ## 📐 Rules covered
 
+Each row lists the sources its reason codes cite; the full registry, with links, is in
+[`cite/testdata/registry.golden`](cite/testdata/registry.golden).
+
 | Rule | Citation | Status |
 |---|---|---|
-| Classification precedes ACB | ITA 54, 230 | ✅ v0.1-core |
-| ACB pooling, average cost, oversell refusal | ITA 47, 52, 53 | ✅ v0.1-core |
-| Per-owner, per-class pools; ticker changes | ITA 47, 54 | ✅ v0.1-core |
-| Superficial loss, ±30-day window | ITA 53(1)(c) | ✅ v0.1-core |
-| Return of capital, ACB floor, negative box 42 | ITA 53(2)(h) | 🚧 slice B |
-| Reinvested distributions, phantom distributions, DRIPs | ITA 104(13), 52 | 🚧 slice B |
-| Splits, consolidations, fractional cash | CRA IT-65 | 🚧 slice B |
-| Inclusion rate per year | ITA 38 | 🚧 slice B |
-| Net-capital-loss ledger | ITA 111 | 🚧 slice B |
-| Year summary & Schedule 3 export | ITA 40(1), 230 | 🚧 slice B |
+| Classification precedes ACB | ITA 39(1), 39(4)–(6), 9 | ✅ v0.1-core |
+| ACB and gain/loss, each commission counted once | ITA 54 "adjusted cost base", 53, 40(1)(a)–(b); CRA T4037 | ✅ v0.1-core |
+| Identical-property pooling at average cost, oversell refusal | ITA 47(1); CRA IT-387R2 | ✅ v0.1-core |
+| Per-owner, per-class pools; ticker changes | ITA 47(1); CRA IT-387R2 | ✅ v0.1-core |
+| Superficial loss, ±30-day window, partial denial | ITA 54 "superficial loss", 40(2)(g)(i), 53(1)(f); CRA IT-456R para 12 | ✅ v0.1-core |
+| Return of capital, ACB floor, negative box 42 | ITA 53(2)(h)(i.1), 53(2)(a)(ii), 40(3), 53(1)(a), 54; CRA "Tax treatment of mutual funds" | ✅ slice B |
+| Reinvested distributions, phantom distributions, DRIPs | ITA 104(13), 104(21), 47(1) | ✅ slice B |
+| Splits, consolidations, fractional cash | CRA IT-65 | ✅ slice B |
+| Inclusion rate per year | ITA 38(a)–(b); Finance, Federal Tax Expenditures 2026 | ✅ slice B |
+| Net-capital-loss balances (reported, not applied) | ITA 111 | ✅ slice B |
+| Year summary & Schedule 3 export | ITA 40(1), 230; CRA T4037 | ✅ slice B |
 | Foreign currency, per-currency cash ledgers | ITA 261, 39(1.1) | 📅 slice D |
 | T1135 flag | ITA 233.3 | 📅 slice D |
 | Corporate rollovers & spin-offs | ITA 51, 85, 85.1, 86, 86.1, 87 | 📅 slice C |
@@ -80,15 +84,16 @@ Corrections are new events; history is never rewritten. If the engine cannot com
 
 ## 🚀 Quick start
 
-Planned v0.1 interface (pre-release, so treat this as the shape, not a promise):
+These commands work today. It is pre-release, so flags may still change before v0.1:
 
 ```sh
 go install github.com/sumdocket/sumdocket/cmd/sumdocket@latest
 
-sumdocket init                      # create the local journal
-sumdocket load events.jsonl         # append reviewed events
-sumdocket year -as-of 2025-12-31 -year 2025          # year summary
-sumdocket year -as-of 2025-12-31 -year 2025 -schedule3
+sumdocket init journal.db                                    # create the local journal
+sumdocket load journal.db events.jsonl                       # append reviewed events
+sumdocket ledger -as-of 2025-12-31 journal.db                # per-security ledger
+sumdocket year -as-of 2025-12-31 -taxpayer T1 -year 2025 journal.db             # year summary
+sumdocket year -as-of 2025-12-31 -taxpayer T1 -year 2025 -schedule3 journal.db
 ```
 
 Events are strict JSONL, validated on load. Every field is either a fact you attest to or a number the engine derives - never something in between.
@@ -98,13 +103,14 @@ Events are strict JSONL, validated on load. Every field is either a fact you att
 The engine's correctness claims are public:
 
 - Every fixture under `testdata/fixtures/` is a worked example with an expected output, hand-checked against the rule and its citation.
-- Every ledger row carries a reason code; `explain` walks a number back to the events and rules that produced it.
+- Every ledger row carries reason codes, and the CLI expands each one into its citations and the engine's documented decisions. A planned `explain` command will walk a number back to the events and rules that produced it.
 - No AI computes your taxes. Deterministic Go code computes your taxes.
 
 ## 🗺️ Roadmap
 
-- **v0.1** - rules 1-4 (merged), distributions/splits/year-end (in progress), FX, rollovers, Questrade + Wealthsimple importers
-- **v0.2** - T5008 reconciliation report, more brokers, registered-account views
+- **v0.1** - rules 1-4 (done), distributions/splits/year-end (done), FX and the T1135 flag, Questrade + Wealthsimple importers, rollovers
+- **v0.2** - options, worthless shares, T5008 reconciliation report, more brokers
+- **v0.3** - gifts, death and migration, reserves, registered-account superficial-loss flows
 - **Hosted** - a paid layer for convenience (import, plain-English explanations). The engine and CLI stay open source, local and free.
 
 ## 🤝 Contributing

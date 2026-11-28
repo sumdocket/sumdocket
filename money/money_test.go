@@ -87,6 +87,13 @@ func TestExampleArithmetic(t *testing.T) {
 	}
 }
 
+func TestMul(t *testing.T) {
+	// 05 rule 6 shape: a per-unit return of capital times units held.
+	if got := mustAmount(t, "0.5").Mul(mustQty(t, "150")); got.Exact() != "75" {
+		t.Errorf("0.5 x 150 = %s", got.Exact())
+	}
+}
+
 func TestLossesAreNegativeAmounts(t *testing.T) {
 	loss := mustAmount(t, "600").Sub(mustAmount(t, "1000"))
 	if loss.Sign() != -1 || loss.Exact() != "-400" {
@@ -262,6 +269,20 @@ func TestMarshalTextIsExact(t *testing.T) {
 	}
 }
 
+func TestQuantityMulQuoAndFloor(t *testing.T) {
+	// 05 rule 8: a 1:3 consolidation of 100 units leaves 33 1/3.
+	after, err := mustQty(t, "100").MulQuo(mustQty(t, "1"), mustQty(t, "3"))
+	if err != nil || after.Exact() != "100/3" {
+		t.Fatalf("100 x 1/3 = %s, %v", after.Exact(), err)
+	}
+	if after.Floor().Exact() != "33" {
+		t.Errorf("floor(100/3) = %s", after.Floor().Exact())
+	}
+	if _, err := after.MulQuo(mustQty(t, "1"), Quantity{}); !errors.Is(err, ErrDivideByZero) {
+		t.Errorf("MulQuo by zero: %v", err)
+	}
+}
+
 func TestMinQuantity(t *testing.T) {
 	// The superficial-loss formula (decision 0003): min(sold, acquired, held at end).
 	if got := MinQuantity(mustQty(t, "100"), mustQty(t, "40"), mustQty(t, "40")); got.Exact() != "40" {
@@ -269,5 +290,19 @@ func TestMinQuantity(t *testing.T) {
 	}
 	if !MinQuantity().IsZero() {
 		t.Error("MinQuantity() should be zero")
+	}
+}
+
+func TestParseSignedAmount(t *testing.T) {
+	for in, want := range map[string]string{"-0.25": "-0.25", "12.5": "12.5", "0": "0"} {
+		a, err := ParseSignedAmount(in)
+		if err != nil || a.Exact() != want {
+			t.Errorf("ParseSignedAmount(%q) = %s, %v; want %s", in, a.Exact(), err, want)
+		}
+	}
+	for _, in := range []string{"--1", "-", "+1", "-1e3", "-0.123456789"} {
+		if _, err := ParseSignedAmount(in); !errors.Is(err, ErrInvalidDecimal) {
+			t.Errorf("ParseSignedAmount(%q) err = %v", in, err)
+		}
 	}
 }

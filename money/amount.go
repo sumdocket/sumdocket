@@ -3,6 +3,7 @@ package money
 import (
 	"fmt"
 	"math/big"
+	"strings"
 )
 
 // Amount is an exact CAD amount. It may be negative (a capital loss is a
@@ -21,6 +22,16 @@ func ParseAmount(s string) (Amount, error) {
 	return Amount{r}, nil
 }
 
+// ParseSignedAmount is ParseAmount allowing a leading minus sign, for the few
+// inputs that can be negative (a negative T3 box 42 return of capital).
+func ParseSignedAmount(s string) (Amount, error) {
+	if rest, neg := strings.CutPrefix(s, "-"); neg {
+		a, err := ParseAmount(rest)
+		return Amount{}.Sub(a), err
+	}
+	return ParseAmount(s)
+}
+
 func (a Amount) rat() *big.Rat { return ratOrZero(a.r) }
 
 // Add returns a + b.
@@ -28,6 +39,9 @@ func (a Amount) Add(b Amount) Amount { return Amount{new(big.Rat).Add(a.rat(), b
 
 // Sub returns a - b.
 func (a Amount) Sub(b Amount) Amount { return Amount{new(big.Rat).Sub(a.rat(), b.rat())} }
+
+// Mul returns a × q exactly (for example, a per-unit amount times units).
+func (a Amount) Mul(q Quantity) Amount { return Amount{new(big.Rat).Mul(a.rat(), q.rat())} }
 
 // MulQuo returns a × num / den exactly. It is the shape of every
 // proportional allocation the rules need (pool ACB allocated to units sold,
