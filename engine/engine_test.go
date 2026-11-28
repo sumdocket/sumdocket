@@ -218,7 +218,6 @@ func TestContextIsBuilt(t *testing.T) {
 // by name, never ignored.
 func TestNotYetComputedKindsAreRefused(t *testing.T) {
 	for _, line := range []string{
-		`{"kind":"return_of_capital","security":"S1","record_date":"2025-03-31","per_unit":"1","currency":"CAD"}`,
 		`{"kind":"reinvested_distribution","account":"A1","security":"S1","record_date":"2025-12-31","units":"1","amount":"10","currency":"CAD"}`,
 		`{"kind":"split","security":"S1","date":"2025-06-25","new":"2","old":"1"}`,
 		`{"kind":"fractional_cash","account":"A1","security":"S1","date":"2025-07-02","proceeds":"1","currency":"CAD"}`,

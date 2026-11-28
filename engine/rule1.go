@@ -66,6 +66,13 @@ func (s *state) capital(it item, t event.Trade) bool {
 	return true
 }
 
+// isBusiness reports whether a security's own classification is business.
+// All of its classify events agree (checkClassifications).
+func (c context) isBusiness(sec event.SecurityID) bool {
+	list := c.classifications[sec]
+	return len(list) > 0 && list[0].Classification == event.Business
+}
+
 // exclude lists a business-classified trade outside the capital ledger.
 func (s *state) exclude(it item, t event.Trade) {
 	s.excluded = append(s.excluded, ledger.Excluded{

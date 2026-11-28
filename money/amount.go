@@ -40,6 +40,9 @@ func (a Amount) Add(b Amount) Amount { return Amount{new(big.Rat).Add(a.rat(), b
 // Sub returns a - b.
 func (a Amount) Sub(b Amount) Amount { return Amount{new(big.Rat).Sub(a.rat(), b.rat())} }
 
+// Mul returns a × q exactly (for example, a per-unit amount times units).
+func (a Amount) Mul(q Quantity) Amount { return Amount{new(big.Rat).Mul(a.rat(), q.rat())} }
+
 // MulQuo returns a × num / den exactly. It is the shape of every
 // proportional allocation the rules need (pool ACB allocated to units sold,
 // a loss prorated over units reacquired). It fails if den is zero.

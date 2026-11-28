@@ -1,0 +1,46 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXF",
+      "units": "100",
+      "acb": "1050",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2025-01-06",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 6,
+          "date": "2025-03-31",
+          "event": "return_of_capital",
+          "units_in": "0",
+          "units_out": "0",
+          "acb_delta": "50",
+          "units_after": "100",
+          "acb_after": "1050",
+          "status": "final",
+          "reasons": [
+            "R06.ROC.NEGATIVE_INCREASE"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

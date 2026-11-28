@@ -11,6 +11,7 @@ const (
 	urlT4037   = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html"
 	urlIT387R2 = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it387r2-consolid/archived-meaning-identical-properties.html"
 	urlIT456R  = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it456r/archived-capital-property-some-adjustments-cost-base.html"
+	urlMutual  = "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html"
 )
 
 // Decision record paths (repo-relative).
@@ -23,6 +24,7 @@ const (
 	dec0008 = "docs/decisions/0008-superficial-loss-acb-addition-timing.md"
 	dec0009 = "docs/decisions/0009-registered-repurchase-declaration.md"
 	dec0011 = "docs/decisions/0011-commissions.md"
+	dec0020 = "docs/decisions/0020-distributions.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -39,6 +41,9 @@ const (
 	SLPartial             Code = "R04.SL.PARTIAL"
 	SLRegisteredPermanent Code = "R04.SL.REGISTERED_PERMANENT"
 	SLProvisional         Code = "R04.SL.PROVISIONAL"
+	ROCReduce             Code = "R06.ROC.REDUCE"
+	ROCExcessGain         Code = "R06.ROC.EXCESS_GAIN"
+	ROCNegativeIncrease   Code = "R06.ROC.NEGATIVE_INCREASE"
 )
 
 var (
@@ -55,6 +60,9 @@ var (
 	citeIT387R2   = Citation{"CRA IT-387R2 paras 1-3 (archived)", urlIT387R2, Administrative}
 	citeIT456R12  = Citation{"CRA IT-456R para 12 (archived; administrative practice, not statute)", urlIT456R, Administrative}
 	citeITA39Full = Citation{"ITA 39(1), 39(4)-(6)", urlITA39, Statute}
+	citeITA53ROC  = Citation{"ITA 53(2)(h)(i.1) (trust units), 53(2)(a)(ii) (corporate capital reductions)", urlITA53, Statute}
+	citeITA40_3   = Citation{"ITA 40(3), 53(1)(a)", urlITA40, Statute}
+	citeMutual    = Citation{`CRA "Tax treatment of mutual funds" (Schedule 3 guidance)`, urlMutual, Guide}
 )
 
 var reasons = func() map[Code]Reason {
@@ -124,6 +132,24 @@ var reasons = func() map[Code]Reason {
 			Summary:   "Denied loss attributable to a registered-plan repurchase; permanently denied, no taxable ACB addition.",
 			Citations: []Citation{citeITA54SL, citeITA40g},
 			Decisions: []string{dec0009},
+		},
+		{
+			Code:      ROCReduce,
+			Summary:   "Return of capital (per unit x units held on the record date) reduces ACB, never below zero.",
+			Citations: []Citation{citeITA53ROC, citeMutual},
+			Decisions: []string{dec0020},
+		},
+		{
+			Code:      ROCExcessGain,
+			Summary:   "Return of capital in excess of ACB is an immediate capital gain; ACB is reset to zero.",
+			Citations: []Citation{citeITA40_3, citeITA54ACB},
+			Decisions: []string{dec0020},
+		},
+		{
+			Code:      ROCNegativeIncrease,
+			Summary:   "A negative return of capital (negative T3 box 42) increases ACB by its magnitude.",
+			Citations: []Citation{citeMutual},
+			Decisions: []string{dec0020},
 		},
 		{
 			Code:      SLProvisional,

@@ -121,7 +121,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 	}
 	for _, e := range sorted {
 		switch e.Event.(type) {
-		case event.ReturnOfCapital, event.ReinvestedDistribution, event.Split, event.FractionalCash,
+		case event.ReinvestedDistribution, event.Split, event.FractionalCash,
 			event.OpeningPool, event.OpeningLossBalance:
 			return nil, cite.ErrUnsupportedEvent.Newf(
 				"seq %d: %s is accepted by the journal but not yet computed (plan slice B)", e.Seq, e.Event.Kind())
@@ -168,6 +168,8 @@ func (s *state) apply(it item) error {
 		}
 	case event.TickerChange:
 		s.tickerChange(it, e)
+	case event.ReturnOfCapital:
+		return s.returnOfCapital(it, e)
 	}
 	return nil
 }
@@ -190,8 +192,11 @@ func tradeDate(e event.Event) (date.Date, bool) {
 	if t, ok := tradeOf(e); ok {
 		return t.TradeDate, true
 	}
-	if tc, ok := e.(event.TickerChange); ok {
-		return tc.Date, true
+	switch e := e.(type) {
+	case event.TickerChange:
+		return e.Date, true
+	case event.ReturnOfCapital:
+		return e.RecordDate, true // decision 0020
 	}
 	return date.Date{}, false
 }

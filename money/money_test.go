@@ -87,6 +87,13 @@ func TestExampleArithmetic(t *testing.T) {
 	}
 }
 
+func TestMul(t *testing.T) {
+	// 05 rule 6 shape: a per-unit return of capital times units held.
+	if got := mustAmount(t, "0.5").Mul(mustQty(t, "150")); got.Exact() != "75" {
+		t.Errorf("0.5 x 150 = %s", got.Exact())
+	}
+}
+
 func TestLossesAreNegativeAmounts(t *testing.T) {
 	loss := mustAmount(t, "600").Sub(mustAmount(t, "1000"))
 	if loss.Sign() != -1 || loss.Exact() != "-400" {

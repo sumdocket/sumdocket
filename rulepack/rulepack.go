@@ -6,7 +6,7 @@
 // by an event's trade date (decision 0007) and never falls back to the
 // nearest year (decision 0013).
 //
-// v0.1-core ships 2025 and 2026 packs implementing rules 1-4 of 05. Their
+// 2025 and 2026 packs implement the rules of 05 listed in pack(). Their
 // core mechanics were unchanged across the 2020-2025 statute snapshots
 // inspected in 05 Part 8, so both years are built by the same function.
 package rulepack
@@ -62,6 +62,7 @@ func pack(year int) Pack {
 			{4, "Superficial loss (two tests)", []cite.Code{
 				cite.SLDenied, cite.SLACBAdd, cite.SLPartial, cite.SLRegisteredPermanent, cite.SLProvisional,
 			}},
+			{6, "Return of capital and T3 box 42", []cite.Code{cite.ROCReduce, cite.ROCExcessGain, cite.ROCNegativeIncrease}},
 		},
 		SuperficialLossWindowDays: 30,
 	}
