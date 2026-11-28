@@ -1,0 +1,39 @@
+# Decision records
+
+These are the written engine-behaviour decisions required by 04 Engine Spec §2: "every
+documented behaviour choice from 05 Part 7 (A-G) lives in the repo as a written decision
+with rationale, not buried in code."
+
+Every reason code whose behaviour depends on one of these decisions links to the
+decision file (enforced by a test from T7 onward).
+
+Each record says whether its choice is **statute**, **administrative practice**
+(archived CRA guidance) or an **engine choice** (not law). Engine choices are
+conventions the engine needs in order to be deterministic; they are never presented as
+tax law.
+
+Source of every decision: product-owner answers on PR #1 (2026-11-28) to the
+questions in [docs/plan/v0.1-breakdown.md](../plan/v0.1-breakdown.md) §4.
+
+| # | Decision | Plan Q | 05 / 04 ref | Kind |
+|---|---|---|---|---|
+| [0001](0001-v0.1-core-scope.md) | v0.1-core scope, CLI commands, pooled ledger (no lots) | Q1, Q2, Q3 | 04 §10, §12; 05 rule 3 | engine choice |
+| [0002](0002-declared-spouse.md) | Minimal declared spouse instead of the full affiliate graph | Q4, Q5 | 05 rule 5, Part 7 A | engine choice (scope limit) |
+| [0003](0003-superficial-loss-proration.md) | Superficial-loss partial denial and allocation among holders | Q6 | 05 rule 4, Part 7 B | administrative practice |
+| [0004](0004-as-of-date-and-provisional.md) | Required as-of date; provisional results | Q7 | 05 rule 4; 04 §4 year-end | engine choice |
+| [0005](0005-classification.md) | Capital/business classification input | Q8 | 05 rule 1, Part 7 A | statute requires facts; input shape is engine choice |
+| [0006](0006-security-identity.md) | Security identity and ticker changes | Q9 | 05 rule 3, Part 7 A | engine choice |
+| [0007](0007-recognition-date-and-ordering.md) | Trade date for recognition; same-day tie-break | Q10 | 05 Part 7 F | engine choice |
+| [0008](0008-superficial-loss-acb-addition-timing.md) | When the 53(1)(f) addition appears in the ledger | Q11 | 05 rule 4 | engine choice (presentation) |
+| [0009](0009-registered-repurchase-declaration.md) | Registered-plan repurchase declaration as a journal event | Q12 | 04 §5, §13; 05 rule 4 | engine choice |
+| [0010](0010-oversell.md) | Selling more units than held is an error | Q13 | 05 rule 3 | engine choice |
+| [0011](0011-commissions.md) | Commissions as fields on Buy/Sell | Q14 | 05 rule 2 | engine choice (representation) |
+| [0012](0012-fixture-synthetic-values.md) | Synthetic fixture values | Q15 | 04 §9 | engine choice |
+| [0013](0013-rule-pack-years.md) | Rule packs shipped: 2025 and 2026 | Q16 | 04 §6; 05 Part 8 | engine choice |
+| [0014](0014-corrections-by-reversal.md) | Corrections are reversal events | Q17 | 04 §2 | engine choice |
+| [0015](0015-exact-arithmetic-and-rounding.md) | Exact arithmetic; fractional units; display rounding | Q18, Q20 | 05 Part 7 D | engine choice (rounding is not law) |
+| [0016](0016-reason-code-naming.md) | Reason-code and citation naming | Q19 | 04 §8 | engine choice |
+| [0017](0017-engineering-baseline.md) | JSON Lines, modernc SQLite, module path, Go version | Q21–Q24 | 04 §10 | engine choice |
+
+Decisions are changed by adding a new record that supersedes an old one; superseded
+records stay in place with a pointer to their replacement.
