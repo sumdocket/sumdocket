@@ -97,9 +97,11 @@ func checkCurrency(c string) error {
 type Classification string
 
 const (
-	// Capital: dealings on capital account; included in the capital ledger.
+	// Capital means dealings on capital account; included in the capital
+	// ledger.
 	Capital Classification = "capital"
-	// Business: business or trading income; excluded from the capital ledger.
+	// Business means business or trading income; excluded from the capital
+	// ledger.
 	Business Classification = "business"
 )
 
