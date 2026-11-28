@@ -6,7 +6,8 @@
 
 ## Decision
 
-A `split` on a date when no taxpayer holds units of the security, in any
+A `split` (including a consolidation, which is the same event with the new count smaller
+than the old) on a date when no taxpayer holds units of the security, in any
 classification, is refused with `E.R08.NO_HOLDING`. Before this, it changed nothing and
 left no trace. That made a split with a wrong date or a wrong security ID invisible, which
 is the kind of journal mistake refusals exist to catch. It is now consistent with a
