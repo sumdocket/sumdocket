@@ -181,10 +181,10 @@ func (s *state) openingCash(it item, o event.OpeningForeignCash) error {
 }
 
 // businessForeignCash refuses a business-classified event that moves
-// foreign cash. The event is outside the capital ledger, but the cash it
-// spends or brings in is in the capital cash pool; dropping it would leave
-// every later amount of that currency wrong, and 05 does not say how
-// business-account currency should be treated.
+// foreign cash (decision 0037). The event is outside the capital ledger, but
+// the cash it spends or brings in is in the capital cash pool; dropping it
+// would leave every later amount of that currency wrong, and 05 does not say
+// how business-account currency should be treated.
 func (s *state) businessForeignCash(it item) error {
 	var currency string
 	business := s.classOf[it.entry.Seq] == event.Business
@@ -199,7 +199,7 @@ func (s *state) businessForeignCash(it item) error {
 		currency, business = e.Currency, s.ctx.isBusiness(e.Security)
 	}
 	if business && currency != "" && currency != event.CAD {
-		return cite.ErrBusinessForeignCash.Newf("seq %d: a business-classified %s moves %s cash, and the treatment of business-account foreign currency is not specified",
+		return cite.ErrBusinessForeignCash.Newf("seq %d: a business-classified %s moves %s cash, and the treatment of business-account foreign currency is not specified (decision 0037)",
 			it.entry.Seq, it.entry.Event.Kind(), currency)
 	}
 	return nil

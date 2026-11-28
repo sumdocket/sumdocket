@@ -62,18 +62,24 @@ decimal is written as a fraction, e.g. `"100/3"`. Nothing in this file is rounde
 
 ## Reading a year summary
 
-Summary fixtures (`R12-*`, `R19-*`, `R20-*`) expect one taxpayer's year:
+Summary fixtures (`R12-*`, `R19-*`, `R20-*`, and `R11-09` to `R11-11`) expect one taxpayer's year:
 
 - `dispositions`: every actual and deemed disposition in the year, with proceeds,
   allocated ACB, outlays, gain or loss, superficial-loss denial and allowed amount (05
   rule 20).
-- `net_gain_or_loss`: the total of the allowed amounts.
+- `currency`: present when foreign currency was disposed of in the year. Its gains and
+  losses are netted across currencies, and only the part beyond $200 either way is
+  `reportable` (ITA 39(1.1); decision 0029). `proceeds` is the year's total CAD proceeds of
+  currency dispositions (decision 0036).
+- `net_gain_or_loss`: the total of the allowed amounts, plus the reportable currency gain
+  or loss.
 - `taxable_capital_gain` or `net_capital_loss`: the net at the year's
   `inclusion_rate` (ITA 38, 111).
 - `earlier_net_capital_losses`: losses from earlier years. They are reported, not
   applied; applying them is your election on the return (decision 0022).
 - `schedule3`: the year's line numbers, present only when the mapping has been verified
-  against that year's CRA guide (decision 0023).
+  against that year's CRA guide (decision 0023). Shares and funds are on 13199/13200;
+  for 2025, a reportable currency gain or loss is on line 6, 15199/15300 (decision 0036).
 
 Engine behaviour choices that the law leaves open are documented in
 [`docs/decisions`](../../docs/decisions/README.md).

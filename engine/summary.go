@@ -40,9 +40,6 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 	if !s.ctx.taxpayers[tp] {
 		return nil, cite.ErrBadReference.Newf("taxpayer %s is not defined in the journal", tp)
 	}
-	if err := foreignActivity(res, tp, year); err != nil {
-		return nil, err
-	}
 
 	sum := &ledger.YearSummary{
 		Taxpayer: tp, Year: year, AsOf: asOf, InclusionRate: pack.InclusionRate,
@@ -65,7 +62,9 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 			sum.TotalLosses = sum.TotalLosses.Add(d.Allowed)
 		}
 	}
-	sum.NetGainOrLoss = sum.TotalGains.Add(sum.TotalLosses)
+	shares := sum.TotalGains.Add(sum.TotalLosses)
+	sum.Currency = currencySummary(res, tp, year, pack.CurrencyExclusion)
+	sum.NetGainOrLoss = shares.Add(reportable(sum.Currency))
 	sum.TaxableCapitalGain, sum.NetCapitalLoss = atInclusionRate(sum.NetGainOrLoss, pack.InclusionRate)
 
 	// Earlier net capital losses, reported as entered or computed and never
@@ -82,7 +81,7 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 		if y >= year {
 			continue
 		}
-		var net money.Amount
+		net := reportable(currencySummary(res, tp, y, earlier.CurrencyExclusion))
 		for _, d := range dispositions(res, tp, y) {
 			net = net.Add(d.Allowed)
 		}
@@ -98,7 +97,13 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 		const section = "publicly traded shares, mutual fund units and other shares"
 		sum.Schedule3 = []ledger.Schedule3Line{
 			{Line: lines.Proceeds, Description: "Total proceeds of disposition: " + section, Amount: sum.TotalProceeds},
-			{Line: lines.GainOrLoss, Description: "Total gain or loss: " + section, Amount: sum.NetGainOrLoss},
+			{Line: lines.GainOrLoss, Description: "Total gain or loss: " + section, Amount: shares},
+		}
+		if c := sum.Currency; c != nil && !c.Reportable.IsZero() {
+			const other = "bonds, debentures, promissory notes, and other similar properties (foreign currency)"
+			sum.Schedule3 = append(sum.Schedule3,
+				ledger.Schedule3Line{Line: lines.OtherProceeds, Description: "Total proceeds of disposition: " + other, Amount: c.Proceeds},
+				ledger.Schedule3Line{Line: lines.OtherGainOrLoss, Description: "Total gain or loss: " + other, Amount: c.Reportable})
 		}
 	}
 
@@ -110,27 +115,58 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 	return sum, nil
 }
 
-// foreignActivity refuses a summary for a year with foreign-currency
-// activity until the currency gains are summarized (slice D task D5):
-// without them the summary would leave out currency gains and losses.
-func foreignActivity(res *ledger.Result, tp event.TaxpayerID, year int) error {
-	for _, p := range res.Pools {
+// currencyNote says what is still open about the currency lines (decision
+// 0036 point 3).
+const currencyNote = "Reportable is the net beyond the $200 exclusion. How the exclusion is shown on the " +
+	"form (an adjustment line or the computed excess) is not settled by any source found; " +
+	"this summary gives the year's actual currency proceeds and the reportable amount (decision 0036)."
+
+// currencySummary nets tp's foreign currency dispositions in year across
+// currencies and applies the exclusion (ITA 39(1.1), 39(2); decision 0029).
+// It returns nil when there were none.
+func currencySummary(res *ledger.Result, tp event.TaxpayerID, year int, exclusion money.Amount) *ledger.CurrencySummary {
+	var c *ledger.CurrencySummary
+	for _, p := range res.Cash {
+		if p.Taxpayer != tp {
+			continue
+		}
 		for _, r := range p.Rows {
-			if p.Taxpayer == tp && r.Date.Year() == year && r.FX != nil {
-				return cite.ErrNonCAD.Newf("seq %d: %d has %s amounts; year summaries with foreign currency wait for the currency gains (slice D task D5)",
-					r.Seq, year, r.FX.Currency)
+			d := r.Disposition
+			if d == nil || r.Date.Year() != year {
+				continue
+			}
+			if c == nil {
+				c = &ledger.CurrencySummary{Note: currencyNote, Reasons: []cite.Code{cite.CurrencyExclusion}}
+			}
+			c.Proceeds = c.Proceeds.Add(d.Proceeds)
+			if d.Allowed.Sign() > 0 {
+				c.Gains = c.Gains.Add(d.Allowed)
+			} else {
+				c.Losses = c.Losses.Add(d.Allowed)
 			}
 		}
 	}
-	for _, c := range res.Cash {
-		for _, r := range c.Rows {
-			if c.Taxpayer == tp && r.Date.Year() == year {
-				return cite.ErrNonCAD.Newf("seq %d: %d has %s cash activity; year summaries with foreign currency wait for the currency gains (slice D task D5)",
-					r.Seq, year, c.Currency)
-			}
-		}
+	if c == nil {
+		return nil
 	}
-	return nil
+	c.Net = c.Gains.Add(c.Losses)
+	minusExclusion := money.Amount{}.Sub(exclusion)
+	switch {
+	case c.Net.Cmp(exclusion) > 0:
+		c.Reportable = c.Net.Sub(exclusion)
+	case c.Net.Cmp(minusExclusion) < 0:
+		c.Reportable = c.Net.Add(exclusion)
+	}
+	c.Excluded = c.Net.Sub(c.Reportable)
+	return c
+}
+
+// reportable returns c's reportable amount, or zero for no currency.
+func reportable(c *ledger.CurrencySummary) money.Amount {
+	if c == nil {
+		return money.Amount{}
+	}
+	return c.Reportable
 }
 
 // dispositions lists tp's rows with a disposition in year, by date and

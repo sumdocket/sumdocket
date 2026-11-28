@@ -43,6 +43,8 @@ const (
 	dec0027 = "docs/decisions/0027-currency-conversion-cost.md"
 	dec0028 = "docs/decisions/0028-currency-losses-and-rule-4.md"
 	dec0034 = "docs/decisions/0034-foreign-cash-pools.md"
+	dec0029 = "docs/decisions/0029-currency-200-exclusion.md"
+	dec0036 = "docs/decisions/0036-schedule-3-currency.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -76,6 +78,7 @@ const (
 	CashLoss              Code = "R11.CASH.LOSS"
 	CashRule4NotApplied   Code = "R11.CASH.RULE4_NOT_APPLIED"
 	CashTransfer          Code = "R11.CASH.TRANSFER"
+	CurrencyExclusion     Code = "R11.EXCLUSION.APPLIED"
 	InclusionRate         Code = "R12.INCLUSION.RATE"
 	LossCarryover         Code = "R19.LOSS.CARRYOVER"
 	ReportDispositions    Code = "R20.REPORT.DISPOSITIONS"
@@ -280,6 +283,12 @@ var reasons = func() map[Code]Reason {
 			Summary:   "Transfer between the taxpayer's own accounts: not a disposition, so no gain, no loss and no exchange rate.",
 			Citations: []Citation{citeITA39_2},
 			Decisions: []string{dec0034},
+		},
+		{
+			Code:      CurrencyExclusion,
+			Summary:   "An individual's foreign currency gains and losses for the year are netted, and only the part of the net beyond $200 either way is reported; on the 2025 Schedule 3 it goes on line 6 with the year's total currency proceeds.",
+			Citations: []Citation{citeITA39_11, citeT4037},
+			Decisions: []string{dec0029, dec0036},
 		},
 		{
 			Code:      InclusionRate,

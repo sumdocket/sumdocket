@@ -58,6 +58,7 @@ day). No open points remain.
 | [0034](0034-foreign-cash-pools.md) | Cash pool per taxpayer per currency; own-account transfers are not dispositions | D-Q10, Q12 | 05 rules 3, 11 | engine choice |
 | [0035](0035-t1135-business-property.md) | T1135 refuses when business-classified property would count | D-Q15 | 05 rule 13 | engine choice (refusal) |
 | [0036](0036-schedule-3-currency.md) | Schedule 3 2025: currency on line 6, actual proceeds, reportable excess | D-Q16 | 05 rules 11, 20 | engine choice |
+| [0037](0037-business-foreign-cash.md) | A business-classified trade that moves foreign cash is refused | — | 05 rules 1, 11 | engine choice (refusal) |
 
 Decisions are changed by adding a new record that supersedes an old one; superseded
 records stay in place with a pointer to their replacement.

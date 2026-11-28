@@ -124,6 +124,12 @@ R11.CASH.TRANSFER
   Transfer between the taxpayer's own accounts: not a disposition, so no gain, no loss and no exchange rate.
   - [statute] ITA 39(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
   - decision: docs/decisions/0034-foreign-cash-pools.md
+R11.EXCLUSION.APPLIED
+  An individual's foreign currency gains and losses for the year are netted, and only the part of the net beyond $200 either way is reported; on the 2025 Schedule 3 it goes on line 6 with the year's total currency proceeds.
+  - [statute] ITA 39(1.1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0029-currency-200-exclusion.md
+  - decision: docs/decisions/0036-schedule-3-currency.md
 R11.FX.PRECEDING_DAY
   No Bank of Canada rate was published on the amount's date; the rate of the closest preceding quoted day is used.
   - [administrative] CRA Folio S5-F4-C1 para 1.4 <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>

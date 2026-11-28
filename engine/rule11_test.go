@@ -116,13 +116,3 @@ func TestForeignDistributionsAtPaymentDate(t *testing.T) {
 		t.Errorf("reinvested distribution: %+v, fx %+v; want 29 at the payment-date rate", re, re.FX)
 	}
 }
-
-// Until the currency gains exist (tasks D4-D5), a summary of a year with
-// foreign amounts would be incomplete, so it is refused.
-func TestSummaryOfForeignYearRefused(t *testing.T) {
-	in := usdJournal + usdTrade("buy", "2025-02-03", "10", "100", "0")
-	_, err := Summarize(load(t, in), dt(t, "2025-12-31"), usdRates(t, "2025-02-03=1.3"), "T1", 2025)
-	if !cite.IsCode(err, cite.ErrNonCAD) {
-		t.Errorf("err = %v, want %s", err, cite.ErrNonCAD)
-	}
-}
