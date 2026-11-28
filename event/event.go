@@ -21,7 +21,7 @@ import (
 // Kind names an event type. It is also the "kind" key in the event file.
 type Kind string
 
-// v0.1-core event kinds.
+// Event kinds.
 const (
 	KindDefineTaxpayer                  Kind = "define_taxpayer"
 	KindDefineAccount                   Kind = "define_account"
@@ -32,14 +32,22 @@ const (
 	KindSell                            Kind = "sell"
 	KindRegisteredRepurchaseDeclaration Kind = "registered_repurchase_declaration"
 	KindReversal                        Kind = "reversal"
+	KindReturnOfCapital                 Kind = "return_of_capital"
+	KindReinvestedDistribution          Kind = "reinvested_distribution"
+	KindSplit                           Kind = "split"
+	KindFractionalCash                  Kind = "fractional_cash"
+	KindOpeningPool                     Kind = "opening_pool"
+	KindOpeningLossBalance              Kind = "opening_loss_balance"
 )
 
 var kinds = []Kind{
 	KindDefineTaxpayer, KindDefineAccount, KindDefineSecurity, KindTickerChange,
 	KindClassify, KindBuy, KindSell, KindRegisteredRepurchaseDeclaration, KindReversal,
+	KindReturnOfCapital, KindReinvestedDistribution, KindSplit, KindFractionalCash,
+	KindOpeningPool, KindOpeningLossBalance,
 }
 
-// Kinds returns the v0.1-core event kinds in canonical order.
+// Kinds returns the supported event kinds in canonical order.
 func Kinds() []Kind { return append([]Kind(nil), kinds...) }
 
 // Event is a journal event.
@@ -343,6 +351,189 @@ func (Reversal) Kind() Kind { return KindReversal }
 func (e Reversal) Validate() error {
 	if e.Target <= 0 {
 		return cite.ErrInvalidEvent.New("target (journal sequence to reverse) is required")
+	}
+	return nil
+}
+
+// ReturnOfCapital is a return of capital (T3 box 42) on a security, entered
+// per unit; the engine multiplies it by the units each taxpayer holds on the
+// record date (decision 0020). A negative PerUnit is a negative box 42,
+// which increases ACB (05 rule 6). PaymentDate is optional and not used.
+type ReturnOfCapital struct {
+	Security    SecurityID
+	RecordDate  date.Date
+	PerUnit     money.Amount
+	Currency    string
+	PaymentDate date.Date
+}
+
+// Kind implements Event.
+func (ReturnOfCapital) Kind() Kind { return KindReturnOfCapital }
+
+// Validate implements Event.
+func (e ReturnOfCapital) Validate() error {
+	if err := checkID("security", string(e.Security)); err != nil {
+		return err
+	}
+	if err := checkDate("record_date", e.RecordDate); err != nil {
+		return err
+	}
+	if e.PerUnit.IsZero() {
+		return cite.ErrInvalidEvent.New("per_unit must not be zero")
+	}
+	if !e.PaymentDate.IsZero() && e.PaymentDate.Before(e.RecordDate) {
+		return cite.ErrInvalidEvent.Newf("payment_date %s is before record_date %s", e.PaymentDate, e.RecordDate)
+	}
+	return checkCurrency(e.Currency)
+}
+
+// ReinvestedDistribution is one distribution reinvested in units in one
+// account: Units issued for Amount reinvested (decision 0020). It adds actual
+// cost and units to the pool and is a rule 4 acquisition (05 rule 7).
+type ReinvestedDistribution struct {
+	Account    AccountID
+	Security   SecurityID
+	RecordDate date.Date
+	Units      money.Quantity
+	Amount     money.Amount
+	Currency   string
+}
+
+// Kind implements Event.
+func (ReinvestedDistribution) Kind() Kind { return KindReinvestedDistribution }
+
+// Validate implements Event.
+func (e ReinvestedDistribution) Validate() error {
+	if err := checkID("account", string(e.Account)); err != nil {
+		return err
+	}
+	if err := checkID("security", string(e.Security)); err != nil {
+		return err
+	}
+	if err := checkDate("record_date", e.RecordDate); err != nil {
+		return err
+	}
+	if e.Units.IsZero() {
+		return cite.ErrInvalidEvent.New("units must be greater than zero")
+	}
+	return checkCurrency(e.Currency)
+}
+
+// Split is a stock split or consolidation of a security, effective on Date:
+// every Old units become New units (2:1 split: New 2, Old 1; 1:5
+// consolidation: New 1, Old 5). Total ACB is unchanged (05 rule 8). The
+// event asserts the IT-65 conditions: same class, proportional replacement,
+// unchanged rights.
+type Split struct {
+	Security SecurityID
+	Date     date.Date
+	New      money.Quantity
+	Old      money.Quantity
+}
+
+// Kind implements Event.
+func (Split) Kind() Kind { return KindSplit }
+
+// Validate implements Event.
+func (e Split) Validate() error {
+	if err := checkID("security", string(e.Security)); err != nil {
+		return err
+	}
+	if err := checkDate("date", e.Date); err != nil {
+		return err
+	}
+	if e.New.IsZero() || e.Old.IsZero() {
+		return cite.ErrInvalidEvent.New("new and old must both be greater than zero")
+	}
+	if e.New.Cmp(e.Old) == 0 {
+		return cite.ErrInvalidEvent.New("a split must change the number of units")
+	}
+	return nil
+}
+
+// FractionalCash is cash received in lieu of a fractional unit. It disposes
+// of exactly the non-whole part of the account owner's pool (decision 0021).
+type FractionalCash struct {
+	Account  AccountID
+	Security SecurityID
+	Date     date.Date
+	Proceeds money.Amount
+	Currency string
+}
+
+// Kind implements Event.
+func (FractionalCash) Kind() Kind { return KindFractionalCash }
+
+// Validate implements Event.
+func (e FractionalCash) Validate() error {
+	if err := checkID("account", string(e.Account)); err != nil {
+		return err
+	}
+	if err := checkID("security", string(e.Security)); err != nil {
+		return err
+	}
+	if err := checkDate("date", e.Date); err != nil {
+		return err
+	}
+	return checkCurrency(e.Currency)
+}
+
+// OpeningPool is a position held before the journal starts: Units and ACB
+// as of Date, with an Attestation saying where the ACB comes from
+// (decision 0022; 05 rule 2 forbids unverified broker book value).
+type OpeningPool struct {
+	Taxpayer    TaxpayerID
+	Security    SecurityID
+	Date        date.Date
+	Units       money.Quantity
+	ACB         money.Amount
+	Attestation string
+}
+
+// Kind implements Event.
+func (OpeningPool) Kind() Kind { return KindOpeningPool }
+
+// Validate implements Event.
+func (e OpeningPool) Validate() error {
+	if err := checkID("taxpayer", string(e.Taxpayer)); err != nil {
+		return err
+	}
+	if err := checkID("security", string(e.Security)); err != nil {
+		return err
+	}
+	if err := checkDate("date", e.Date); err != nil {
+		return err
+	}
+	if e.Units.IsZero() {
+		return cite.ErrInvalidEvent.New("units must be greater than zero")
+	}
+	if e.Attestation == "" {
+		return cite.ErrInvalidEvent.New("attestation is required: say where the ACB comes from (decision 0022)")
+	}
+	return nil
+}
+
+// OpeningLossBalance is a net capital loss from Year, before the journal
+// starts, still available to carry forward (decision 0022).
+type OpeningLossBalance struct {
+	Taxpayer TaxpayerID
+	Year     int
+	Amount   money.Amount
+}
+
+// Kind implements Event.
+func (OpeningLossBalance) Kind() Kind { return KindOpeningLossBalance }
+
+// Validate implements Event.
+func (e OpeningLossBalance) Validate() error {
+	if err := checkID("taxpayer", string(e.Taxpayer)); err != nil {
+		return err
+	}
+	if e.Year <= 0 {
+		return cite.ErrInvalidEvent.New("year is required")
+	}
+	if e.Amount.Sign() <= 0 {
+		return cite.ErrInvalidEvent.New("amount must be greater than zero")
 	}
 	return nil
 }

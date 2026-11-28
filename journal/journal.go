@@ -136,6 +136,29 @@ func (j *Journal) check(e event.Event) ([]event.Seq, error) {
 		return j.tradeRefs(e.Account, e.Security)
 	case event.Sell:
 		return j.tradeRefs(e.Account, e.Security)
+	case event.ReturnOfCapital:
+		s, err := j.security(e.Security)
+		return []event.Seq{s}, err
+	case event.Split:
+		s, err := j.security(e.Security)
+		return []event.Seq{s}, err
+	case event.ReinvestedDistribution:
+		return j.tradeRefs(e.Account, e.Security)
+	case event.FractionalCash:
+		return j.tradeRefs(e.Account, e.Security)
+	case event.OpeningPool:
+		t, ok := j.taxpayers[e.Taxpayer]
+		if !ok {
+			return nil, cite.ErrBadReference.Newf("opening pool: taxpayer %s not defined earlier in the journal", e.Taxpayer)
+		}
+		s, err := j.security(e.Security)
+		return []event.Seq{t, s}, err
+	case event.OpeningLossBalance:
+		t, ok := j.taxpayers[e.Taxpayer]
+		if !ok {
+			return nil, cite.ErrBadReference.Newf("opening loss balance: taxpayer %s not defined earlier in the journal", e.Taxpayer)
+		}
+		return []event.Seq{t}, nil
 	case event.RegisteredRepurchaseDeclaration:
 		target, ok := j.Get(e.Sale)
 		if !ok || j.reversed[e.Sale] {

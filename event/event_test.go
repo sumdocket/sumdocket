@@ -89,10 +89,12 @@ func TestValidEvents(t *testing.T) {
 	}
 }
 
-func TestKindsAreV01Core(t *testing.T) {
+func TestKinds(t *testing.T) {
 	want := []Kind{
 		KindDefineTaxpayer, KindDefineAccount, KindDefineSecurity, KindTickerChange,
 		KindClassify, KindBuy, KindSell, KindRegisteredRepurchaseDeclaration, KindReversal,
+		KindReturnOfCapital, KindReinvestedDistribution, KindSplit, KindFractionalCash,
+		KindOpeningPool, KindOpeningLossBalance,
 	}
 	got := Kinds()
 	if len(got) != len(want) {
@@ -204,8 +206,7 @@ func TestDeclarationAndReversalValidation(t *testing.T) {
 // silently mis-treated (04 §4 extension boundaries; decision 0001).
 func TestOutOfScopeKindsRejectedByName(t *testing.T) {
 	deferred := []string{
-		"return_of_capital", "reinvested_distribution", "drip", "split", "consolidation",
-		"fractional_cash_in_lieu", "fx_conversion",
+		"drip", "consolidation", "fx_conversion",
 		"rollover_51", "rollover_85_1", "rollover_86", "rollover_87", "rollover_85",
 		"spin_off", "option_buy", "option_write", "option_exercise", "option_expiry",
 		"option_assignment", "worthless_shares_election",
@@ -230,4 +231,53 @@ func TestEventsAreValueTypes(t *testing.T) {
 	if b.Quantity.Exact() != "100" {
 		t.Error("copy aliasing")
 	}
+}
+
+func signed(t *testing.T, s string) money.Amount {
+	t.Helper()
+	v, err := money.ParseSignedAmount(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func TestDistributionAndOpeningEvents(t *testing.T) {
+	valid := []Event{
+		ReturnOfCapital{Security: "S1", RecordDate: d(t, "2025-03-31"), PerUnit: amt(t, "0.5"), Currency: "CAD"},
+		ReturnOfCapital{Security: "S1", RecordDate: d(t, "2025-03-31"), PerUnit: signed(t, "-0.25"), Currency: "CAD",
+			PaymentDate: d(t, "2025-04-15")},
+		ReinvestedDistribution{Account: "A1", Security: "S1", RecordDate: d(t, "2025-12-31"),
+			Units: qty(t, "10"), Amount: amt(t, "200"), Currency: "CAD"},
+		Split{Security: "S1", Date: d(t, "2025-06-25"), New: qty(t, "2"), Old: qty(t, "1")},
+		FractionalCash{Account: "A1", Security: "S1", Date: d(t, "2025-07-02"), Proceeds: amt(t, "4.10"), Currency: "CAD"},
+		OpeningPool{Taxpayer: "T1", Security: "S1", Date: d(t, "2024-12-31"), Units: qty(t, "100"),
+			ACB: amt(t, "1000"), Attestation: "2024 broker statements, ACB recomputed by hand"},
+		OpeningLossBalance{Taxpayer: "T1", Year: 2023, Amount: amt(t, "500")},
+	}
+	for _, e := range valid {
+		if err := e.Validate(); err != nil {
+			t.Errorf("%s: %v", e.Kind(), err)
+		}
+	}
+
+	invalid := map[string]Event{
+		"ROC zero per unit":      ReturnOfCapital{Security: "S1", RecordDate: d(t, "2025-03-31"), Currency: "CAD"},
+		"ROC no record date":     ReturnOfCapital{Security: "S1", PerUnit: amt(t, "1"), Currency: "CAD"},
+		"ROC pays before record": ReturnOfCapital{Security: "S1", RecordDate: d(t, "2025-03-31"), PerUnit: amt(t, "1"), Currency: "CAD", PaymentDate: d(t, "2025-03-30")},
+		"reinvest zero units":    ReinvestedDistribution{Account: "A1", Security: "S1", RecordDate: d(t, "2025-12-31"), Amount: amt(t, "1"), Currency: "CAD"},
+		"split zero side":        Split{Security: "S1", Date: d(t, "2025-06-25"), New: qty(t, "2")},
+		"split 1:1":              Split{Security: "S1", Date: d(t, "2025-06-25"), New: qty(t, "3"), Old: qty(t, "3")},
+		"fractional no date":     FractionalCash{Account: "A1", Security: "S1", Proceeds: amt(t, "1"), Currency: "CAD"},
+		"opening no attestation": OpeningPool{Taxpayer: "T1", Security: "S1", Date: d(t, "2024-12-31"), Units: qty(t, "1"), ACB: amt(t, "1")},
+		"opening zero units":     OpeningPool{Taxpayer: "T1", Security: "S1", Date: d(t, "2024-12-31"), ACB: amt(t, "1"), Attestation: "x"},
+		"loss balance zero":      OpeningLossBalance{Taxpayer: "T1", Year: 2023},
+		"loss balance no year":   OpeningLossBalance{Taxpayer: "T1", Amount: amt(t, "1")},
+	}
+	for name, e := range invalid {
+		wantCode(t, name, e.Validate(), cite.ErrInvalidEvent)
+	}
+	wantCode(t, "ROC in USD",
+		ReturnOfCapital{Security: "S1", RecordDate: d(t, "2025-03-31"), PerUnit: amt(t, "1"), Currency: "USD"}.Validate(),
+		cite.ErrNonCAD)
 }

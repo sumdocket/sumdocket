@@ -3,6 +3,7 @@ package money
 import (
 	"fmt"
 	"math/big"
+	"strings"
 )
 
 // Amount is an exact CAD amount. It may be negative (a capital loss is a
@@ -19,6 +20,16 @@ func ParseAmount(s string) (Amount, error) {
 		return Amount{}, err
 	}
 	return Amount{r}, nil
+}
+
+// ParseSignedAmount is ParseAmount allowing a leading minus sign, for the few
+// inputs that can be negative (a negative T3 box 42 return of capital).
+func ParseSignedAmount(s string) (Amount, error) {
+	if rest, neg := strings.CutPrefix(s, "-"); neg {
+		a, err := ParseAmount(rest)
+		return Amount{}.Sub(a), err
+	}
+	return ParseAmount(s)
 }
 
 func (a Amount) rat() *big.Rat { return ratOrZero(a.r) }

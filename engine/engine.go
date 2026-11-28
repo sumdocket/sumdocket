@@ -120,6 +120,12 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		provisional: map[poolKey]bool{},
 	}
 	for _, e := range sorted {
+		switch e.Event.(type) {
+		case event.ReturnOfCapital, event.ReinvestedDistribution, event.Split, event.FractionalCash,
+			event.OpeningPool, event.OpeningLossBalance:
+			return nil, cite.ErrUnsupportedEvent.Newf(
+				"seq %d: %s is accepted by the journal but not yet computed (plan slice B)", e.Seq, e.Event.Kind())
+		}
 		if t, ok := tradeOf(e.Event); ok {
 			s.traded[t.Security] = true
 		}

@@ -271,3 +271,17 @@ func TestMinQuantity(t *testing.T) {
 		t.Error("MinQuantity() should be zero")
 	}
 }
+
+func TestParseSignedAmount(t *testing.T) {
+	for in, want := range map[string]string{"-0.25": "-0.25", "12.5": "12.5", "0": "0"} {
+		a, err := ParseSignedAmount(in)
+		if err != nil || a.Exact() != want {
+			t.Errorf("ParseSignedAmount(%q) = %s, %v; want %s", in, a.Exact(), err, want)
+		}
+	}
+	for _, in := range []string{"--1", "-", "+1", "-1e3", "-0.123456789"} {
+		if _, err := ParseSignedAmount(in); !errors.Is(err, ErrInvalidDecimal) {
+			t.Errorf("ParseSignedAmount(%q) err = %v", in, err)
+		}
+	}
+}

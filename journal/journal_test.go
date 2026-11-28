@@ -236,7 +236,7 @@ func TestOutOfScopeKindRejected(t *testing.T) {
 
 type fakeEvent struct{}
 
-func (fakeEvent) Kind() event.Kind { return "split" }
+func (fakeEvent) Kind() event.Kind { return "spin_off" }
 func (fakeEvent) Validate() error  { return nil }
 
 func TestEntriesAreCopies(t *testing.T) {
@@ -315,5 +315,35 @@ func TestGet(t *testing.T) {
 	}
 	if _, ok := j.Get(99); ok {
 		t.Error("Get(99) should not exist")
+	}
+}
+
+func TestNewKindReferences(t *testing.T) {
+	j := setup(t) // T1, A1, S1
+	valid := []event.Event{
+		event.ReturnOfCapital{Security: "S1", RecordDate: d("2025-03-31"), PerUnit: a("1"), Currency: "CAD"},
+		event.ReinvestedDistribution{Account: "A1", Security: "S1", RecordDate: d("2025-12-31"), Units: q("1"), Amount: a("10"), Currency: "CAD"},
+		event.Split{Security: "S1", Date: d("2025-06-25"), New: q("2"), Old: q("1")},
+		event.FractionalCash{Account: "A1", Security: "S1", Date: d("2025-07-02"), Proceeds: a("1"), Currency: "CAD"},
+		event.OpeningPool{Taxpayer: "T1", Security: "S1", Date: d("2024-12-31"), Units: q("1"), ACB: a("1"), Attestation: "x"},
+		event.OpeningLossBalance{Taxpayer: "T1", Year: 2023, Amount: a("1")},
+	}
+	for _, e := range valid {
+		mustAppend(t, j, e)
+	}
+	bad := map[string]struct {
+		e    event.Event
+		code cite.ErrorCode
+	}{
+		"ROC unknown security":      {event.ReturnOfCapital{Security: "S9", RecordDate: d("2025-03-31"), PerUnit: a("1"), Currency: "CAD"}, cite.ErrUnknownSecurity},
+		"split unknown security":    {event.Split{Security: "S9", Date: d("2025-06-25"), New: q("2"), Old: q("1")}, cite.ErrUnknownSecurity},
+		"reinvest unknown account":  {event.ReinvestedDistribution{Account: "A9", Security: "S1", RecordDate: d("2025-12-31"), Units: q("1"), Amount: a("1"), Currency: "CAD"}, cite.ErrBadReference},
+		"fraction unknown security": {event.FractionalCash{Account: "A1", Security: "S9", Date: d("2025-07-02"), Proceeds: a("1"), Currency: "CAD"}, cite.ErrUnknownSecurity},
+		"opening unknown taxpayer":  {event.OpeningPool{Taxpayer: "T9", Security: "S1", Date: d("2024-12-31"), Units: q("1"), ACB: a("1"), Attestation: "x"}, cite.ErrBadReference},
+		"loss unknown taxpayer":     {event.OpeningLossBalance{Taxpayer: "T9", Year: 2023, Amount: a("1")}, cite.ErrBadReference},
+	}
+	for name, c := range bad {
+		_, err := j.Append(c.e)
+		wantCode(t, name, err, c.code)
 	}
 }

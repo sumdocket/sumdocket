@@ -1,4 +1,4 @@
-# Event file format (v0.1-core)
+# Event file format
 
 Sumdocket's input journal, and every golden fixture, is a plain-text **JSON Lines**
 file (decision 0017): one JSON object per line, one event per object, in journal
@@ -16,8 +16,8 @@ never a guess.
   errors.**
 - All required keys must be present. Optional keys are omitted, not sent empty; an empty
   string is an error.
-- Event kinds outside v0.1-core (return of capital, splits, rollovers, options, FX and so
-  on) are refused with `E.SCOPE.UNSUPPORTED_EVENT`, naming the kind.
+- Event kinds the engine does not support (rollovers, spin-offs, options, FX and so on)
+  are refused with `E.SCOPE.UNSUPPORTED_EVENT`, naming the kind.
 
 ## Value types
 
@@ -26,8 +26,10 @@ never a guess.
 | ID | string | 1–64 chars, `[A-Za-z0-9][A-Za-z0-9_.-]*` |
 | date | string | `YYYY-MM-DD`, a real calendar date |
 | amount | **string** | non-negative plain decimal, **at most 8 decimal places** (decision 0015); no sign, exponent, separators or leading zeros. CAD only. |
+| signed amount | **string** | an amount that may start with `-`; used only for `per_unit` |
 | quantity | **string** | same rules as amount; fractional units allowed |
 | seq | number | positive integer: the journal line number being referred to |
+| year | number | positive integer, e.g. `2023` |
 
 Amounts and quantities are strings so they are never read as binary floating point.
 Input with more than 8 decimal places is **rejected, not rounded**. The engine computes
@@ -49,10 +51,24 @@ Keys are listed in canonical order; *optional* keys may be omitted.
 | `sell` | `account`, `security`, `trade_date`, `settlement_date`, `quantity`, `proceeds`, `commission`, `currency`, *`classification`* |
 | `registered_repurchase_declaration` | `sale` (seq of the loss sale), `quantity` (`"0"` means no registered repurchase) |
 | `reversal` | `target` (seq of the event being voided) |
+| `return_of_capital` | `security`, `record_date`, `per_unit` (signed amount; negative for a negative T3 box 42), `currency`, *`payment_date`* |
+| `reinvested_distribution` | `account`, `security`, `record_date`, `units`, `amount`, `currency` |
+| `split` | `security`, `date`, `new`, `old` (every `old` units become `new`; a consolidation has `new` < `old`) |
+| `fractional_cash` | `account`, `security`, `date`, `proceeds`, `currency` |
+| `opening_pool` | `taxpayer`, `security`, `date`, `units`, `acb`, `attestation` (where the ACB comes from) |
+| `opening_loss_balance` | `taxpayer`, `year` (year of the loss), `amount` |
 
 Notes:
 
 - `cost` and `proceeds` are **totals**, not per-unit prices, and exclude commission.
+- A return of capital is **per unit**: the engine multiplies it by the units each
+  taxpayer holds on the record date, and refuses one with no units held (decision 0020).
+  The record date drives the calculation; `payment_date` is stored but not used.
+- A DRIP purchase is an ordinary `buy` with commission `"0"`. A reinvested distribution
+  followed by a consolidation is a `reinvested_distribution` and then a `split`
+  (decision 0020).
+- `fractional_cash` has no units: it disposes of exactly the non-whole part of the
+  account owner's holding (decision 0021).
   `commission` is required; write `"0"` when there was none (decision 0011).
 - `trade_date` drives the calculation; `settlement_date` is stored but not used in
   v0.1-core (decision 0007).

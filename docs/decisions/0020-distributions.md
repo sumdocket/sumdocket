@@ -1,6 +1,6 @@
 # 0020 — Distributions: record date, per-unit return of capital, DRIPs, reinvestments
 
-- Status: accepted (PR #2, 2026-11-28)
+- Status: accepted (PR #2, 2026-11-28); point 6 added the same day
 - Plan questions: Q4, Q5, Q6, Q7
 - Kind: engine choice (input shape and dates; 05 Part 7 C and F)
 
@@ -25,6 +25,13 @@
    a `reinvested_distribution`, then a separate `split`. They are two real actions with
    their own dates. A combined event would duplicate the split logic and presume the
    ratio.
+
+6. **A reinvested distribution is entered per account, like a buy:** account, security,
+   record date, units issued and amount reinvested. That is what brokers report for one
+   distribution. The units issued depend on the reinvestment price, so a per-unit form
+   would need ratios that cannot be written in 8 decimals. It adds actual cost and units
+   to the pool and counts as a rule 4 acquisition, like a DRIP (05 rule 7). It is one
+   distribution, not an annual total, so point 2's per-unit rule does not apply to it.
 
 ## Authority
 
