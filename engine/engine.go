@@ -19,6 +19,7 @@ import (
 	"github.com/sumdocket/sumdocket/event"
 	"github.com/sumdocket/sumdocket/journal"
 	"github.com/sumdocket/sumdocket/ledger"
+	"github.com/sumdocket/sumdocket/money"
 	"github.com/sumdocket/sumdocket/rulepack"
 )
 
@@ -33,7 +34,9 @@ func Compute(entries []journal.Entry, asOf date.Date) (*ledger.Result, error) {
 	if err := s.classifyAll(); err != nil {
 		return nil, err
 	}
-	s.recordMoves()
+	if err := s.recordMoves(); err != nil {
+		return nil, err
+	}
 	for _, it := range s.items {
 		if err := s.apply(it); err != nil {
 			return nil, err
@@ -84,9 +87,10 @@ type state struct {
 	traded   map[event.SecurityID]bool   // securities with any trade in the journal
 	tickers  map[event.SecurityID]string // current ticker, updated in date order
 	classOf  map[event.Seq]event.Classification
-	moves    []move                   // unit movements of known trades (rule 4)
-	pending  map[event.Seq][]addition // 53(1)(f) additions, by the seq they follow
-	claimed  map[event.Seq]event.Seq  // acquisition -> loss sale it counted toward
+	moves    []move                       // units timeline (units.go)
+	fraction map[event.Seq]money.Quantity // units disposed of by each fractional_cash
+	pending  map[event.Seq][]addition     // 53(1)(f) additions, by the seq they follow
+	claimed  map[event.Seq]event.Seq      // acquisition -> loss sale it counted toward
 	pools    map[poolKey]*ledger.Pool
 	excluded []ledger.Excluded
 	// provisional marks pools whose later rows depend on a provisional
@@ -114,6 +118,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		traded:      map[event.SecurityID]bool{},
 		tickers:     map[event.SecurityID]string{},
 		classOf:     map[event.Seq]event.Classification{},
+		fraction:    map[event.Seq]money.Quantity{},
 		pending:     map[event.Seq][]addition{},
 		claimed:     map[event.Seq]event.Seq{},
 		pools:       map[poolKey]*ledger.Pool{},
@@ -121,7 +126,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 	}
 	for _, e := range sorted {
 		switch e.Event.(type) {
-		case event.Split, event.FractionalCash, event.OpeningLossBalance:
+		case event.OpeningLossBalance:
 			return nil, cite.ErrUnsupportedEvent.Newf(
 				"seq %d: %s is accepted by the journal but not yet computed (plan slice B)", e.Seq, e.Event.Kind())
 		}
@@ -179,6 +184,16 @@ func (s *state) apply(it item) error {
 		}
 	case event.OpeningPool:
 		return s.openingPool(it, e)
+	case event.Split:
+		return s.split(it, e)
+	case event.FractionalCash:
+		if s.capital(it, event.Trade{Account: e.Account, Security: e.Security}) {
+			sl := event.Sell{
+				Trade:    event.Trade{Account: e.Account, Security: e.Security, Quantity: s.fraction[it.entry.Seq], Currency: e.Currency},
+				Proceeds: e.Proceeds,
+			}
+			return s.sell(it, sl)
+		}
 	}
 	return nil
 }
@@ -220,6 +235,10 @@ func tradeDate(e event.Event) (date.Date, bool) {
 	case event.ReturnOfCapital:
 		return e.RecordDate, true // decision 0020
 	case event.OpeningPool:
+		return e.Date, true
+	case event.Split:
+		return e.Date, true
+	case event.FractionalCash:
 		return e.Date, true
 	}
 	return date.Date{}, false

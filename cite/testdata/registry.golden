@@ -81,3 +81,10 @@ R07.DIST.REINVESTED
   - [statute] ITA 104(13), 104(21) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-104.html>
   - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
   - decision: docs/decisions/0020-distributions.md
+R08.FRACTION.CASH_IN_LIEU
+  Cash in lieu of a fractional unit: an ordinary disposition of exactly the fraction, with ACB allocated pro rata.
+  - [administrative] CRA IT-65 Stock Splits and Consolidations (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html>
+  - decision: docs/decisions/0021-fractional-cash.md
+R08.SPLIT.UNITS_REPLACED
+  Split or consolidation: every unit is replaced proportionally; total ACB is unchanged and nothing is acquired.
+  - [administrative] CRA IT-65 Stock Splits and Consolidations (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html>

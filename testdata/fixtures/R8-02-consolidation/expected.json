@@ -1,0 +1,46 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXA",
+      "units": "20",
+      "acb": "2000",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2025-01-06",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "2000",
+          "units_after": "100",
+          "acb_after": "2000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 6,
+          "date": "2025-03-03",
+          "event": "split",
+          "units_in": "0",
+          "units_out": "80",
+          "acb_delta": "0",
+          "units_after": "20",
+          "acb_after": "2000",
+          "status": "final",
+          "reasons": [
+            "R08.SPLIT.UNITS_REPLACED"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

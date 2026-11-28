@@ -23,6 +23,8 @@ const (
 	ErrMixedClassification   ErrorCode = "E.R04.MIXED_CLASSIFICATION"
 	ErrNoHolding             ErrorCode = "E.R06.NO_HOLDING"
 	ErrOpeningNotFirst       ErrorCode = "E.R03.OPENING_NOT_FIRST"
+	ErrNoFraction            ErrorCode = "E.R08.NO_FRACTION"
+	ErrMultipleAccounts      ErrorCode = "E.R08.MULTIPLE_ACCOUNTS"
 	ErrPackNotFound          ErrorCode = "E.PACK.NOT_FOUND"
 	ErrBadReference          ErrorCode = "E.JOURNAL.BAD_REFERENCE"
 	ErrAsOfRequired          ErrorCode = "E.INPUT.AS_OF_REQUIRED"
@@ -41,6 +43,8 @@ var errorCodes = []ErrorCode{
 	ErrMixedClassification,
 	ErrNoHolding,
 	ErrOpeningNotFirst,
+	ErrNoFraction,
+	ErrMultipleAccounts,
 	ErrPackNotFound,
 	ErrBadReference,
 	ErrAsOfRequired,

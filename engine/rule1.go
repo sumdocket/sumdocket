@@ -39,6 +39,9 @@ func (s *state) checkClassifications() error {
 func (s *state) classifyAll() error {
 	for _, it := range s.items {
 		t, ok := tradeOf(it.entry.Event)
+		if fc, isFraction := it.entry.Event.(event.FractionalCash); isFraction {
+			t, ok = event.Trade{Account: fc.Account, Security: fc.Security}, true
+		}
 		if !ok {
 			continue
 		}

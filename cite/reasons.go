@@ -11,6 +11,7 @@ const (
 	urlT4037   = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html"
 	urlIT387R2 = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it387r2-consolid/archived-meaning-identical-properties.html"
 	urlIT456R  = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it456r/archived-capital-property-some-adjustments-cost-base.html"
+	urlIT65    = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html"
 	urlITA104  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-104.html"
 	urlMutual  = "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html"
 )
@@ -26,6 +27,7 @@ const (
 	dec0009 = "docs/decisions/0009-registered-repurchase-declaration.md"
 	dec0011 = "docs/decisions/0011-commissions.md"
 	dec0020 = "docs/decisions/0020-distributions.md"
+	dec0021 = "docs/decisions/0021-fractional-cash.md"
 	dec0022 = "docs/decisions/0022-loss-balances-and-opening-balances.md"
 )
 
@@ -48,6 +50,8 @@ const (
 	ROCNegativeIncrease   Code = "R06.ROC.NEGATIVE_INCREASE"
 	DistReinvested        Code = "R07.DIST.REINVESTED"
 	ACBOpeningAttested    Code = "R02.ACB.OPENING_ATTESTED"
+	SplitUnits            Code = "R08.SPLIT.UNITS_REPLACED"
+	FractionDisposed      Code = "R08.FRACTION.CASH_IN_LIEU"
 )
 
 var (
@@ -68,6 +72,7 @@ var (
 	citeITA40_3   = Citation{"ITA 40(3), 53(1)(a)", urlITA40, Statute}
 	citeMutual    = Citation{`CRA "Tax treatment of mutual funds" (Schedule 3 guidance)`, urlMutual, Guide}
 	citeITA104    = Citation{"ITA 104(13), 104(21)", urlITA104, Statute}
+	citeIT65      = Citation{"CRA IT-65 Stock Splits and Consolidations (archived)", urlIT65, Administrative}
 )
 
 var reasons = func() map[Code]Reason {
@@ -167,6 +172,17 @@ var reasons = func() map[Code]Reason {
 			Summary:   "Opening position carried in with units and ACB attested by the user (not unverified broker book value).",
 			Citations: []Citation{citeITA54ACB, citeITA53},
 			Decisions: []string{dec0022},
+		},
+		{
+			Code:      SplitUnits,
+			Summary:   "Split or consolidation: every unit is replaced proportionally; total ACB is unchanged and nothing is acquired.",
+			Citations: []Citation{citeIT65},
+		},
+		{
+			Code:      FractionDisposed,
+			Summary:   "Cash in lieu of a fractional unit: an ordinary disposition of exactly the fraction, with ACB allocated pro rata.",
+			Citations: []Citation{citeIT65},
+			Decisions: []string{dec0021},
 		},
 		{
 			Code:      SLProvisional,

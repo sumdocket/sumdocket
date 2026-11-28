@@ -29,24 +29,6 @@ import (
 // business-classified units are refused (decision 0018). A window still open
 // at the as-of date makes the result provisional (decision 0004).
 
-// move is a unit movement of a dated trade, recorded before the main pass so
-// that a sale can look ahead to its window's end. Units never depend on ACB,
-// so the lookahead is safe.
-type move struct {
-	pos  int // processing position in state.items
-	seq  event.Seq
-	date date.Date
-	tp   event.TaxpayerID
-	sec  event.SecurityID
-	cls  event.Classification
-	in   bool // units added (false: units removed)
-	// acquire marks an acquisition for rule 4. An opening position adds
-	// units without being an acquisition: its units were bought before the
-	// journal starts (decision 0022).
-	acquire bool
-	qty     money.Quantity
-}
-
 // addition is a pending 53(1)(f) ACB addition, applied after the event at
 // state.items[pos] is processed.
 type addition struct {
@@ -54,30 +36,6 @@ type addition struct {
 	sale        event.Seq
 	amount      money.Amount
 	provisional bool
-}
-
-// recordMoves lists the unit movements of all known trades, in processing
-// order. It runs after classifyAll.
-func (s *state) recordMoves() {
-	for i, it := range s.items {
-		if o, ok := it.entry.Event.(event.OpeningPool); ok {
-			s.moves = append(s.moves, move{
-				pos: i, seq: it.entry.Seq, date: it.date, tp: o.Taxpayer, sec: o.Security,
-				cls: event.Capital, in: true, qty: o.Units,
-			})
-			continue
-		}
-		t, ok := tradeOf(it.entry.Event)
-		if !ok {
-			continue
-		}
-		_, isSell := it.entry.Event.(event.Sell)
-		s.moves = append(s.moves, move{
-			pos: i, seq: it.entry.Seq, date: it.date,
-			tp: s.ctx.accountOwner[t.Account], sec: t.Security,
-			cls: s.classOf[it.entry.Seq], in: !isSell, acquire: !isSell, qty: t.Quantity,
-		})
-	}
 }
 
 // window holds what a loss sale's superficial-loss window contains.

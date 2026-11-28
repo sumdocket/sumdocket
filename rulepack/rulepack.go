@@ -64,6 +64,7 @@ func pack(year int) Pack {
 			}},
 			{6, "Return of capital and T3 box 42", []cite.Code{cite.ROCReduce, cite.ROCExcessGain, cite.ROCNegativeIncrease}},
 			{7, "Phantom/reinvested distributions and DRIPs", []cite.Code{cite.DistReinvested}},
+			{8, "Splits and consolidations", []cite.Code{cite.SplitUnits, cite.FractionDisposed}},
 		},
 		SuperficialLossWindowDays: 30,
 	}

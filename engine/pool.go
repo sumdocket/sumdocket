@@ -65,7 +65,7 @@ func (s *state) sell(it item, sl event.Sell) error {
 	row := ledger.Row{
 		Seq:        it.entry.Seq,
 		Date:       it.date,
-		Event:      string(event.KindSell),
+		Event:      string(it.entry.Event.Kind()), // sell, or fractional_cash
 		UnitsOut:   sl.Quantity,
 		ACBDelta:   money.Amount{}.Sub(allocated),
 		UnitsAfter: p.Units,
@@ -85,7 +85,36 @@ func (s *state) sell(it item, sl event.Sell) error {
 			return err
 		}
 	}
+	if _, ok := it.entry.Event.(event.FractionalCash); ok {
+		row.Reasons = append(row.Reasons, cite.FractionDisposed) // decision 0021
+	}
 	s.appendRow(p, row)
+	return nil
+}
+
+// split replaces every unit of the security in proportion; total ACB is
+// unchanged (05 rule 8; CRA IT-65).
+func (s *state) split(it item, sp event.Split) error {
+	for k, p := range s.pools { // order is irrelevant: each pool gets its own row
+		if k.security != sp.Security || p.Units.IsZero() {
+			continue
+		}
+		before := p.Units
+		after, err := before.MulQuo(sp.New, sp.Old)
+		if err != nil {
+			return err
+		}
+		row := ledger.Row{Seq: it.entry.Seq, Date: it.date, Event: string(event.KindSplit), Status: ledger.Final,
+			Reasons: []cite.Code{cite.SplitUnits}}
+		if after.Cmp(before) > 0 {
+			row.UnitsIn = mustSub(after, before)
+		} else {
+			row.UnitsOut = mustSub(before, after)
+		}
+		p.Units = after
+		row.UnitsAfter, row.ACBAfter = p.Units, p.ACB
+		s.appendRow(p, row)
+	}
 	return nil
 }
 
