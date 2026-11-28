@@ -49,10 +49,10 @@ type item struct {
 	pack  rulepack.Pack
 }
 
-// context is everything the undated events define.
+// context is what the undated events define. Security tickers live in
+// state.tickers because ticker changes are dated.
 type context struct {
 	accountOwner    map[event.AccountID]event.TaxpayerID
-	securities      map[event.SecurityID]event.DefineSecurity
 	spouse          map[event.TaxpayerID]event.TaxpayerID
 	classifications map[event.SecurityID][]classifyAt
 	declarations    map[event.Seq]event.RegisteredRepurchaseDeclaration // by sale seq
@@ -73,7 +73,8 @@ type state struct {
 	asOf     date.Date
 	ctx      context
 	items    []item
-	traded   map[event.SecurityID]bool // securities with any trade in the journal
+	traded   map[event.SecurityID]bool   // securities with any trade in the journal
+	tickers  map[event.SecurityID]string // current ticker, updated in date order
 	pools    map[poolKey]*ledger.Pool
 	excluded []ledger.Excluded
 }
@@ -91,13 +92,13 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		asOf: asOf,
 		ctx: context{
 			accountOwner:    map[event.AccountID]event.TaxpayerID{},
-			securities:      map[event.SecurityID]event.DefineSecurity{},
 			spouse:          map[event.TaxpayerID]event.TaxpayerID{},
 			classifications: map[event.SecurityID][]classifyAt{},
 			declarations:    map[event.Seq]event.RegisteredRepurchaseDeclaration{},
 		},
-		traded: map[event.SecurityID]bool{},
-		pools:  map[poolKey]*ledger.Pool{},
+		traded:  map[event.SecurityID]bool{},
+		tickers: map[event.SecurityID]string{},
+		pools:   map[poolKey]*ledger.Pool{},
 	}
 	for _, e := range sorted {
 		if t, ok := tradeOf(e.Event); ok {
@@ -141,8 +142,10 @@ func (s *state) apply(it item) error {
 			return err
 		}
 		return s.sell(it, e)
+	case event.TickerChange:
+		s.tickerChange(it, e)
 	}
-	return nil // ticker changes: rule 3 (plan T12)
+	return nil
 }
 
 // tradeOf returns the trade fields of a buy or sell.
@@ -181,7 +184,7 @@ func (s *state) define(e journal.Entry) {
 	case event.DefineAccount:
 		s.ctx.accountOwner[ev.ID] = ev.Taxpayer
 	case event.DefineSecurity:
-		s.ctx.securities[ev.ID] = ev
+		s.tickers[ev.ID] = ev.Ticker
 	case event.Classify:
 		s.ctx.classifications[ev.Security] = append(s.ctx.classifications[ev.Security], classifyAt{e.Seq, ev.Classification})
 	case event.RegisteredRepurchaseDeclaration:

@@ -22,7 +22,7 @@ func (s *state) pool(tp event.TaxpayerID, sec event.SecurityID) *ledger.Pool {
 	k := poolKey{tp, sec}
 	p, ok := s.pools[k]
 	if !ok {
-		p = &ledger.Pool{Taxpayer: tp, Security: sec, Ticker: s.ctx.securities[sec].Ticker, Rows: []ledger.Row{}}
+		p = &ledger.Pool{Taxpayer: tp, Security: sec, Ticker: s.tickers[sec], Rows: []ledger.Row{}}
 		s.pools[k] = p
 	}
 	return p
@@ -79,4 +79,26 @@ func (s *state) sell(it item, sl event.Sell) error {
 		Reasons: []cite.Code{cite.ClassCapital, cite.GainDisposition, cite.PoolAllocate},
 	})
 	return nil
+}
+
+// tickerChange records a new display ticker. Identity and pools are
+// unchanged (decision 0006); every existing pool of the security gets an
+// identity-only row.
+func (s *state) tickerChange(it item, tc event.TickerChange) {
+	s.tickers[tc.Security] = tc.NewTicker
+	for k, p := range s.pools { // order is irrelevant: each pool gets its own row
+		if k.security != tc.Security {
+			continue
+		}
+		p.Ticker = tc.NewTicker
+		p.Rows = append(p.Rows, ledger.Row{
+			Seq:        it.entry.Seq,
+			Date:       it.date,
+			Event:      string(event.KindTickerChange),
+			UnitsAfter: p.Units,
+			ACBAfter:   p.ACB,
+			Status:     ledger.Final,
+			Reasons:    []cite.Code{cite.IdentityTickerChange},
+		})
+	}
 }

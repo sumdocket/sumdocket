@@ -33,3 +33,22 @@ func TestPartialAllocationIsExact(t *testing.T) {
 		t.Errorf("remaining ACB = %s, want 200/3", got)
 	}
 }
+
+// A pool opened after a ticker change starts with the new ticker, and a
+// change only adds rows to pools that already exist (decision 0006).
+func TestTickerChangeBeforeFirstBuy(t *testing.T) {
+	in := `{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"S1","issuer":"X","class":"common","ticker":"OLD","currency":"CAD"}
+{"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"ticker_change","security":"S1","date":"2025-01-02","new_ticker":"NEW"}
+` + trade("buy", "2025-02-03", "10", "100")
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := res.Pools[0]
+	if p.Ticker != "NEW" || len(p.Rows) != 1 {
+		t.Errorf("ticker %s, %d rows; want NEW, 1 row", p.Ticker, len(p.Rows))
+	}
+}

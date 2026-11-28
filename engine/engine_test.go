@@ -206,8 +206,8 @@ func TestContextIsBuilt(t *testing.T) {
 	if s.ctx.accountOwner["A2"] != "T2" || s.ctx.spouse["T1"] != "T2" || s.ctx.spouse["T2"] != "T1" {
 		t.Errorf("context: owners %v, spouse %v", s.ctx.accountOwner, s.ctx.spouse)
 	}
-	if s.ctx.securities["S1"].Ticker != "XX" {
-		t.Error("security not in context")
+	if s.tickers["S1"] != "XX" {
+		t.Error("ticker not recorded")
 	}
 	if cls := s.ctx.classifications["S1"]; len(cls) != 1 || cls[0].Classification != event.Business {
 		t.Errorf("classifications = %v", cls)
