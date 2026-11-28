@@ -553,9 +553,12 @@ func (e FractionalCash) Validate() error {
 
 // OpeningPool is a position held before the journal starts: Units and ACB
 // as of Date, with an Attestation saying where the ACB comes from
-// (decision 0022; 05 rule 2 forbids unverified broker book value).
+// (decision 0022; 05 rule 2 forbids unverified broker book value). Account
+// optionally says where the units are held, which the T1135 flag needs for
+// a security that is not foreign property in itself (decision 0038).
 type OpeningPool struct {
 	Taxpayer    TaxpayerID
+	Account     AccountID // optional
 	Security    SecurityID
 	Date        date.Date
 	Units       money.Quantity
@@ -570,6 +573,11 @@ func (OpeningPool) Kind() Kind { return KindOpeningPool }
 func (e OpeningPool) Validate() error {
 	if err := checkID("taxpayer", string(e.Taxpayer)); err != nil {
 		return err
+	}
+	if e.Account != "" {
+		if err := checkID("account", string(e.Account)); err != nil {
+			return err
+		}
 	}
 	if err := checkID("security", string(e.Security)); err != nil {
 		return err

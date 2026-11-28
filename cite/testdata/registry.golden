@@ -151,6 +151,22 @@ R12.INCLUSION.RATE
   Taxable capital gain and net capital loss use the tax year's inclusion rate (one-half for 2025 and 2026).
   - [statute] ITA 38(a)-(b) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-38.html>
   - [guide] Department of Finance, Report on Federal Tax Expenditures 2026, Part 2 <https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html>
+R13.T1135.NOT_REQUIRED
+  The cost amount of specified foreign property never exceeded $100,000 in the year, so Form T1135 is not required; exactly $100,000 does not trigger it.
+  - [statute] ITA 233.3(1) "specified foreign property", 233.3(3) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-233.3.html>
+  - [administrative] CRA Questions and answers about Form T1135 <https://www.canada.ca/en/revenue-agency/services/tax/international-non-residents/information-been-moved/foreign-reporting/questions-answers-about-form-t1135.html>
+  - decision: docs/decisions/0030-t1135-flag.md
+  - decision: docs/decisions/0038-t1135-inputs-and-scope.md
+R13.T1135.PART_B_REQUIRED
+  The cost amount reached $250,000 at some time in the year, so the detailed Part B of Form T1135 is required; below that the taxpayer may choose Part A or Part B.
+  - [administrative] CRA Questions and answers about Form T1135 <https://www.canada.ca/en/revenue-agency/services/tax/international-non-residents/information-been-moved/foreign-reporting/questions-answers-about-form-t1135.html>
+  - decision: docs/decisions/0030-t1135-flag.md
+R13.T1135.REQUIRED
+  The cost amount of specified foreign property was more than $100,000 at some time in the year (cost, not market value), so Form T1135 must be filed.
+  - [statute] ITA 233.3(1) "specified foreign property", 233.3(3) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-233.3.html>
+  - [administrative] CRA Questions and answers about Form T1135 <https://www.canada.ca/en/revenue-agency/services/tax/international-non-residents/information-been-moved/foreign-reporting/questions-answers-about-form-t1135.html>
+  - decision: docs/decisions/0030-t1135-flag.md
+  - decision: docs/decisions/0038-t1135-inputs-and-scope.md
 R19.LOSS.CARRYOVER
   Net capital losses carry back three years and forward indefinitely; balances are reported, not applied (the taxpayer elects on the return).
   - [statute] ITA 111 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-111.html>

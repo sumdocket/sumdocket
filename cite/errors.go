@@ -33,6 +33,9 @@ const (
 	ErrRateGap               ErrorCode = "E.R11.RATE_GAP"
 	ErrInsufficientCash      ErrorCode = "E.R11.INSUFFICIENT_CASH"
 	ErrBusinessForeignCash   ErrorCode = "E.R11.BUSINESS_FOREIGN_CASH"
+	ErrSFPUndeclared         ErrorCode = "E.R13.SFP_UNDECLARED"
+	ErrLocationUndeclared    ErrorCode = "E.R13.LOCATION_UNDECLARED"
+	ErrBusinessProperty      ErrorCode = "E.R13.BUSINESS_PROPERTY"
 	ErrSchedule3Unverified   ErrorCode = "E.R20.SCHEDULE3_UNVERIFIED"
 	ErrPackNotFound          ErrorCode = "E.PACK.NOT_FOUND"
 	ErrBadReference          ErrorCode = "E.JOURNAL.BAD_REFERENCE"
@@ -62,6 +65,9 @@ var errorCodes = []ErrorCode{
 	ErrRateGap,
 	ErrInsufficientCash,
 	ErrBusinessForeignCash,
+	ErrSFPUndeclared,
+	ErrLocationUndeclared,
+	ErrBusinessProperty,
 	ErrSchedule3Unverified,
 	ErrPackNotFound,
 	ErrBadReference,

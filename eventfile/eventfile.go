@@ -354,6 +354,7 @@ func decodeKind(k event.Kind, o *object) event.Event {
 	case event.KindOpeningPool:
 		return event.OpeningPool{
 			Taxpayer:    event.TaxpayerID(o.str("taxpayer", true)),
+			Account:     event.AccountID(o.str("account", false)),
 			Security:    event.SecurityID(o.str("security", true)),
 			Date:        o.date("date"),
 			Units:       o.quantity("units"),
@@ -461,7 +462,7 @@ func pairs(e event.Event) ([]kv, error) {
 		return []kv{{"account", string(e.Account), false}, {"security", string(e.Security), false},
 			{"date", e.Date.String(), false}, {"proceeds", e.Proceeds.Exact(), false}, {"currency", e.Currency, false}}, nil
 	case event.OpeningPool:
-		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"security", string(e.Security), false},
+		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"account", string(e.Account), true}, {"security", string(e.Security), false},
 			{"date", e.Date.String(), false}, {"units", e.Units.Exact(), false}, {"acb", e.ACB.Exact(), false},
 			{"attestation", e.Attestation, false}}, nil
 	case event.OpeningLossBalance:

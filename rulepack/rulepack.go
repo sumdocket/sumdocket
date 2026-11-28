@@ -53,6 +53,13 @@ type Pack struct {
 	// gain or loss for the year that is not reported (ITA 39(1.1); 05 rule
 	// 11; decision 0029).
 	CurrencyExclusion money.Amount
+	// T1135Threshold: Form T1135 is required when the cost amount of
+	// specified foreign property exceeds it at any time in the year (ITA
+	// 233.3(3); 05 rule 13).
+	T1135Threshold money.Amount
+	// T1135PartBThreshold: at or above it at any time, the detailed Part B
+	// is required (CRA's Form T1135 wording; decision 0030).
+	T1135PartBThreshold money.Amount
 	// Schedule3 maps the share and fund totals to that year's Schedule 3
 	// lines, or is nil when the mapping is not yet verified (decision 0023).
 	Schedule3 *Schedule3Lines
@@ -92,12 +99,15 @@ func pack(year int) Pack {
 				cite.CashActualCAD, cite.CashGain, cite.CashLoss, cite.CashRule4NotApplied, cite.CashTransfer, cite.CurrencyExclusion,
 			}},
 			{12, "Inclusion rate", []cite.Code{cite.InclusionRate}},
+			{13, "T1135 (reporting trigger, not an exemption)", []cite.Code{cite.T1135Required, cite.T1135NotRequired, cite.T1135PartBRequired}},
 			{19, "Loss ledger", []cite.Code{cite.LossCarryover}},
 			{20, "Disposition reporting and records", []cite.Code{cite.ReportDispositions}},
 		},
 		SuperficialLossWindowDays: 30,
-		InclusionRate:             oneHalf,    // 2025 and 2026 alike (05 rule 12)
-		CurrencyExclusion:         twoHundred, // unchanged 2020-2026 (05 rule 11)
+		InclusionRate:             oneHalf,         // 2025 and 2026 alike (05 rule 12)
+		CurrencyExclusion:         twoHundred,      // unchanged 2020-2026 (05 rule 11)
+		T1135Threshold:            hundredThousand, // stable 2020-2026 (05 rule 13)
+		T1135PartBThreshold:       quarterMillion,
 	}
 	if lines, ok := schedule3[year]; ok {
 		p.Schedule3 = &lines
@@ -110,6 +120,12 @@ var oneHalf, _ = money.ParseQuantity("0.5")
 
 // twoHundred is the ITA 39(1.1) currency exclusion for individuals.
 var twoHundred, _ = money.ParseAmount("200")
+
+// The T1135 thresholds (05 rule 13; decision 0030).
+var (
+	hundredThousand, _ = money.ParseAmount("100000")
+	quarterMillion, _  = money.ParseAmount("250000")
+)
 
 // schedule3 holds the verified line mappings (decisions 0023, 0036): 2025
 // from CRA T4037 "Capital Gains - 2025". 2026 is not yet verified.

@@ -1,5 +1,5 @@
 {"kind":"define_taxpayer","id":"T1"}
-{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable","location":"canada"}
 {"kind":"opening_foreign_cash","account":"A1","date":"2024-12-31","currency":"USD","amount":"1000","acb":"1300","attestation":"2024 statements; CAD cost recomputed from conversion confirmations"}
 {"kind":"fx_conversion","account":"A1","date":"2025-03-03","from_currency":"USD","from_amount":"500","to_currency":"CAD","to_amount":"1000"}
 {"kind":"fx_conversion","account":"A1","date":"2025-06-02","from_currency":"USD","from_amount":"500","to_currency":"CAD","to_amount":"600"}

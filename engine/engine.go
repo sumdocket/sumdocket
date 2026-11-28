@@ -54,6 +54,12 @@ func compute(entries []journal.Entry, asOf date.Date, rates *fx.Table) (*state, 
 		for _, a := range s.pending[it.entry.Seq] {
 			s.addACB(it, a)
 		}
+		if err := s.trackHoldings(it); err != nil {
+			return nil, nil, err
+		}
+		if err := s.snapshotT1135(it); err != nil {
+			return nil, nil, err
+		}
 	}
 	res := s.result()
 	if err := res.Validate(); err != nil {
@@ -79,6 +85,11 @@ type context struct {
 	declarations    map[event.Seq]event.RegisteredRepurchaseDeclaration // by sale seq
 	taxpayers       map[event.TaxpayerID]bool
 	lossBalances    map[event.TaxpayerID][]lossBalanceAt
+	// T1135 attestations (decision 0030). A security missing from
+	// foreignProperty has not been attested either way.
+	foreignProperty  map[event.SecurityID]bool
+	securityCurrency map[event.SecurityID]string
+	location         map[event.AccountID]event.AccountLocation
 }
 
 type lossBalanceAt struct {
@@ -111,6 +122,8 @@ type state struct {
 	claimed  map[event.Seq]event.Seq      // acquisition -> loss sale it counted toward
 	pools    map[poolKey]*ledger.Pool
 	cash     map[cashKey]*ledger.CashPool // foreign currency held (cash.go)
+	held     holdings                     // units and cash by account (t1135.go)
+	t1135    map[event.TaxpayerID][]t1135Snap
 	excluded []ledger.Excluded
 	// provisional marks pools whose later rows depend on a provisional
 	// ACB addition (decision 0004).
@@ -135,6 +148,10 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 			declarations:    map[event.Seq]event.RegisteredRepurchaseDeclaration{},
 			taxpayers:       map[event.TaxpayerID]bool{},
 			lossBalances:    map[event.TaxpayerID][]lossBalanceAt{},
+			foreignProperty: map[event.SecurityID]bool{},
+
+			securityCurrency: map[event.SecurityID]string{},
+			location:         map[event.AccountID]event.AccountLocation{},
 		},
 		traded:      map[event.SecurityID]bool{},
 		tickers:     map[event.SecurityID]string{},
@@ -144,6 +161,8 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		claimed:     map[event.Seq]event.Seq{},
 		pools:       map[poolKey]*ledger.Pool{},
 		cash:        map[cashKey]*ledger.CashPool{},
+		held:        holdings{units: map[accountKey]money.Quantity{}, cash: map[cashAccountKey]money.Quantity{}},
+		t1135:       map[event.TaxpayerID][]t1135Snap{},
 		provisional: map[poolKey]bool{},
 	}
 	for _, e := range sorted {
@@ -306,8 +325,13 @@ func (s *state) define(e journal.Entry) {
 		}
 	case event.DefineAccount:
 		s.ctx.accountOwner[ev.ID] = ev.Taxpayer
+		s.ctx.location[ev.ID] = ev.Location
 	case event.DefineSecurity:
 		s.tickers[ev.ID] = ev.Ticker
+		s.ctx.securityCurrency[ev.ID] = ev.Currency
+		if ev.SpecifiedForeignProperty != nil {
+			s.ctx.foreignProperty[ev.ID] = *ev.SpecifiedForeignProperty
+		}
 	case event.Classify:
 		s.ctx.classifications[ev.Security] = append(s.ctx.classifications[ev.Security], classifyAt{e.Seq, ev.Classification})
 	case event.RegisteredRepurchaseDeclaration:

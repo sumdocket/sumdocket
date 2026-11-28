@@ -152,7 +152,17 @@ func (j *Journal) check(e event.Event) ([]event.Seq, error) {
 			return nil, cite.ErrBadReference.Newf("opening pool: taxpayer %s not defined earlier in the journal", e.Taxpayer)
 		}
 		s, err := j.security(e.Security)
-		return []event.Seq{t, s}, err
+		if err != nil || e.Account == "" {
+			return []event.Seq{t, s}, err
+		}
+		a, err := j.accountRef(e.Account)
+		if err != nil {
+			return nil, err
+		}
+		if owner := j.owner(a[0]); owner != e.Taxpayer {
+			return nil, cite.ErrInvalidEvent.Newf("opening pool for taxpayer %s names account %s, which belongs to %s", e.Taxpayer, e.Account, owner)
+		}
+		return []event.Seq{t, s, a[0]}, nil
 	case event.OpeningLossBalance:
 		t, ok := j.taxpayers[e.Taxpayer]
 		if !ok {

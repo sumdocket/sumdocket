@@ -59,6 +59,7 @@ day). No open points remain.
 | [0035](0035-t1135-business-property.md) | T1135 refuses when business-classified property would count | D-Q15 | 05 rule 13 | engine choice (refusal) |
 | [0036](0036-schedule-3-currency.md) | Schedule 3 2025: currency on line 6, actual proceeds, reportable excess | D-Q16 | 05 rules 11, 20 | engine choice |
 | [0037](0037-business-foreign-cash.md) | A business-classified trade that moves foreign cash is refused | — | 05 rules 1, 11 | engine choice (refusal) |
+| [0038](0038-t1135-inputs-and-scope.md) | T1135: when the flag appears, holdings by account, missing locations refused | D §3 | 05 rule 13 | engine choice (scope and refusals) |
 
 Decisions are changed by adding a new record that supersedes an old one; superseded
 records stay in place with a pointer to their replacement.

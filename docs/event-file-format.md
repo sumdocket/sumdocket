@@ -57,7 +57,7 @@ Keys are listed in canonical order; *optional* keys may be omitted.
 | `reinvested_distribution` | `account`, `security`, `record_date`, `units`, `amount`, `currency`, *`payment_date`* |
 | `split` | `security`, `date`, `new`, `old` (every `old` units become `new`; a consolidation has `new` < `old`) |
 | `fractional_cash` | `account`, `security`, `date`, `proceeds`, `currency` |
-| `opening_pool` | `taxpayer`, `security`, `date`, `units`, `acb`, `attestation` (where the ACB comes from) |
+| `opening_pool` | `taxpayer`, *`account`* (where the units are held; decision 0038), `security`, `date`, `units`, `acb`, `attestation` (where the ACB comes from) |
 | `opening_loss_balance` | `taxpayer`, `year` (year of the loss), `amount` |
 | `fx_conversion` | `account`, `date`, `from_currency`, `from_amount`, `to_currency`, `to_amount` |
 | `foreign_cash_receipt` | `account`, `date`, `currency` (not `CAD`), `amount`, *`note`* |

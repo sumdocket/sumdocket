@@ -180,3 +180,25 @@ func TestZeroCostForeignBuySpendsNoCash(t *testing.T) {
 		t.Errorf("cash = %+v, want none", res.Cash)
 	}
 }
+
+// Opening balances may be entered for several accounts, as long as they come
+// before any other activity in the pool (decision 0038).
+func TestSeveralOpeningBalances(t *testing.T) {
+	a2 := `{"kind":"define_account","id":"A2","taxpayer":"T1","type":"taxable"}` + "\n"
+	cashIn := func(account string) string {
+		return strings.Replace(openingUSD("500", "650"), `"account":"A1"`, `"account":"`+account+`"`, 1)
+	}
+	sharesIn := func(account string) string {
+		return `{"kind":"opening_pool","taxpayer":"T1","account":"` + account + `","security":"S1","date":"2024-12-31","units":"10","acb":"100","attestation":"statements"}` + "\n"
+	}
+	res, err := Compute(load(t, defs+a2+cashIn("A1")+cashIn("A2")+sharesIn("A1")+sharesIn("A2")), dt(t, "2025-12-31"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usd := cashPool(t, res, "USD"); usd.Units.String() != "1000" || usd.ACB.String() != "1300" {
+		t.Errorf("cash pool %s / %s, want 1000 / 1300", usd.Units, usd.ACB)
+	}
+	if p := res.Pools[0]; p.Units.String() != "20" || p.ACB.String() != "200" {
+		t.Errorf("share pool %s / %s, want 20 / 200", p.Units, p.ACB)
+	}
+}

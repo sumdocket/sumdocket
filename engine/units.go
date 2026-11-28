@@ -34,8 +34,8 @@ type unitKey struct {
 	cls event.Classification
 }
 
-// accountKey locates units in an account. An opening position has no
-// account (account "").
+// accountKey locates units in an account. An opening position without an
+// account has account "".
 type accountKey struct {
 	tp      event.TaxpayerID
 	account event.AccountID
@@ -80,7 +80,7 @@ func (s *state) recordMoves() error {
 		case event.OpeningPool:
 			m := base
 			m.tp, m.sec, m.cls, m.in, m.qty = e.Taxpayer, e.Security, s.classOf[seq], true, e.Units
-			tl.add(unitKey{m.tp, m.sec, m.cls}, "", m.qty)
+			tl.add(unitKey{m.tp, m.sec, m.cls}, e.Account, m.qty) // account "" when not stated
 			s.moves = append(s.moves, m)
 		case event.Split:
 			anyHeld := false

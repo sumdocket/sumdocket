@@ -1,0 +1,282 @@
+package engine
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/sumdocket/sumdocket/cite"
+	"github.com/sumdocket/sumdocket/date"
+	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/ledger"
+	"github.com/sumdocket/sumdocket/money"
+	"github.com/sumdocket/sumdocket/rulepack"
+)
+
+// Rule 13: the T1135 flag (05 rule 13; ITA 233.3; decisions 0030, 0035,
+// 0038).
+//
+// After every event, the engine works out each taxpayer's cost amount of
+// specified foreign property: the whole ACB of securities attested as
+// foreign property, plus the share of other securities' ACB and of foreign
+// cash's ACB held in accounts located outside Canada. Market value plays no
+// part. A year's flag uses the largest cost amount in effect at any time in
+// the year, including what was carried in on January 1.
+
+// holdings tracks where units and foreign cash are held, by account. A
+// disposal larger than an account's holding floors it at zero, as the units
+// timeline does (decision 0038).
+type holdings struct {
+	units map[accountKey]money.Quantity
+	cash  map[cashAccountKey]money.Quantity
+}
+
+type cashAccountKey struct {
+	taxpayer event.TaxpayerID
+	account  event.AccountID
+	currency string
+}
+
+func floorSub(q, d money.Quantity) money.Quantity {
+	if left, err := q.Sub(d); err == nil {
+		return left
+	}
+	return money.Quantity{}
+}
+
+func (h holdings) moveUnits(k accountKey, q money.Quantity, in bool) {
+	if in {
+		h.units[k] = h.units[k].Add(q)
+	} else {
+		h.units[k] = floorSub(h.units[k], q)
+	}
+}
+
+// moveCash adds (positive) or removes (negative) foreign cash in an account.
+func (h holdings) moveCash(k cashAccountKey, a money.Amount) {
+	if a.Sign() >= 0 {
+		q, _ := money.QuantityOf(a) // non-negative
+		h.cash[k] = h.cash[k].Add(q)
+		return
+	}
+	q, _ := money.QuantityOf(money.Amount{}.Sub(a))
+	h.cash[k] = floorSub(h.cash[k], q)
+}
+
+// trackHoldings updates the by-account holdings after event it has been
+// applied.
+func (s *state) trackHoldings(it item) error {
+	h := s.held
+	owner := s.ctx.accountOwner
+	cash := func(account event.AccountID, currency string, a money.Amount) {
+		if currency != event.CAD {
+			h.moveCash(cashAccountKey{owner[account], account, currency}, a)
+		}
+	}
+	switch e := it.entry.Event.(type) {
+	case event.Buy:
+		h.moveUnits(accountKey{owner[e.Account], e.Account, e.Security}, e.Quantity, true)
+		cash(e.Account, e.Currency, money.Amount{}.Sub(e.Cost.Add(e.Commission)))
+	case event.Sell:
+		h.moveUnits(accountKey{owner[e.Account], e.Account, e.Security}, e.Quantity, false)
+		cash(e.Account, e.Currency, e.Proceeds.Sub(e.Commission))
+	case event.ReinvestedDistribution:
+		h.moveUnits(accountKey{owner[e.Account], e.Account, e.Security}, e.Units, true)
+	case event.FractionalCash:
+		h.moveUnits(accountKey{owner[e.Account], e.Account, e.Security}, s.fraction[it.entry.Seq], false)
+		cash(e.Account, e.Currency, e.Proceeds)
+	case event.OpeningPool:
+		h.moveUnits(accountKey{e.Taxpayer, e.Account, e.Security}, e.Units, true)
+	case event.Split:
+		for k, q := range h.units {
+			if k.sec == e.Security && !q.IsZero() {
+				after, err := q.MulQuo(e.New, e.Old)
+				if err != nil {
+					return err
+				}
+				h.units[k] = after
+			}
+		}
+	case event.ReturnOfCapital:
+		// The cash goes to each account by the units it held on the record
+		// date (decision 0038). A negative return of capital pays nothing.
+		if e.Currency == event.CAD || e.PerUnit.Sign() <= 0 || s.ctx.isBusiness(e.Security) {
+			return nil
+		}
+		for k, q := range h.units {
+			if k.sec == e.Security && !q.IsZero() {
+				h.moveCash(cashAccountKey{k.tp, k.account, e.Currency}, e.PerUnit.Mul(q))
+			}
+		}
+	case event.FXConversion:
+		cash(e.Account, e.FromCurrency, money.Amount{}.Sub(e.FromAmount))
+		cash(e.Account, e.ToCurrency, e.ToAmount)
+	case event.ForeignCashReceipt:
+		cash(e.Account, e.Currency, e.Amount)
+	case event.ForeignCashPayment:
+		cash(e.Account, e.Currency, money.Amount{}.Sub(e.Amount))
+	case event.ForeignCashTransfer:
+		cash(e.FromAccount, e.Currency, money.Amount{}.Sub(e.Amount))
+		cash(e.ToAccount, e.Currency, e.Amount)
+	case event.OpeningForeignCash:
+		cash(e.Account, e.Currency, e.Amount)
+	}
+	return nil
+}
+
+// t1135Snap is one taxpayer's position after one event.
+type t1135Snap struct {
+	date     date.Date
+	cost     money.Amount
+	relevant bool // something the flag depends on is held (decision 0038)
+
+	// Inputs the flag needs but does not have, by name.
+	undeclared map[event.SecurityID]bool // no specified_foreign_property attestation
+	unlocated  map[event.AccountID]bool  // a holding whose location matters, in an account without location
+	business   map[event.SecurityID]bool // business-classified property that would count (decision 0035)
+}
+
+// snapshotT1135 records every taxpayer's position after item it.
+func (s *state) snapshotT1135(it item) error {
+	for tp := range s.ctx.taxpayers {
+		snap, err := s.position(tp)
+		if err != nil {
+			return err
+		}
+		snap.date = it.date
+		s.t1135[tp] = append(s.t1135[tp], snap)
+	}
+	return nil
+}
+
+// position computes tp's current cost amount and missing inputs.
+func (s *state) position(tp event.TaxpayerID) (t1135Snap, error) {
+	snap := t1135Snap{undeclared: map[event.SecurityID]bool{}, unlocated: map[event.AccountID]bool{}, business: map[event.SecurityID]bool{}}
+	for k, units := range s.held.units {
+		if k.tp != tp || units.IsZero() {
+			continue
+		}
+		sfp, attested := s.ctx.foreignProperty[k.sec]
+		located := s.ctx.location[k.account]
+		if s.ctx.securityCurrency[k.sec] != event.CAD || (attested && sfp) || located == event.OutsideCanada {
+			snap.relevant = true
+		}
+		switch {
+		case !attested:
+			snap.undeclared[k.sec] = true
+		case s.ctx.isBusiness(k.sec):
+			if sfp || located == event.OutsideCanada {
+				snap.business[k.sec] = true
+			}
+		case sfp:
+			// Counted once per security below, from the whole pool.
+		case located == event.OutsideCanada:
+			p := s.pools[poolKey{tp, k.sec}]
+			share, err := p.ACB.MulQuo(units, p.Units)
+			if err != nil {
+				return snap, err
+			}
+			snap.cost = snap.cost.Add(share)
+		case located == "":
+			snap.unlocated[k.account] = true
+		}
+	}
+	for k, p := range s.pools {
+		if sfp := s.ctx.foreignProperty[k.security]; k.taxpayer == tp && sfp && !p.Units.IsZero() {
+			snap.cost = snap.cost.Add(p.ACB)
+		}
+	}
+	for k, amount := range s.held.cash {
+		if k.taxpayer != tp || amount.IsZero() {
+			continue
+		}
+		snap.relevant = true
+		switch s.ctx.location[k.account] {
+		case event.OutsideCanada:
+			p := s.cash[cashKey{tp, k.currency}]
+			share, err := p.ACB.MulQuo(amount, p.Units)
+			if err != nil {
+				return snap, err
+			}
+			snap.cost = snap.cost.Add(share)
+		case "":
+			snap.unlocated[k.account] = true
+		}
+	}
+	return snap, nil
+}
+
+// t1135Flag returns tp's flag for year, a refusal when an input is
+// missing, or neither when nothing in the year bears on it (decision 0038).
+func (s *state) t1135Flag(tp event.TaxpayerID, year int, pack rulepack.Pack) (*ledger.T1135Flag, *ledger.Refusal) {
+	start, _ := date.Parse(fmt.Sprintf("%04d-01-01", year))
+	var inYear []t1135Snap
+	for _, snap := range s.t1135[tp] {
+		switch {
+		case snap.date.Before(start):
+			snap.date = start // carried in: in effect from January 1
+			inYear = []t1135Snap{snap}
+		case snap.date.Year() == year:
+			inYear = append(inYear, snap)
+		}
+	}
+	if !slices.ContainsFunc(inYear, func(s t1135Snap) bool { return s.relevant }) {
+		return nil, nil
+	}
+
+	undeclared, unlocated, business := map[event.SecurityID]bool{}, map[event.AccountID]bool{}, map[event.SecurityID]bool{}
+	flag := &ledger.T1135Flag{}
+	for _, snap := range inYear {
+		maps.Copy(undeclared, snap.undeclared)
+		maps.Copy(unlocated, snap.unlocated)
+		maps.Copy(business, snap.business)
+		if snap.cost.Cmp(flag.MaxCostAmount) > 0 {
+			flag.MaxCostAmount, flag.FirstReached = snap.cost, snap.date
+		}
+	}
+	switch {
+	case len(business) > 0:
+		return nil, &ledger.Refusal{Code: cite.ErrBusinessProperty, Message: "business-classified " + names(business) +
+			" would count as specified foreign property, unless used or held exclusively in carrying on an active business, which the engine cannot decide (ITA 233.3(1); decision 0035)"}
+	case len(undeclared) > 0:
+		return nil, &ledger.Refusal{Code: cite.ErrSFPUndeclared, Message: "add specified_foreign_property (true or false) to the define_security of " + names(undeclared) + " (decision 0030)"}
+	case len(unlocated) > 0:
+		return nil, &ledger.Refusal{Code: cite.ErrLocationUndeclared, Message: "add location (canada or foreign) to " + accountNames(unlocated) +
+			"; an opening_pool without an account is shown as (opening position) and needs an account (decisions 0030, 0038)"}
+	}
+
+	if flag.FirstReached.IsZero() {
+		flag.FirstReached = start // never above zero: in effect all year
+	}
+	flag.Required = flag.MaxCostAmount.Cmp(pack.T1135Threshold) > 0
+	switch {
+	case !flag.Required:
+		flag.Reasons = []cite.Code{cite.T1135NotRequired}
+	case flag.MaxCostAmount.Cmp(pack.T1135PartBThreshold) >= 0:
+		flag.Part, flag.Reasons = "B required", []cite.Code{cite.T1135Required, cite.T1135PartBRequired}
+	default:
+		flag.Part, flag.Reasons = "A or B", []cite.Code{cite.T1135Required}
+	}
+	return flag, nil
+}
+
+func names(m map[event.SecurityID]bool) string {
+	var out []string
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		out = append(out, string(k))
+	}
+	return strings.Join(out, ", ")
+}
+
+func accountNames(m map[event.AccountID]bool) string {
+	var out []string
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		if k == "" {
+			out = append(out, "(opening position)")
+		} else {
+			out = append(out, "account "+string(k))
+		}
+	}
+	return strings.Join(out, ", ")
+}

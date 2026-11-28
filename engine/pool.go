@@ -185,8 +185,9 @@ func (s *state) reinvest(it item, r event.ReinvestedDistribution) error {
 }
 
 // openingPool carries in a position held before the journal starts, with
-// its attestation as the row's note (decision 0022). It must be the pool's
-// first event. classifyAll has already refused an unclassified security.
+// its attestation as the row's note (decision 0022). Openings come before
+// any other activity in the pool; there may be one per account. classifyAll
+// has already refused an unclassified security.
 func (s *state) openingPool(it item, o event.OpeningPool) error {
 	if s.classOf[it.entry.Seq] == event.Business {
 		s.excluded = append(s.excluded, ledger.Excluded{
@@ -195,12 +196,12 @@ func (s *state) openingPool(it item, o event.OpeningPool) error {
 		})
 		return nil
 	}
-	if _, exists := s.pools[poolKey{o.Taxpayer, o.Security}]; exists {
+	if p, exists := s.pools[poolKey{o.Taxpayer, o.Security}]; exists && !onlyOpenings(p.Rows, event.KindOpeningPool) {
 		return cite.ErrOpeningNotFirst.Newf("seq %d: opening position for %s in %s comes after other activity in that pool",
 			it.entry.Seq, o.Taxpayer, o.Security)
 	}
 	p := s.pool(o.Taxpayer, o.Security)
-	p.Units, p.ACB = o.Units, o.ACB
+	p.Units, p.ACB = p.Units.Add(o.Units), p.ACB.Add(o.ACB)
 	s.appendRow(p, ledger.Row{
 		Seq:        it.entry.Seq,
 		Date:       it.date,

@@ -171,11 +171,11 @@ func (s *state) transfer(it item, t event.ForeignCashTransfer) error {
 }
 
 // openingCash carries in foreign cash held before the journal starts, with
-// its attested CAD cost (decision 0022 point 4). It must be the first event
-// of its pool.
+// its attested CAD cost (decision 0022 point 4). Openings come before any
+// other activity in the pool; there may be one per account.
 func (s *state) openingCash(it item, o event.OpeningForeignCash) error {
 	tp := s.ctx.accountOwner[o.Account]
-	if _, exists := s.cash[cashKey{tp, o.Currency}]; exists {
+	if p, exists := s.cash[cashKey{tp, o.Currency}]; exists && !onlyOpenings(p.Rows, event.KindOpeningForeignCash) {
 		return cite.ErrOpeningNotFirst.Newf("seq %d: opening %s cash for %s comes after other activity in that pool", it.entry.Seq, o.Currency, tp)
 	}
 	return s.acquireCash(it, tp, o.Currency, o.Amount, o.ACB, nil, o.Attestation, cite.ACBOpeningAttested)
@@ -204,6 +204,16 @@ func (s *state) businessForeignCash(it item) error {
 			it.entry.Seq, it.entry.Event.Kind(), currency)
 	}
 	return nil
+}
+
+// onlyOpenings reports whether every row is an opening of kind k.
+func onlyOpenings(rows []ledger.Row, k event.Kind) bool {
+	for _, r := range rows {
+		if r.Event != string(k) {
+			return false
+		}
+	}
+	return true
 }
 
 // cashPools returns the cash pools by taxpayer and currency, or nil.

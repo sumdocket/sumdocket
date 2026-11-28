@@ -19,6 +19,8 @@ const (
 	urlITA104  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-104.html"
 	urlMutual  = "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html"
 	urlITA261  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html"
+	urlITA2333 = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-233.3.html"
+	urlT1135QA = "https://www.canada.ca/en/revenue-agency/services/tax/international-non-residents/information-been-moved/foreign-reporting/questions-answers-about-form-t1135.html"
 	urlFolio   = "https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html"
 )
 
@@ -45,6 +47,8 @@ const (
 	dec0034 = "docs/decisions/0034-foreign-cash-pools.md"
 	dec0029 = "docs/decisions/0029-currency-200-exclusion.md"
 	dec0036 = "docs/decisions/0036-schedule-3-currency.md"
+	dec0030 = "docs/decisions/0030-t1135-flag.md"
+	dec0038 = "docs/decisions/0038-t1135-inputs-and-scope.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -79,6 +83,9 @@ const (
 	CashRule4NotApplied   Code = "R11.CASH.RULE4_NOT_APPLIED"
 	CashTransfer          Code = "R11.CASH.TRANSFER"
 	CurrencyExclusion     Code = "R11.EXCLUSION.APPLIED"
+	T1135Required         Code = "R13.T1135.REQUIRED"
+	T1135NotRequired      Code = "R13.T1135.NOT_REQUIRED"
+	T1135PartBRequired    Code = "R13.T1135.PART_B_REQUIRED"
 	InclusionRate         Code = "R12.INCLUSION.RATE"
 	LossCarryover         Code = "R19.LOSS.CARRYOVER"
 	ReportDispositions    Code = "R20.REPORT.DISPOSITIONS"
@@ -113,6 +120,8 @@ var (
 	citeFolioDay  = Citation{"CRA Folio S5-F4-C1 paras 1.3, 1.8 (the day the amount arises)", urlFolio, Administrative}
 	citeITA39_2   = Citation{"ITA 39(2)", urlITA39, Statute}
 	citeITA39_11  = Citation{"ITA 39(1.1)", urlITA39, Statute}
+	citeITA2333   = Citation{`ITA 233.3(1) "specified foreign property", 233.3(3)`, urlITA2333, Statute}
+	citeT1135QA   = Citation{"CRA Questions and answers about Form T1135", urlT1135QA, Administrative}
 )
 
 var reasons = func() map[Code]Reason {
@@ -289,6 +298,24 @@ var reasons = func() map[Code]Reason {
 			Summary:   "An individual's foreign currency gains and losses for the year are netted, and only the part of the net beyond $200 either way is reported; on the 2025 Schedule 3 it goes on line 6 with the year's total currency proceeds.",
 			Citations: []Citation{citeITA39_11, citeT4037},
 			Decisions: []string{dec0029, dec0036},
+		},
+		{
+			Code:      T1135Required,
+			Summary:   "The cost amount of specified foreign property was more than $100,000 at some time in the year (cost, not market value), so Form T1135 must be filed.",
+			Citations: []Citation{citeITA2333, citeT1135QA},
+			Decisions: []string{dec0030, dec0038},
+		},
+		{
+			Code:      T1135NotRequired,
+			Summary:   "The cost amount of specified foreign property never exceeded $100,000 in the year, so Form T1135 is not required; exactly $100,000 does not trigger it.",
+			Citations: []Citation{citeITA2333, citeT1135QA},
+			Decisions: []string{dec0030, dec0038},
+		},
+		{
+			Code:      T1135PartBRequired,
+			Summary:   "The cost amount reached $250,000 at some time in the year, so the detailed Part B of Form T1135 is required; below that the taxpayer may choose Part A or Part B.",
+			Citations: []Citation{citeT1135QA},
+			Decisions: []string{dec0030},
 		},
 		{
 			Code:      InclusionRate,

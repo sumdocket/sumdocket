@@ -46,6 +46,14 @@
       "amount": "100"
     }
   ],
+  "t1135": {
+    "max_cost_amount": "0",
+    "first_reached": "2025-01-01",
+    "required": false,
+    "reasons": [
+      "R13.T1135.NOT_REQUIRED"
+    ]
+  },
   "reasons": [
     "R12.INCLUSION.RATE",
     "R20.REPORT.DISPOSITIONS"

@@ -11,3 +11,6 @@ or loss"). Decisions 0029, 0036.
 
 What to check: `currency` shows the $150 gain, all of it excluded; reportable **$0**;
 `net_gain_or_loss` **$0**. Schedule 3 has **no line 6**: there is nothing to report there.
+
+T1135: the USD sits in A1, attested as in Canada (`location: canada`), so the cost amount of
+specified foreign property is **$0** all year and the form is **not required** (decision 0038).

@@ -107,6 +107,8 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 		}
 	}
 
+	sum.T1135, sum.T1135Refused = s.t1135Flag(tp, year, pack)
+
 	sum.Reasons = []cite.Code{cite.InclusionRate}
 	if sum.NetCapitalLoss.Sign() > 0 || len(sum.EarlierNetCapitalLosses) > 0 {
 		sum.Reasons = append(sum.Reasons, cite.LossCarryover)

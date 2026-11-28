@@ -1,0 +1,5 @@
+{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable","location":"canada"}
+{"kind":"define_security","id":"S1","issuer":"Example Inc","class":"common","ticker":"EXU","currency":"USD","specified_foreign_property":true}
+{"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"opening_pool","taxpayer":"T1","account":"A1","security":"S1","date":"2024-12-31","units":"100","acb":"100000","attestation":"2024 broker statements, ACB recomputed by hand"}

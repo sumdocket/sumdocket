@@ -62,7 +62,7 @@ decimal is written as a fraction, e.g. `"100/3"`. Nothing in this file is rounde
 
 ## Reading a year summary
 
-Summary fixtures (`R12-*`, `R19-*`, `R20-*`, and `R11-09` to `R11-11`) expect one taxpayer's year:
+Summary fixtures (`R12-*`, `R13-*`, `R19-*`, `R20-*`, and `R11-09` to `R11-11`) expect one taxpayer's year:
 
 - `dispositions`: every actual and deemed disposition in the year, with proceeds,
   allocated ACB, outlays, gain or loss, superficial-loss denial and allowed amount (05
@@ -80,6 +80,13 @@ Summary fixtures (`R12-*`, `R19-*`, `R20-*`, and `R11-09` to `R11-11`) expect on
 - `schedule3`: the year's line numbers, present only when the mapping has been verified
   against that year's CRA guide (decision 0023). Shares and funds are on 13199/13200;
   for 2025, a reportable currency gain or loss is on line 6, 15199/15300 (decision 0036).
+
+- `t1135`: present only when something the T1135 flag depends on is held in the year
+  (decision 0038). `max_cost_amount` is the largest cost amount of specified foreign
+  property in effect at any time in the year (cost, not market value), first reached on
+  `first_reached`; `required` is true above $100,000, and `part` is `"B required"` at
+  $250,000 or more, otherwise `"A or B"` (decision 0030). When an attestation it needs is
+  missing, `t1135_refused` gives the error code and what to add instead.
 
 Engine behaviour choices that the law leaves open are documented in
 [`docs/decisions`](../../docs/decisions/README.md).

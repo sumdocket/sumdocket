@@ -18,3 +18,6 @@ What to check:
 - `net_gain_or_loss` **$100** and `taxable_capital_gain` **$50** at one-half.
 - Schedule 3 for 2025: lines 13199/13200 are **0** (no shares), and line 6 has
   **15199 = $1,600** (the year's actual currency proceeds) and **15300 = $100**.
+
+T1135: the USD sits in A1, attested as in Canada (`location: canada`), so the cost amount of
+specified foreign property is **$0** all year and the form is **not required** (decision 0038).
