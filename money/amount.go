@@ -79,3 +79,6 @@ func (a Amount) String() string { return a.Exact() }
 // Format renders a for display under policy p. This is the only place an
 // Amount is ever rounded, and it never changes the value of a.
 func (a Amount) Format(p RoundingPolicy) string { return p.format(a.rat()) }
+
+// MarshalText encodes the exact value (see Exact). It never rounds.
+func (a Amount) MarshalText() ([]byte, error) { return []byte(a.Exact()), nil }

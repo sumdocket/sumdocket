@@ -75,3 +75,10 @@ func TestZeroValueIsInvalid(t *testing.T) {
 		t.Error("IsZero")
 	}
 }
+
+func TestMarshalText(t *testing.T) {
+	b, err := mustParse(t, "2025-06-16").MarshalText()
+	if err != nil || string(b) != "2025-06-16" {
+		t.Errorf("MarshalText = %q, %v", b, err)
+	}
+}

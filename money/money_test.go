@@ -257,3 +257,17 @@ func FuzzParseAmount(f *testing.F) {
 		}
 	})
 }
+
+func TestMarshalTextIsExact(t *testing.T) {
+	third, _ := mustAmount(t, "1").DivQuantity(mustQty(t, "3"))
+	for v, want := range map[interface{ MarshalText() ([]byte, error) }]string{
+		mustAmount(t, "1010.50"): "1010.5",
+		third:                    "1/3",
+		mustQty(t, "0.5"):        "0.5",
+	} {
+		b, err := v.MarshalText()
+		if err != nil || string(b) != want {
+			t.Errorf("MarshalText = %q, %v; want %q", b, err, want)
+		}
+	}
+}

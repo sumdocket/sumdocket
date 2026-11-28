@@ -21,6 +21,7 @@ const (
 	ErrDeclarationMissing    ErrorCode = "E.R04.DECLARATION_MISSING"
 	ErrPackNotFound          ErrorCode = "E.PACK.NOT_FOUND"
 	ErrBadReference          ErrorCode = "E.JOURNAL.BAD_REFERENCE"
+	ErrAsOfRequired          ErrorCode = "E.INPUT.AS_OF_REQUIRED"
 )
 
 var errorCodes = []ErrorCode{
@@ -34,6 +35,7 @@ var errorCodes = []ErrorCode{
 	ErrDeclarationMissing,
 	ErrPackNotFound,
 	ErrBadReference,
+	ErrAsOfRequired,
 }
 
 // AllErrorCodes returns every registered error code.
