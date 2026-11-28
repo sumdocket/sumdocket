@@ -101,6 +101,61 @@ func (s *state) appendRow(p *ledger.Pool, row ledger.Row) {
 	p.Rows = append(p.Rows, row)
 }
 
+// reinvest adds a reinvested distribution's actual cost and units (05 rule
+// 7; decision 0020).
+func (s *state) reinvest(it item, r event.ReinvestedDistribution) {
+	p := s.pool(s.ctx.accountOwner[r.Account], r.Security)
+	p.Units = p.Units.Add(r.Units)
+	p.ACB = p.ACB.Add(r.Amount)
+	s.appendRow(p, ledger.Row{
+		Seq:        it.entry.Seq,
+		Date:       it.date,
+		Event:      string(event.KindReinvestedDistribution),
+		UnitsIn:    r.Units,
+		ACBDelta:   r.Amount,
+		UnitsAfter: p.Units,
+		ACBAfter:   p.ACB,
+		Status:     ledger.Final,
+		Reasons:    []cite.Code{cite.ClassCapital, cite.DistReinvested, cite.PoolAdd},
+	})
+}
+
+// openingPool carries in a position held before the journal starts, with
+// its attestation as the row's note (decision 0022). It must be the pool's
+// first event, and the security must be classified.
+func (s *state) openingPool(it item, o event.OpeningPool) error {
+	list := s.ctx.classifications[o.Security]
+	if len(list) == 0 {
+		return cite.ErrMissingClassification.Newf("seq %d: opening position in %s, which has no classification", it.entry.Seq, o.Security)
+	}
+	if list[0].Classification == event.Business {
+		s.excluded = append(s.excluded, ledger.Excluded{
+			Seq: it.entry.Seq, Date: it.date, Event: string(event.KindOpeningPool),
+			Taxpayer: o.Taxpayer, Security: o.Security, Reasons: []cite.Code{cite.ClassBusinessExcluded},
+		})
+		return nil
+	}
+	if _, exists := s.pools[poolKey{o.Taxpayer, o.Security}]; exists {
+		return cite.ErrOpeningNotFirst.Newf("seq %d: opening position for %s in %s comes after other activity in that pool",
+			it.entry.Seq, o.Taxpayer, o.Security)
+	}
+	p := s.pool(o.Taxpayer, o.Security)
+	p.Units, p.ACB = o.Units, o.ACB
+	s.appendRow(p, ledger.Row{
+		Seq:        it.entry.Seq,
+		Date:       it.date,
+		Event:      string(event.KindOpeningPool),
+		UnitsIn:    o.Units,
+		ACBDelta:   o.ACB,
+		UnitsAfter: p.Units,
+		ACBAfter:   p.ACB,
+		Status:     ledger.Final,
+		Reasons:    []cite.Code{cite.ClassCapital, cite.ACBOpeningAttested},
+		Note:       o.Attestation,
+	})
+	return nil
+}
+
 // tickerChange records a new display ticker. Identity and pools are
 // unchanged (decision 0006); every existing pool of the security gets an
 // identity-only row.

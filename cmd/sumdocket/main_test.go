@@ -16,6 +16,7 @@ import (
 // goldenCases maps a golden file in testdata to the fixture it renders.
 var goldenCases = map[string]string{
 	"r1-01.golden": "R1-01-business-excluded",
+	"r2-03.golden": "R2-03-opening-pool",
 	"r3-01.golden": "R3-01-averaging",
 	"r4-07.golden": "R4-07-provisional",
 }

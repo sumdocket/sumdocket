@@ -53,6 +53,7 @@ type Row struct {
 	Disposition *Disposition   `json:"disposition,omitempty"`
 	Status      Status         `json:"status"`
 	Reasons     []cite.Code    `json:"reasons"`
+	Note        string         `json:"note,omitempty"` // e.g. an opening position's attestation
 }
 
 // Pool is one (taxpayer, security) identical-property pool (ITA 47(1)).

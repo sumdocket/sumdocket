@@ -57,12 +57,13 @@ func pack(year int) Pack {
 		Key: Key{TaxYear: year, EffectiveFrom: from, EffectiveTo: to},
 		Rules: []Rule{
 			{1, "Classification precedes ACB", []cite.Code{cite.ClassCapital, cite.ClassBusinessExcluded}},
-			{2, "ACB and gain/loss calculation", []cite.Code{cite.ACBAcquisitionCost, cite.GainDisposition}},
+			{2, "ACB and gain/loss calculation", []cite.Code{cite.ACBAcquisitionCost, cite.GainDisposition, cite.ACBOpeningAttested}},
 			{3, "Identical-property averaging", []cite.Code{cite.PoolAdd, cite.PoolAllocate, cite.IdentityTickerChange}},
 			{4, "Superficial loss (two tests)", []cite.Code{
 				cite.SLDenied, cite.SLACBAdd, cite.SLPartial, cite.SLRegisteredPermanent, cite.SLProvisional,
 			}},
 			{6, "Return of capital and T3 box 42", []cite.Code{cite.ROCReduce, cite.ROCExcessGain, cite.ROCNegativeIncrease}},
+			{7, "Phantom/reinvested distributions and DRIPs", []cite.Code{cite.DistReinvested}},
 		},
 		SuperficialLossWindowDays: 30,
 	}

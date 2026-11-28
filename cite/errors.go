@@ -22,6 +22,7 @@ const (
 	ErrOverlappingWindows    ErrorCode = "E.R04.OVERLAPPING_WINDOWS"
 	ErrMixedClassification   ErrorCode = "E.R04.MIXED_CLASSIFICATION"
 	ErrNoHolding             ErrorCode = "E.R06.NO_HOLDING"
+	ErrOpeningNotFirst       ErrorCode = "E.R03.OPENING_NOT_FIRST"
 	ErrPackNotFound          ErrorCode = "E.PACK.NOT_FOUND"
 	ErrBadReference          ErrorCode = "E.JOURNAL.BAD_REFERENCE"
 	ErrAsOfRequired          ErrorCode = "E.INPUT.AS_OF_REQUIRED"
@@ -39,6 +40,7 @@ var errorCodes = []ErrorCode{
 	ErrOverlappingWindows,
 	ErrMixedClassification,
 	ErrNoHolding,
+	ErrOpeningNotFirst,
 	ErrPackNotFound,
 	ErrBadReference,
 	ErrAsOfRequired,

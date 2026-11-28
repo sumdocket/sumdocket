@@ -1,0 +1,24 @@
+Capital ledger as of 2025-12-31. Amounts in CAD, shown rounded to cents.
+
+T1  S1 (EXA)  units 50  ACB 500.00
+  seq  date        event         units  ACB change  units after  ACB after  gain/loss  denied  allowed  status  reasons
+  5    2024-12-31  opening_pool  +100   1000.00     100          1000.00                                final   R01.CLASS.CAPITAL R02.ACB.OPENING_ATTESTED
+  6    2025-03-03  sell          -50    -500.00     50           500.00     200.00     0.00    200.00   final   R01.CLASS.CAPITAL R02.GAIN.DISPOSITION R03.POOL.ALLOCATE
+  note on seq 5: 2024 broker statements, ACB recomputed by hand from trade confirmations
+
+Reasons
+  R01.CLASS.CAPITAL  Event classified as capital by user input; included in the capital ledger.
+      ITA 39(1), 39(4)-(6)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+      engine choice: docs/decisions/0005-classification.md
+  R02.ACB.OPENING_ATTESTED  Opening position carried in with units and ACB attested by the user (not unverified broker book value).
+      ITA 54 "adjusted cost base"  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+      ITA 53  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
+      engine choice: docs/decisions/0022-loss-balances-and-opening-balances.md
+  R02.GAIN.DISPOSITION  Capital gain or loss: proceeds of disposition minus allocated ACB minus outlays and expenses of disposition.
+      ITA 40(1)(a)-(b)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-40.html>
+      CRA T4037 Capital Gains  <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+      engine choice: docs/decisions/0011-commissions.md
+  R03.POOL.ALLOCATE  Disposition takes the average-cost share of the pool's ACB; average unit cost is unchanged.
+      ITA 47(1)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
+      CRA IT-387R2 paras 1-3 (archived)  <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it387r2-consolid/archived-meaning-identical-properties.html>
+      engine choice: docs/decisions/0006-security-identity.md

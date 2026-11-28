@@ -121,8 +121,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 	}
 	for _, e := range sorted {
 		switch e.Event.(type) {
-		case event.ReinvestedDistribution, event.Split, event.FractionalCash,
-			event.OpeningPool, event.OpeningLossBalance:
+		case event.Split, event.FractionalCash, event.OpeningLossBalance:
 			return nil, cite.ErrUnsupportedEvent.Newf(
 				"seq %d: %s is accepted by the journal but not yet computed (plan slice B)", e.Seq, e.Event.Kind())
 		}
@@ -136,11 +135,15 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		case d.After(asOf):
 			// Not yet known at the as-of date (decision 0004).
 		default:
-			pack, err := rulepack.Select(d)
-			if err != nil {
-				return nil, err
+			it := item{entry: e, date: d}
+			if _, opening := e.Event.(event.OpeningPool); !opening { // carried in: no year's rules apply
+				pack, err := rulepack.Select(d)
+				if err != nil {
+					return nil, err
+				}
+				it.pack = pack
 			}
-			s.items = append(s.items, item{entry: e, date: d, pack: pack})
+			s.items = append(s.items, it)
 		}
 	}
 	// Trade date, then journal sequence (decision 0007). The sort is stable
@@ -170,19 +173,38 @@ func (s *state) apply(it item) error {
 		s.tickerChange(it, e)
 	case event.ReturnOfCapital:
 		return s.returnOfCapital(it, e)
+	case event.ReinvestedDistribution:
+		if s.capital(it, tradeView(e)) {
+			s.reinvest(it, e)
+		}
+	case event.OpeningPool:
+		return s.openingPool(it, e)
 	}
 	return nil
 }
 
-// tradeOf returns the trade fields of a buy or sell.
+// tradeOf returns the trade fields of events that move units in an account:
+// buys, sells and reinvested distributions.
 func tradeOf(e event.Event) (event.Trade, bool) {
 	switch e := e.(type) {
 	case event.Buy:
 		return e.Trade, true
 	case event.Sell:
 		return e.Trade, true
+	case event.ReinvestedDistribution:
+		return tradeView(e), true
 	default:
 		return event.Trade{}, false
+	}
+}
+
+// tradeView presents a reinvested distribution as the acquisition it is,
+// recognised on its record date (decision 0020). It has no per-event
+// classification override.
+func tradeView(r event.ReinvestedDistribution) event.Trade {
+	return event.Trade{
+		Account: r.Account, Security: r.Security, TradeDate: r.RecordDate, SettlementDate: r.RecordDate,
+		Quantity: r.Units, Currency: r.Currency,
 	}
 }
 
@@ -197,6 +219,8 @@ func tradeDate(e event.Event) (date.Date, bool) {
 		return e.Date, true
 	case event.ReturnOfCapital:
 		return e.RecordDate, true // decision 0020
+	case event.OpeningPool:
+		return e.Date, true
 	}
 	return date.Date{}, false
 }

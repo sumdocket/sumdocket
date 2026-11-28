@@ -181,6 +181,11 @@ func writeLedger(w io.Writer, res *ledger.Result) error {
 			used = append(used, r.Reasons...)
 		}
 		table(&b, rows)
+		for _, r := range p.Rows {
+			if r.Note != "" {
+				fmt.Fprintf(&b, "  note on seq %d: %s\n", r.Seq, r.Note)
+			}
+		}
 	}
 	if len(res.Excluded) > 0 {
 		b.WriteString("\nExcluded from the capital ledger\n")

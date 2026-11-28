@@ -13,6 +13,11 @@ R02.ACB.ACQUISITION_COST
   - [statute] ITA 53 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
   - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
   - decision: docs/decisions/0011-commissions.md
+R02.ACB.OPENING_ATTESTED
+  Opening position carried in with units and ACB attested by the user (not unverified broker book value).
+  - [statute] ITA 54 "adjusted cost base" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+  - [statute] ITA 53 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
+  - decision: docs/decisions/0022-loss-balances-and-opening-balances.md
 R02.GAIN.DISPOSITION
   Capital gain or loss: proceeds of disposition minus allocated ACB minus outlays and expenses of disposition.
   - [statute] ITA 40(1)(a)-(b) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-40.html>
@@ -70,4 +75,9 @@ R06.ROC.REDUCE
   Return of capital (per unit x units held on the record date) reduces ACB, never below zero.
   - [statute] ITA 53(2)(h)(i.1) (trust units), 53(2)(a)(ii) (corporate capital reductions) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
   - [guide] CRA "Tax treatment of mutual funds" (Schedule 3 guidance) <https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html>
+  - decision: docs/decisions/0020-distributions.md
+R07.DIST.REINVESTED
+  Reinvested distribution: the actual reinvestment cost and units are added to the pool; the distribution itself is income, reported separately.
+  - [statute] ITA 104(13), 104(21) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-104.html>
+  - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
   - decision: docs/decisions/0020-distributions.md

@@ -11,6 +11,7 @@ const (
 	urlT4037   = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html"
 	urlIT387R2 = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it387r2-consolid/archived-meaning-identical-properties.html"
 	urlIT456R  = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it456r/archived-capital-property-some-adjustments-cost-base.html"
+	urlITA104  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-104.html"
 	urlMutual  = "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html"
 )
 
@@ -25,6 +26,7 @@ const (
 	dec0009 = "docs/decisions/0009-registered-repurchase-declaration.md"
 	dec0011 = "docs/decisions/0011-commissions.md"
 	dec0020 = "docs/decisions/0020-distributions.md"
+	dec0022 = "docs/decisions/0022-loss-balances-and-opening-balances.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -44,6 +46,8 @@ const (
 	ROCReduce             Code = "R06.ROC.REDUCE"
 	ROCExcessGain         Code = "R06.ROC.EXCESS_GAIN"
 	ROCNegativeIncrease   Code = "R06.ROC.NEGATIVE_INCREASE"
+	DistReinvested        Code = "R07.DIST.REINVESTED"
+	ACBOpeningAttested    Code = "R02.ACB.OPENING_ATTESTED"
 )
 
 var (
@@ -63,6 +67,7 @@ var (
 	citeITA53ROC  = Citation{"ITA 53(2)(h)(i.1) (trust units), 53(2)(a)(ii) (corporate capital reductions)", urlITA53, Statute}
 	citeITA40_3   = Citation{"ITA 40(3), 53(1)(a)", urlITA40, Statute}
 	citeMutual    = Citation{`CRA "Tax treatment of mutual funds" (Schedule 3 guidance)`, urlMutual, Guide}
+	citeITA104    = Citation{"ITA 104(13), 104(21)", urlITA104, Statute}
 )
 
 var reasons = func() map[Code]Reason {
@@ -150,6 +155,18 @@ var reasons = func() map[Code]Reason {
 			Summary:   "A negative return of capital (negative T3 box 42) increases ACB by its magnitude.",
 			Citations: []Citation{citeMutual},
 			Decisions: []string{dec0020},
+		},
+		{
+			Code:      DistReinvested,
+			Summary:   "Reinvested distribution: the actual reinvestment cost and units are added to the pool; the distribution itself is income, reported separately.",
+			Citations: []Citation{citeITA104, citeITA47},
+			Decisions: []string{dec0020},
+		},
+		{
+			Code:      ACBOpeningAttested,
+			Summary:   "Opening position carried in with units and ACB attested by the user (not unverified broker book value).",
+			Citations: []Citation{citeITA54ACB, citeITA53},
+			Decisions: []string{dec0022},
 		},
 		{
 			Code:      SLProvisional,
