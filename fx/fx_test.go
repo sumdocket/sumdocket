@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -207,5 +208,22 @@ func TestNilTable(t *testing.T) {
 	var tb *Table
 	if _, err := tb.Rate("USD", day(t, "2025-01-06")); !cite.IsCode(err, cite.ErrSeriesMissing) {
 		t.Errorf("err = %v, want %s", err, cite.ErrSeriesMissing)
+	}
+}
+
+func TestCoverage(t *testing.T) {
+	f := read(t, "group.json", valet([]string{"FXUSDCAD", "FXEURCAD"},
+		"2025-01-02 FXUSDCAD=1.4418 FXEURCAD=1.4923",
+		"2025-01-03 FXUSDCAD=1.4442",
+		"2025-01-06 FXUSDCAD=1.4348"))
+	if got := f.Currencies(); !slices.Equal(got, []string{"EUR", "USD"}) {
+		t.Errorf("Currencies() = %v, want [EUR USD]", got)
+	}
+	first, last, ok := f.Coverage("EUR")
+	if !ok || first != day(t, "2025-01-02") || last != day(t, "2025-01-02") {
+		t.Errorf("EUR coverage %s..%s %v", first, last, ok)
+	}
+	if _, _, ok := f.Coverage("JPY"); ok {
+		t.Error("JPY: ok, want no coverage")
 	}
 }

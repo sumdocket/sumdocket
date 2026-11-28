@@ -14,15 +14,17 @@ import (
 	"github.com/sumdocket/sumdocket/engine"
 	"github.com/sumdocket/sumdocket/event"
 	"github.com/sumdocket/sumdocket/eventfile"
+	"github.com/sumdocket/sumdocket/fx"
 	"github.com/sumdocket/sumdocket/journal"
 )
 
 // goldenCases maps a golden file in testdata to the fixture it renders.
 var goldenCases = map[string]string{
-	"r1-01.golden": "R1-01-business-excluded",
-	"r2-03.golden": "R2-03-opening-pool",
-	"r3-01.golden": "R3-01-averaging",
-	"r4-07.golden": "R4-07-provisional",
+	"r1-01.golden":  "R1-01-business-excluded",
+	"r2-03.golden":  "R2-03-opening-pool",
+	"r3-01.golden":  "R3-01-averaging",
+	"r4-07.golden":  "R4-07-provisional",
+	"r11-01.golden": "R11-01-foreign-trade",
 }
 
 func fixtureDir(name string) string { return filepath.Join("..", "..", "testdata", "fixtures", name) }
@@ -35,6 +37,62 @@ func fixtureAsOf(t *testing.T, name string) string {
 	}
 	first, _, _ := strings.Cut(string(b), "\n")
 	return strings.TrimPrefix(first, "as-of: ")
+}
+
+// fixtureRates reads the rates files a fixture names on its "rates:" lines,
+// each keeping the name as written so output is the same on every OS.
+func fixtureRates(t *testing.T, name string) (*fx.Table, []*fx.File, []string) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(fixtureDir(name), "fixture.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, line := range strings.Split(string(b), "\n")[1:] {
+		if line == "" {
+			break
+		}
+		if file, ok := strings.CutPrefix(line, "rates: "); ok {
+			names = append(names, file)
+		}
+	}
+	var files []*fx.File
+	for _, n := range names {
+		raw, err := os.ReadFile(filepath.Join(fixtureDir(name), n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := fx.Read(n, bytes.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, f)
+	}
+	if len(files) == 0 {
+		return nil, nil, nil
+	}
+	table, err := fx.Merge(files...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return table, files, names
+}
+
+// ratesArgs returns -rates flags for a fixture's rates files, and changes to
+// the fixture's directory so the names match the golden output. Paths given
+// to the CLI must be absolute when it has rates files.
+func ratesArgs(t *testing.T, fixture string) []string {
+	t.Helper()
+	_, _, names := fixtureRates(t, fixture)
+	if len(names) == 0 {
+		return nil
+	}
+	t.Chdir(fixtureDir(fixture))
+	var args []string
+	for _, n := range names {
+		args = append(args, "-rates", n)
+	}
+	return args
 }
 
 func golden(t *testing.T, name string) string {
@@ -69,12 +127,13 @@ func TestFormat(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			res, err := engine.Compute(j.Active(), asOf, nil)
+			rates, files, _ := fixtureRates(t, fixture)
+			res, err := engine.Compute(j.Active(), asOf, rates)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var out bytes.Buffer
-			if err := writeLedger(&out, res); err != nil {
+			if err := writeLedger(&out, res, files); err != nil {
 				t.Fatal(err)
 			}
 			if got, want := out.String(), golden(t, file); got != want {
@@ -118,11 +177,13 @@ func TestEndToEnd(t *testing.T) {
 			if code, _, stderr := runCLI("load", db, filepath.Join(fixtureDir(fixture), "events.jsonl")); code != 0 {
 				t.Fatalf("load: exit %d: %s", code, stderr)
 			}
-			code, stdout, stderr := runCLI("ledger", "-as-of", fixtureAsOf(t, fixture), db)
+			want := golden(t, file) // before ratesArgs changes directory
+			args := append([]string{"ledger", "-as-of", fixtureAsOf(t, fixture)}, ratesArgs(t, fixture)...)
+			code, stdout, stderr := runCLI(append(args, db)...)
 			if code != 0 {
 				t.Fatalf("ledger: exit %d: %s", code, stderr)
 			}
-			if want := golden(t, file); stdout != want {
+			if stdout != want {
 				t.Errorf("ledger output differs from testdata/%s:\n%s", file, stdout)
 			}
 		})
@@ -179,6 +240,10 @@ var yearCases = map[string]struct {
 	"r20-01-year.golden":      {"R20-01-disposition-record", false},
 	"r20-01-schedule3.golden": {"R20-01-disposition-record", true},
 	"r19-02-year.golden":      {"R19-02-loss-balances-reported", false},
+	"r11-09-year.golden":      {"R11-09-currency-net-gain", false},
+	"r11-09-schedule3.golden": {"R11-09-currency-net-gain", true},
+	"r13-01-year.golden":      {"R13-01-threshold-crossed", false},
+	"r13-04-year.golden":      {"R13-04-property-not-attested", false},
 }
 
 // fixtureSummary reads a summary fixture's "summary: <taxpayer> <year>" line.
@@ -219,7 +284,8 @@ func TestFormatYear(t *testing.T) {
 			if _, err := fmt.Sscan(yearText, &year); err != nil {
 				t.Fatal(err)
 			}
-			sum, err := engine.Summarize(j.Active(), asOf, nil, event.TaxpayerID(tp), year)
+			rates, _, _ := fixtureRates(t, c.fixture)
+			sum, err := engine.Summarize(j.Active(), asOf, rates, event.TaxpayerID(tp), year)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -280,7 +346,9 @@ func TestEndToEndYear(t *testing.T) {
 				t.Fatalf("load: %s", stderr)
 			}
 			tp, year := fixtureSummary(t, c.fixture)
+			want := golden(t, file) // before ratesArgs changes directory
 			args := []string{"year", "-as-of", fixtureAsOf(t, c.fixture), "-taxpayer", tp, "-year", year}
+			args = append(args, ratesArgs(t, c.fixture)...)
 			if c.schedule3 {
 				args = append(args, "-schedule3")
 			}
@@ -288,7 +356,7 @@ func TestEndToEndYear(t *testing.T) {
 			if code != 0 {
 				t.Fatalf("year: exit %d: %s", code, stderr)
 			}
-			if want := golden(t, file); stdout != want {
+			if stdout != want {
 				t.Errorf("output differs from testdata/%s:\n%s", file, stdout)
 			}
 		})

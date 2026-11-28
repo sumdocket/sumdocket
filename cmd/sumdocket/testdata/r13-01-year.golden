@@ -1,0 +1,54 @@
+Capital gains summary for T1, tax year 2025, as of 2025-12-31. Amounts in CAD, shown rounded to cents.
+
+Dispositions
+  seq  date        security  event  units  proceeds  ACB       outlays  gain/loss  denied  allowed  status
+  8    2025-06-02  S1        sell   100    80000.00  75000.00  0.00     5000.00    0.00    5000.00  final
+
+Foreign currency gains and losses (ITA 39(1.1): only the net beyond $200 is reported)
+  currency proceeds  35000.00
+  gains              0.00
+  losses             0.00
+  net                0.00
+  excluded           0.00
+  reportable         0.00
+  note: Reportable is the net beyond the $200 exclusion. How the exclusion is shown on the form (an adjustment line or the computed excess) is not settled by any source found; this summary gives the year's actual currency proceeds and the reportable amount (decision 0036).
+  The reportable amount is included in the net gain or loss below.
+
+Totals
+  total proceeds        80000.00
+  gains                 5000.00
+  losses                0.00
+  net gain or loss      5000.00
+  inclusion rate        0.5
+  taxable capital gain  2500.00
+  net capital loss      0.00
+
+Schedule 3 (2025)
+  line   amount    description
+  13199  80000.00  Total proceeds of disposition: publicly traded shares, mutual fund units and other shares
+  13200  5000.00   Total gain or loss: publicly traded shares, mutual fund units and other shares
+
+T1135 foreign property (cost amount, not market value)
+  largest cost amount in the year  110000.00
+  first reached                    2025-01-01
+  form T1135 required              yes
+  part                             A or B
+
+Reasons
+  R11.EXCLUSION.APPLIED  An individual's foreign currency gains and losses for the year are netted, and only the part of the net beyond $200 either way is reported; on the 2025 Schedule 3 it goes on line 6 with the year's total currency proceeds.
+      ITA 39(1.1)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+      CRA T4037 Capital Gains  <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+      engine choice: docs/decisions/0029-currency-200-exclusion.md
+      engine choice: docs/decisions/0036-schedule-3-currency.md
+  R12.INCLUSION.RATE  Taxable capital gain and net capital loss use the tax year's inclusion rate (one-half for 2025 and 2026).
+      ITA 38(a)-(b)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-38.html>
+      Department of Finance, Report on Federal Tax Expenditures 2026, Part 2  <https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html>
+  R13.T1135.REQUIRED  The cost amount of specified foreign property was more than $100,000 at some time in the year (cost, not market value), so Form T1135 must be filed.
+      ITA 233.3(1) "specified foreign property", 233.3(3)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-233.3.html>
+      CRA Questions and answers about Form T1135  <https://www.canada.ca/en/revenue-agency/services/tax/international-non-residents/information-been-moved/foreign-reporting/questions-answers-about-form-t1135.html>
+      engine choice: docs/decisions/0030-t1135-flag.md
+      engine choice: docs/decisions/0038-t1135-inputs-and-scope.md
+  R20.REPORT.DISPOSITIONS  Every actual and deemed disposition is reported, including losses and those producing no tax, with the Schedule 3 line mapping of the year.
+      ITA 40(1), 230  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-230.html>
+      CRA T4037 Capital Gains  <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+      engine choice: docs/decisions/0023-schedule-3-line-mapping.md

@@ -213,3 +213,18 @@ func translation(currency string, leg date.Date, o observation, preceding bool) 
 		File: o.file.Name, SHA256: o.file.SHA256,
 	}
 }
+
+// Currencies returns the currencies the file has rates for, sorted.
+func (f *File) Currencies() []string {
+	return slices.Sorted(maps.Keys(f.series))
+}
+
+// Coverage returns the first and last observation dates for currency, or
+// ok false when the file has none.
+func (f *File) Coverage(currency string) (first, last date.Date, ok bool) {
+	obs := f.series[currency]
+	if len(obs) == 0 {
+		return date.Date{}, date.Date{}, false
+	}
+	return obs[0].date, obs[len(obs)-1].date, true
+}

@@ -60,6 +60,7 @@ day). No open points remain.
 | [0036](0036-schedule-3-currency.md) | Schedule 3 2025: currency on line 6, actual proceeds, reportable excess | D-Q16 | 05 rules 11, 20 | engine choice |
 | [0037](0037-business-foreign-cash.md) | A business-classified trade that moves foreign cash is refused | — | 05 rules 1, 11 | engine choice (refusal) |
 | [0038](0038-t1135-inputs-and-scope.md) | T1135: when the flag appears, holdings by account, missing locations refused | D §3 | 05 rule 13 | engine choice (scope and refusals) |
+| [0039](0039-rates-fetch-command.md) | An explicit `rates fetch` command downloads Bank of Canada rates; the engine stays offline | — | 05 rule 11 | engine choice (amends 0024) |
 
 Decisions are changed by adding a new record that supersedes an old one; superseded
 records stay in place with a pointer to their replacement.

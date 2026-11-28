@@ -1,7 +1,8 @@
 # 0024 — Foreign exchange rates come from an imported file; the engine stays offline
 
 - Status: accepted (PR #2, 2026-11-28); "4-decimal" in point 2 superseded by
-  [0031](0031-rates-file-inputs.md) point 2 (rates are used exactly as published)
+  [0031](0031-rates-file-inputs.md) point 2 (rates are used exactly as published); point 1
+  amended by [0039](0039-rates-fetch-command.md) (an explicit `rates fetch` command)
 - Plan questions: Q2, Q13
 - Kind: engine choice
 

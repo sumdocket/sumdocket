@@ -51,7 +51,7 @@ Corrections are new events; history is never rewritten. If the engine cannot com
 
 | | |
 |---|---|
-| 🔒 **Local-first** | Your data lives in a SQLite file on your machine. No account, no cloud, no network. |
+| 🔒 **Local-first** | Your data lives in a SQLite file on your machine. No account, no cloud. The engine never uses the network; the only command that does is `rates fetch`, which you run yourself to download exchange rates. |
 | 🧮 **Exact arithmetic** | Exact rational math end to end. No floating point, ever. |
 | 📖 **Cited to the source** | Every output row carries reason codes, each citing the Income Tax Act section or CRA guidance it implements. |
 | 🚫 **Refuses to guess** | Missing classification, missing FMV, ambiguous window? You get an error, not a silently wrong number. |
@@ -77,8 +77,8 @@ Each row lists the sources its reason codes cite; the full registry, with links,
 | Inclusion rate per year | ITA 38(a)–(b); Finance, Federal Tax Expenditures 2026 | ✅ slice B |
 | Net-capital-loss balances (reported, not applied) | ITA 111 | ✅ slice B |
 | Year summary & Schedule 3 export | ITA 40(1), 230; CRA T4037 | ✅ slice B |
-| Foreign currency, per-currency cash ledgers | ITA 261, 39(1.1) | 📅 slice D |
-| T1135 flag | ITA 233.3 | 📅 slice D |
+| Foreign currency: each amount at its own date's Bank of Canada rate, per-currency cash pools, the $200 net exclusion | ITA 261(1), 261(2), 39(2), 39(1.1), 47(1), 54; CRA Folio S5-F4-C1; CRA T4037 | ✅ slice D |
+| T1135 flag: cost amount at any time, Part A or B | ITA 233.3(1), 233.3(3); CRA "Questions and answers about Form T1135" | ✅ slice D |
 | Corporate rollovers & spin-offs | ITA 51, 85, 85.1, 86, 86.1, 87 | 📅 slice C |
 | Broker importers (Questrade, Wealthsimple) | - | 📅 slice E |
 
@@ -94,7 +94,32 @@ sumdocket load journal.db events.jsonl                       # append reviewed e
 sumdocket ledger -as-of 2025-12-31 journal.db                # per-security ledger
 sumdocket year -as-of 2025-12-31 -taxpayer T1 -year 2025 journal.db             # year summary
 sumdocket year -as-of 2025-12-31 -taxpayer T1 -year 2025 -schedule3 journal.db
+
+sumdocket rates fetch                                        # download Bank of Canada rates
+sumdocket ledger -as-of 2025-12-31 -rates boc-fx-rates.json journal.db         # with foreign amounts
 ```
+
+### Bank of Canada exchange rates
+
+Amounts in a foreign currency are translated at the Bank of Canada's daily rate for their
+own date (the trade date for trades, the payment date for distributions), or the closest
+earlier day the Bank published one. The engine reads rates only from files you pass with
+`-rates`; it never goes online itself.
+
+- **`sumdocket rates fetch`** downloads the Bank's daily rates for every currency, from
+  2017-01-03 to the latest business day, checks the file, and saves it as
+  `boc-fx-rates.json` (use `-out` to choose another name). It prints the file's SHA-256,
+  which every translated row also records, so a result can always be traced to the exact
+  rates behind it.
+- **Or download it yourself** from the Bank's Valet API:
+  `https://www.bankofcanada.ca/valet/observations/group/FX_RATES_DAILY/json?start_date=2017-01-03`
+  (JSON only, oldest first).
+- The Bank publishes each business day by 16:30 ET. A trade dated after the file's last
+  day is refused until you fetch again; so is a date in a period when the Bank was not
+  quoting that currency.
+
+Rates source: Bank of Canada, used under its [terms of use](https://www.bankofcanada.ca/terms/).
+The Bank does not endorse this project.
 
 Events are strict JSONL, validated on load. Every field is either a fact you attest to or a number the engine derives - never something in between.
 
@@ -108,7 +133,7 @@ The engine's correctness claims are public:
 
 ## 🗺️ Roadmap
 
-- **v0.1** - rules 1-4 (done), distributions/splits/year-end (done), FX and the T1135 flag, Questrade + Wealthsimple importers, rollovers
+- **v0.1** - rules 1-4 (done), distributions/splits/year-end (done), FX and the T1135 flag (done), Questrade + Wealthsimple importers, rollovers
 - **v0.2** - options, worthless shares, T5008 reconciliation report, more brokers
 - **v0.3** - gifts, death and migration, reserves, registered-account superficial-loss flows
 - **Hosted** - a paid layer for convenience (import, plain-English explanations). The engine and CLI stay open source, local and free.
