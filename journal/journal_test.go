@@ -1,0 +1,327 @@
+package journal
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+	"sort"
+	"testing"
+
+	"github.com/sumdocket/sumdocket/cite"
+	"github.com/sumdocket/sumdocket/date"
+	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/money"
+)
+
+// testEncoder is a deterministic stand-in for the canonical event-file
+// encoder (T6). %v on these value types is stable because money and date
+// types implement String.
+func testEncoder(e event.Event) ([]byte, error) {
+	return fmt.Appendf(nil, "%s|%+v", e.Kind(), e), nil
+}
+
+func d(s string) date.Date {
+	v, err := date.Parse(s)
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func q(s string) money.Quantity {
+	v, err := money.ParseQuantity(s)
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func a(s string) money.Amount {
+	v, err := money.ParseAmount(s)
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func buy(qty, cost string) event.Buy {
+	return event.Buy{
+		Account: "A1", Security: "S1", TradeDate: d("2025-02-03"), SettlementDate: d("2025-02-04"),
+		Quantity: q(qty), Cost: a(cost), Commission: a("0"), Currency: "CAD",
+	}
+}
+
+func sell(qty, proceeds string) event.Sell {
+	return event.Sell{
+		Account: "A1", Security: "S1", TradeDate: d("2025-06-16"), SettlementDate: d("2025-06-17"),
+		Quantity: q(qty), Proceeds: a(proceeds), Commission: a("0"), Currency: "CAD",
+	}
+}
+
+// setup returns a journal with T1, A1 and S1 defined (seq 1..3).
+func setup(t *testing.T) *Journal {
+	t.Helper()
+	j := New(testEncoder)
+	for _, e := range []event.Event{
+		event.DefineTaxpayer{ID: "T1"},
+		event.DefineAccount{ID: "A1", Taxpayer: "T1", Type: event.AccountTaxable},
+		event.DefineSecurity{ID: "S1", Issuer: "X", Class: "common", Currency: "CAD"},
+	} {
+		mustAppend(t, j, e)
+	}
+	return j
+}
+
+func mustAppend(t *testing.T, j *Journal, e event.Event) event.Seq {
+	t.Helper()
+	s, err := j.Append(e)
+	if err != nil {
+		t.Fatalf("Append(%s): %v", e.Kind(), err)
+	}
+	return s
+}
+
+func wantCode(t *testing.T, name string, err error, code cite.ErrorCode) {
+	t.Helper()
+	if !cite.IsCode(err, code) {
+		t.Errorf("%s: err = %v, want %s", name, err, code)
+	}
+}
+
+func TestSequenceNumbers(t *testing.T) {
+	j := setup(t)
+	s := mustAppend(t, j, buy("100", "1000"))
+	if s != 4 || j.Len() != 4 {
+		t.Fatalf("seq = %d, len = %d, want 4, 4", s, j.Len())
+	}
+	for i, e := range j.Entries() {
+		if e.Seq != event.Seq(i+1) {
+			t.Errorf("entry %d has seq %d", i, e.Seq)
+		}
+	}
+}
+
+func TestAppendValidates(t *testing.T) {
+	j := setup(t)
+	bad := buy("100", "1000")
+	bad.Currency = "USD"
+	_, err := j.Append(bad)
+	wantCode(t, "USD buy", err, cite.ErrNonCAD)
+	if j.Len() != 3 {
+		t.Errorf("failed append changed the journal (len %d)", j.Len())
+	}
+	if _, err := j.Append(nil); !cite.IsCode(err, cite.ErrInvalidEvent) {
+		t.Errorf("nil event err = %v", err)
+	}
+}
+
+func TestReferencesMustBeDefinedFirst(t *testing.T) {
+	j := New(testEncoder)
+	_, err := j.Append(event.DefineAccount{ID: "A1", Taxpayer: "T1", Type: event.AccountTaxable})
+	wantCode(t, "account before taxpayer", err, cite.ErrBadReference)
+
+	j = setup(t)
+	b := buy("1", "1")
+	b.Account = "A9"
+	_, err = j.Append(b)
+	wantCode(t, "unknown account", err, cite.ErrBadReference)
+
+	b = buy("1", "1")
+	b.Security = "S9"
+	_, err = j.Append(b)
+	wantCode(t, "unknown security", err, cite.ErrUnknownSecurity)
+
+	_, err = j.Append(event.Classify{Security: "S9", Classification: event.Capital})
+	wantCode(t, "classify unknown security", err, cite.ErrUnknownSecurity)
+
+	_, err = j.Append(event.TickerChange{Security: "S9", Date: d("2025-01-01"), NewTicker: "X"})
+	wantCode(t, "ticker change unknown security", err, cite.ErrUnknownSecurity)
+
+	_, err = j.Append(event.DefineTaxpayer{ID: "T2", SpouseOf: "T9"})
+	wantCode(t, "spouse of unknown", err, cite.ErrBadReference)
+}
+
+func TestDuplicateDefinitions(t *testing.T) {
+	j := setup(t)
+	_, err := j.Append(event.DefineTaxpayer{ID: "T1"})
+	wantCode(t, "dup taxpayer", err, cite.ErrInvalidEvent)
+	_, err = j.Append(event.DefineAccount{ID: "A1", Taxpayer: "T1", Type: event.AccountTaxable})
+	wantCode(t, "dup account", err, cite.ErrInvalidEvent)
+	_, err = j.Append(event.DefineSecurity{ID: "S1", Issuer: "X", Class: "common", Currency: "CAD"})
+	wantCode(t, "dup security", err, cite.ErrInvalidEvent)
+}
+
+func TestOneSpouse(t *testing.T) {
+	j := setup(t)
+	mustAppend(t, j, event.DefineTaxpayer{ID: "T2", SpouseOf: "T1"})
+	_, err := j.Append(event.DefineTaxpayer{ID: "T3", SpouseOf: "T1"})
+	wantCode(t, "second spouse", err, cite.ErrInvalidEvent)
+	_, err = j.Append(event.DefineTaxpayer{ID: "T4", SpouseOf: "T2"})
+	wantCode(t, "spouse of a spouse", err, cite.ErrInvalidEvent)
+	if sp, ok := j.SpouseOf("T1"); !ok || sp != "T2" {
+		t.Errorf("SpouseOf(T1) = %s, %v", sp, ok)
+	}
+	if sp, ok := j.SpouseOf("T2"); !ok || sp != "T1" {
+		t.Errorf("SpouseOf(T2) = %s, %v (relationship is symmetric)", sp, ok)
+	}
+}
+
+func TestReversal(t *testing.T) {
+	j := setup(t)
+	b := mustAppend(t, j, buy("100", "1000"))
+	r := mustAppend(t, j, event.Reversal{Target: b})
+	if !j.IsReversed(b) || j.IsReversed(r) {
+		t.Error("IsReversed")
+	}
+	// Active excludes the reversed event and the reversal itself.
+	for _, e := range j.Active() {
+		if e.Seq == b || e.Seq == r {
+			t.Errorf("Active contains seq %d", e.Seq)
+		}
+	}
+	if len(j.Active()) != 3 {
+		t.Errorf("Active len = %d, want 3", len(j.Active()))
+	}
+	// History is kept: the reversed event is still in Entries.
+	if j.Len() != 5 {
+		t.Errorf("Len = %d, want 5 (append-only)", j.Len())
+	}
+}
+
+func TestBadReversals(t *testing.T) {
+	j := setup(t)
+	b := mustAppend(t, j, buy("100", "1000"))
+	r := mustAppend(t, j, event.Reversal{Target: b})
+	cases := map[string]event.Seq{"nonexistent": 99, "already reversed": b, "a reversal": r, "self/future": 7}
+	for name, target := range cases {
+		_, err := j.Append(event.Reversal{Target: target})
+		wantCode(t, name, err, cite.ErrBadReference)
+	}
+}
+
+func TestCannotReverseReferencedDefinition(t *testing.T) {
+	j := setup(t)
+	mustAppend(t, j, buy("100", "1000"))
+	_, err := j.Append(event.Reversal{Target: 3}) // S1, referenced by the buy
+	wantCode(t, "reverse referenced security", err, cite.ErrBadReference)
+	_, err = j.Append(event.Reversal{Target: 1}) // T1, referenced by A1
+	wantCode(t, "reverse referenced taxpayer", err, cite.ErrBadReference)
+}
+
+func TestReversedDefinitionCanBeRedefined(t *testing.T) {
+	j := setup(t)
+	mustAppend(t, j, event.Reversal{Target: 3}) // S1 not referenced yet
+	b := buy("1", "1")
+	if _, err := j.Append(b); !cite.IsCode(err, cite.ErrUnknownSecurity) {
+		t.Errorf("buy of reversed security err = %v", err)
+	}
+	mustAppend(t, j, event.DefineSecurity{ID: "S1", Issuer: "X", Class: "pref", Currency: "CAD"})
+	mustAppend(t, j, b)
+}
+
+func TestDeclarationMustReferenceSell(t *testing.T) {
+	j := setup(t)
+	bs := mustAppend(t, j, buy("100", "1000"))
+	ss := mustAppend(t, j, sell("100", "600"))
+	_, err := j.Append(event.RegisteredRepurchaseDeclaration{Sale: bs, Quantity: q("0")})
+	wantCode(t, "declaration on a buy", err, cite.ErrBadReference)
+	_, err = j.Append(event.RegisteredRepurchaseDeclaration{Sale: 99, Quantity: q("0")})
+	wantCode(t, "declaration on nothing", err, cite.ErrBadReference)
+	ds := mustAppend(t, j, event.RegisteredRepurchaseDeclaration{Sale: ss, Quantity: q("0")})
+	_, err = j.Append(event.RegisteredRepurchaseDeclaration{Sale: ss, Quantity: q("1")})
+	wantCode(t, "second declaration for the same sale", err, cite.ErrInvalidEvent)
+	_, err = j.Append(event.Reversal{Target: ss})
+	wantCode(t, "reverse a declared sale", err, cite.ErrBadReference)
+	mustAppend(t, j, event.Reversal{Target: ds})
+	mustAppend(t, j, event.Reversal{Target: ss})
+}
+
+func TestOutOfScopeKindRejected(t *testing.T) {
+	j := setup(t)
+	_, err := j.Append(fakeEvent{})
+	wantCode(t, "fake kind", err, cite.ErrUnsupportedEvent)
+}
+
+type fakeEvent struct{}
+
+func (fakeEvent) Kind() event.Kind { return "split" }
+func (fakeEvent) Validate() error  { return nil }
+
+func TestEntriesAreCopies(t *testing.T) {
+	j := setup(t)
+	es := j.Entries()
+	es[0].Seq = 42
+	es[0].Event = event.DefineTaxpayer{ID: "EVIL"}
+	if got := j.Entries()[0]; got.Seq != 1 || got.Event.(event.DefineTaxpayer).ID != "T1" {
+		t.Errorf("journal mutated through Entries(): %+v", got)
+	}
+}
+
+func TestHashChainAndVerify(t *testing.T) {
+	j := setup(t)
+	mustAppend(t, j, buy("100", "1000"))
+	es := j.Entries()
+	if err := Verify(es, testEncoder); err != nil {
+		t.Fatalf("Verify(clean): %v", err)
+	}
+	if es[len(es)-1].Hash != j.Head() {
+		t.Error("Head != last entry hash")
+	}
+	if es[1].PrevHash != es[0].Hash {
+		t.Error("PrevHash does not chain")
+	}
+
+	tampered := j.Entries()
+	tampered[3].Event = buy("100", "999")
+	if err := Verify(tampered, testEncoder); !errors.Is(err, ErrTampered) {
+		t.Errorf("Verify(tampered event) err = %v", err)
+	}
+	dropped := append(j.Entries()[:1], j.Entries()[2:]...)
+	if err := Verify(dropped, testEncoder); !errors.Is(err, ErrTampered) {
+		t.Errorf("Verify(dropped entry) err = %v", err)
+	}
+	reordered := j.Entries()
+	reordered[1], reordered[2] = reordered[2], reordered[1]
+	if err := Verify(reordered, testEncoder); !errors.Is(err, ErrTampered) {
+		t.Errorf("Verify(reordered) err = %v", err)
+	}
+}
+
+func TestSameEventsSameHead(t *testing.T) {
+	first, second := setup(t), setup(t)
+	if first.Head() != second.Head() {
+		t.Error("identical journals have different heads")
+	}
+}
+
+// The public API has no way to change or remove a stored entry.
+func TestNoMutatingMethods(t *testing.T) {
+	allowed := map[string]bool{
+		"Append": true, "Entries": true, "Len": true, "Head": true, "Get": true,
+		"IsReversed": true, "Active": true, "SpouseOf": true,
+	}
+	typ := reflect.TypeFor[*Journal]()
+	var names []string
+	for i := range typ.NumMethod() {
+		names = append(names, typ.Method(i).Name)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if !allowed[n] {
+			t.Errorf("unexpected exported method %s; the journal must stay append-only", n)
+		}
+	}
+}
+
+func TestGet(t *testing.T) {
+	j := setup(t)
+	if e, ok := j.Get(2); !ok || e.Event.Kind() != event.KindDefineAccount {
+		t.Errorf("Get(2) = %+v, %v", e, ok)
+	}
+	if _, ok := j.Get(0); ok {
+		t.Error("Get(0) should not exist")
+	}
+	if _, ok := j.Get(99); ok {
+		t.Error("Get(99) should not exist")
+	}
+}
