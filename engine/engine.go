@@ -5,20 +5,20 @@
 // (taxpayers, accounts, securities, classifications, declarations) from the
 // undated events; take the dated events (buy, sell, ticker change) known at
 // the as-of date, order them by trade date then sequence (decision 0007);
-// select each event's rule pack by trade date (decision 0013); run the rule
-// handlers; then the finalizers. Any error aborts with no partial result.
-// The engine never reads the clock.
+// select each event's rule pack by trade date (decision 0013); apply the
+// rules. Any error aborts with no partial result. The engine never reads the
+// clock.
 package engine
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
 	"github.com/sumdocket/sumdocket/event"
 	"github.com/sumdocket/sumdocket/journal"
 	"github.com/sumdocket/sumdocket/ledger"
-	"github.com/sumdocket/sumdocket/money"
 	"github.com/sumdocket/sumdocket/rulepack"
 )
 
@@ -26,7 +26,16 @@ import (
 // Entries are normally journal.Journal.Active(); their order does not
 // matter.
 func Compute(entries []journal.Entry, asOf date.Date) (*ledger.Result, error) {
-	return compute(defaultConfig(), entries, asOf)
+	s, err := newState(entries, asOf)
+	if err != nil {
+		return nil, err
+	}
+	// Rules 1-4 are applied here as they are implemented (plan T10-T14).
+	res := s.result()
+	if err := res.Validate(); err != nil {
+		return nil, err
+	}
+	return res, nil
 }
 
 // item is one dated event in processing order, with its rule pack.
@@ -34,21 +43,6 @@ type item struct {
 	entry journal.Entry
 	date  date.Date
 	pack  rulepack.Pack
-}
-
-type handler func(*state, item) error
-
-type config struct {
-	selectPack func(date.Date) (rulepack.Pack, error)
-	handlers   []handler
-	finalizers []func(*state) error
-	inspect    func(*state) // test hook, called after finalizers
-}
-
-// defaultConfig wires the shipped rule packs and the rule handlers. Rule
-// handlers are added task by task (plan T10-T14).
-func defaultConfig() config {
-	return config{selectPack: rulepack.Select}
 }
 
 // context is everything the undated events define.
@@ -79,12 +73,14 @@ type state struct {
 	excluded []ledger.Excluded
 }
 
-func compute(c config, entries []journal.Entry, asOf date.Date) (*ledger.Result, error) {
+// newState builds the definition context and the ordered, pack-tagged list
+// of dated events known at asOf.
+func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 	if asOf.IsZero() {
 		return nil, cite.ErrAsOfRequired.New("an explicit as-of date is required; the engine never reads the clock (decision 0004)")
 	}
-	sorted := append([]journal.Entry(nil), entries...)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Seq < sorted[j].Seq })
+	sorted := slices.Clone(entries)
+	slices.SortFunc(sorted, func(a, b journal.Entry) int { return cmp.Compare(a.Seq, b.Seq) })
 
 	s := &state{
 		asOf: asOf,
@@ -97,52 +93,25 @@ func compute(c config, entries []journal.Entry, asOf date.Date) (*ledger.Result,
 		},
 		pools: map[poolKey]*ledger.Pool{},
 	}
-
 	for _, e := range sorted {
 		d, dated := tradeDate(e.Event)
-		if !dated {
+		switch {
+		case !dated:
 			s.define(e)
-			continue
-		}
-		if d.After(asOf) {
-			continue // not yet known at the as-of date (decision 0004)
-		}
-		s.items = append(s.items, item{entry: e, date: d})
-	}
-	sort.SliceStable(s.items, func(i, j int) bool {
-		if cmp := s.items[i].date.Compare(s.items[j].date); cmp != 0 {
-			return cmp < 0
-		}
-		return s.items[i].entry.Seq < s.items[j].entry.Seq
-	})
-
-	for i := range s.items {
-		p, err := c.selectPack(s.items[i].date)
-		if err != nil {
-			return nil, err
-		}
-		s.items[i].pack = p
-	}
-	for _, it := range s.items {
-		for _, h := range c.handlers {
-			if err := h(s, it); err != nil {
+		case d.After(asOf):
+			// Not yet known at the as-of date (decision 0004).
+		default:
+			pack, err := rulepack.Select(d)
+			if err != nil {
 				return nil, err
 			}
+			s.items = append(s.items, item{entry: e, date: d, pack: pack})
 		}
 	}
-	for _, f := range c.finalizers {
-		if err := f(s); err != nil {
-			return nil, err
-		}
-	}
-	if c.inspect != nil {
-		c.inspect(s)
-	}
-	res := s.result()
-	if err := res.Validate(); err != nil {
-		return nil, err
-	}
-	return res, nil
+	// Trade date, then journal sequence (decision 0007). The sort is stable
+	// and items are already in sequence order.
+	slices.SortStableFunc(s.items, func(a, b item) int { return a.date.Compare(b.date) })
+	return s, nil
 }
 
 // tradeDate returns the recognition date of dated events (decision 0007).
@@ -179,20 +148,6 @@ func (s *state) define(e journal.Entry) {
 	}
 }
 
-// pool returns the pool for (taxpayer, security), creating it if needed.
-func (s *state) pool(tp event.TaxpayerID, sec event.SecurityID) *ledger.Pool {
-	k := poolKey{tp, sec}
-	p, ok := s.pools[k]
-	if !ok {
-		p = &ledger.Pool{
-			Taxpayer: tp, Security: sec, Ticker: s.ctx.securities[sec].Ticker,
-			Units: money.Quantity{}, ACB: money.Amount{}, Rows: []ledger.Row{},
-		}
-		s.pools[k] = p
-	}
-	return p
-}
-
 func (s *state) result() *ledger.Result {
 	r := &ledger.Result{AsOf: s.asOf, Pools: []ledger.Pool{}, Excluded: append([]ledger.Excluded{}, s.excluded...)}
 	for _, p := range s.pools {
@@ -203,6 +158,9 @@ func (s *state) result() *ledger.Result {
 			}
 		}
 	}
-	r.Sort()
+	slices.SortFunc(r.Pools, func(a, b ledger.Pool) int {
+		return cmp.Or(cmp.Compare(a.Taxpayer, b.Taxpayer), cmp.Compare(a.Security, b.Security))
+	})
+	slices.SortFunc(r.Excluded, func(a, b ledger.Excluded) int { return cmp.Compare(a.Seq, b.Seq) })
 	return r
 }

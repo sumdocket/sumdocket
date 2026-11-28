@@ -78,18 +78,9 @@ func TestValidate(t *testing.T) {
 	}
 }
 
-func TestSort(t *testing.T) {
-	r := sample()
-	r.Excluded = []Excluded{{Seq: 9, Reasons: []cite.Code{cite.ClassBusinessExcluded}}, {Seq: 5, Reasons: []cite.Code{cite.ClassBusinessExcluded}}}
-	r.Sort()
-	if r.Pools[0].Taxpayer != "T1" || r.Excluded[0].Seq != 5 {
-		t.Errorf("Sort: pools %s..., excluded %d...", r.Pools[0].Taxpayer, r.Excluded[0].Seq)
-	}
-}
-
 func TestWriteJSONIsExactAndStable(t *testing.T) {
 	r := sample()
-	third, _ := amt("1").DivQuantity(qty("3"))
+	third, _ := amt("1").MulQuo(qty("1"), qty("3"))
 	r.Pools[1].Rows[0].ACBDelta = third
 	var a, b bytes.Buffer
 	if err := WriteJSON(&a, r); err != nil {
@@ -109,13 +100,5 @@ func TestWriteJSONIsExactAndStable(t *testing.T) {
 	}
 	if strings.Contains(s, `"disposition"`) {
 		t.Error("nil disposition should be omitted")
-	}
-}
-
-func TestCitations(t *testing.T) {
-	cs := Citations([]cite.Code{cite.SLDenied, cite.SLRegisteredPermanent})
-	// Both codes cite ITA 54 and 40(2)(g)(i); duplicates collapse.
-	if len(cs) != 2 {
-		t.Errorf("Citations = %v, want 2 unique", cs)
 	}
 }

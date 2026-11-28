@@ -38,9 +38,6 @@ func (q Quantity) Sub(o Quantity) (Quantity, error) {
 // Cmp compares q and o and returns -1, 0 or +1.
 func (q Quantity) Cmp(o Quantity) int { return q.rat().Cmp(o.rat()) }
 
-// Equal reports whether q and o are exactly equal.
-func (q Quantity) Equal(o Quantity) bool { return q.Cmp(o) == 0 }
-
 // IsZero reports whether q is zero.
 func (q Quantity) IsZero() bool { return q.rat().Sign() == 0 }
 
@@ -50,21 +47,6 @@ func (q Quantity) Exact() string { return exactString(q.r) }
 
 // String implements fmt.Stringer with the exact value.
 func (q Quantity) String() string { return q.Exact() }
-
-// MinQuantity returns the smallest of its arguments, or zero if there are
-// none.
-func MinQuantity(qs ...Quantity) Quantity {
-	if len(qs) == 0 {
-		return Quantity{}
-	}
-	m := qs[0]
-	for _, q := range qs[1:] {
-		if q.Cmp(m) < 0 {
-			m = q
-		}
-	}
-	return m
-}
 
 // MarshalText encodes the exact value (see Exact). It never rounds.
 func (q Quantity) MarshalText() ([]byte, error) { return []byte(q.Exact()), nil }

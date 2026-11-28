@@ -59,8 +59,5 @@ func (d Date) Before(o Date) bool { return d.Compare(o) < 0 }
 // After reports whether d is strictly after o.
 func (d Date) After(o Date) bool { return d.Compare(o) > 0 }
 
-// Between reports whether from <= d <= to (inclusive at both ends).
-func (d Date) Between(from, to Date) bool { return d.Compare(from) >= 0 && d.Compare(to) <= 0 }
-
 // MarshalText encodes the date as YYYY-MM-DD.
 func (d Date) MarshalText() ([]byte, error) { return []byte(d.String()), nil }

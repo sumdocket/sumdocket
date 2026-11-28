@@ -132,14 +132,8 @@ func TestErrorCodes(t *testing.T) {
 	}
 }
 
-func TestEngineErrorMatchesByCode(t *testing.T) {
+func TestEngineError(t *testing.T) {
 	err := ErrInsufficientUnits.New("sell 150 of S1, pool holds 100")
-	if !errors.Is(err, ErrInsufficientUnits.New("")) {
-		t.Error("errors.Is should match on code")
-	}
-	if errors.Is(err, ErrMissingClassification.New("")) {
-		t.Error("errors.Is matched a different code")
-	}
 	var ee *Error
 	if !errors.As(err, &ee) || ee.Code != ErrInsufficientUnits {
 		t.Errorf("errors.As failed: %v", err)

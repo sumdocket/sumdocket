@@ -38,19 +38,23 @@ func qty(t *testing.T, s string) money.Quantity {
 
 func validBuy(t *testing.T) Buy {
 	return Buy{
-		Account: "A1", Security: "S1",
-		TradeDate: d(t, "2025-02-03"), SettlementDate: d(t, "2025-02-04"),
-		Quantity: qty(t, "100"), Cost: amt(t, "1000"), Commission: amt(t, "10"),
-		Currency: "CAD",
+		Trade: Trade{
+			Account: "A1", Security: "S1",
+			TradeDate: d(t, "2025-02-03"), SettlementDate: d(t, "2025-02-04"),
+			Quantity: qty(t, "100"), Commission: amt(t, "10"), Currency: "CAD",
+		},
+		Cost: amt(t, "1000"),
 	}
 }
 
 func validSell(t *testing.T) Sell {
 	return Sell{
-		Account: "A1", Security: "S1",
-		TradeDate: d(t, "2025-08-05"), SettlementDate: d(t, "2025-08-06"),
-		Quantity: qty(t, "100"), Proceeds: amt(t, "1300"), Commission: amt(t, "15"),
-		Currency: "CAD",
+		Trade: Trade{
+			Account: "A1", Security: "S1",
+			TradeDate: d(t, "2025-08-05"), SettlementDate: d(t, "2025-08-06"),
+			Quantity: qty(t, "100"), Commission: amt(t, "15"), Currency: "CAD",
+		},
+		Proceeds: amt(t, "1300"),
 	}
 }
 

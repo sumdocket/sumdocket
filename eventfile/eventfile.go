@@ -37,7 +37,7 @@ func ReadAll(r io.Reader) ([]event.Event, error) {
 	n := 0
 	for sc.Scan() {
 		n++
-		e, err := ParseLine(sc.Bytes())
+		e, err := parseLine(sc.Bytes())
 		if err != nil {
 			return nil, atLine(n, err)
 		}
@@ -57,11 +57,13 @@ func atLine(n int, err error) error {
 	return cite.ErrInvalidEvent.Newf("line %d: %v", n, err)
 }
 
-// object is one decoded JSON object, keys mapped to raw values, with the
-// keys that were consumed tracked so leftovers can be reported.
+// object is one decoded JSON object. Its accessors record the first error
+// in err and return zero values after that, so a decoder can read every key
+// and check err once.
 type object struct {
 	raw  map[string]json.RawMessage
 	used map[string]bool
+	err  error
 }
 
 func decodeObject(line []byte) (*object, error) {
@@ -69,7 +71,6 @@ func decodeObject(line []byte) (*object, error) {
 		return nil, cite.ErrInvalidEvent.New("blank line")
 	}
 	dec := json.NewDecoder(bytes.NewReader(line))
-	dec.UseNumber()
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, cite.ErrInvalidEvent.Newf("invalid JSON: %v", err)
@@ -83,10 +84,7 @@ func decodeObject(line []byte) (*object, error) {
 		if err != nil {
 			return nil, cite.ErrInvalidEvent.Newf("invalid JSON: %v", err)
 		}
-		key, ok := kt.(string)
-		if !ok {
-			return nil, cite.ErrInvalidEvent.New("invalid JSON object key")
-		}
+		key := kt.(string) // inside an object, a key token is always a string
 		if _, dup := o.raw[key]; dup {
 			return nil, cite.ErrInvalidEvent.Newf("duplicate key %q", key)
 		}
@@ -105,111 +103,112 @@ func decodeObject(line []byte) (*object, error) {
 	return o, nil
 }
 
-func (o *object) str(key string, required bool) (string, error) {
-	v, ok := o.raw[key]
-	if !ok {
-		if required {
-			return "", cite.ErrInvalidEvent.Newf("missing required key %q", key)
-		}
-		return "", nil
+// fail records err as the object's first error.
+func (o *object) fail(err error) {
+	if o.err == nil {
+		o.err = err
 	}
-	o.used[key] = true
-	if len(v) == 0 || v[0] != '"' {
-		return "", cite.ErrInvalidEvent.Newf("key %q must be a JSON string", key)
-	}
-	var s string
-	if err := json.Unmarshal(v, &s); err != nil {
-		return "", cite.ErrInvalidEvent.Newf("key %q: %v", key, err)
-	}
-	if s == "" {
-		return "", cite.ErrInvalidEvent.Newf("key %q must not be empty (omit an optional key instead)", key)
-	}
-	return s, nil
 }
 
-func (o *object) amount(key string) (money.Amount, error) {
-	s, err := o.str(key, true)
-	if err != nil {
-		return money.Amount{}, err
+// str returns a string value. Missing optional keys give "".
+func (o *object) str(key string, required bool) string {
+	v, ok := o.raw[key]
+	if o.err != nil || (!ok && !required) {
+		return ""
+	}
+	if !ok {
+		o.fail(cite.ErrInvalidEvent.Newf("missing required key %q", key))
+		return ""
+	}
+	o.used[key] = true
+	var s string
+	if len(v) == 0 || v[0] != '"' || json.Unmarshal(v, &s) != nil {
+		o.fail(cite.ErrInvalidEvent.Newf("key %q must be a JSON string", key))
+		return ""
+	}
+	if s == "" {
+		o.fail(cite.ErrInvalidEvent.Newf("key %q must not be empty (omit an optional key instead)", key))
+	}
+	return s
+}
+
+func (o *object) amount(key string) money.Amount {
+	s := o.str(key, true)
+	if o.err != nil {
+		return money.Amount{}
 	}
 	a, err := money.ParseAmount(s)
 	if err != nil {
-		return money.Amount{}, cite.ErrInvalidEvent.Newf("key %q: %v", key, err)
+		o.fail(cite.ErrInvalidEvent.Newf("key %q: %v", key, err))
 	}
-	return a, nil
+	return a
 }
 
-func (o *object) quantity(key string) (money.Quantity, error) {
-	s, err := o.str(key, true)
-	if err != nil {
-		return money.Quantity{}, err
+func (o *object) quantity(key string) money.Quantity {
+	s := o.str(key, true)
+	if o.err != nil {
+		return money.Quantity{}
 	}
 	q, err := money.ParseQuantity(s)
 	if err != nil {
-		return money.Quantity{}, cite.ErrInvalidEvent.Newf("key %q: %v", key, err)
+		o.fail(cite.ErrInvalidEvent.Newf("key %q: %v", key, err))
 	}
-	return q, nil
+	return q
 }
 
-func (o *object) date(key string) (date.Date, error) {
-	s, err := o.str(key, true)
-	if err != nil {
-		return date.Date{}, err
+func (o *object) date(key string) date.Date {
+	s := o.str(key, true)
+	if o.err != nil {
+		return date.Date{}
 	}
 	d, err := date.Parse(s)
 	if err != nil {
-		return date.Date{}, cite.ErrInvalidEvent.Newf("key %q: %v", key, err)
+		o.fail(cite.ErrInvalidEvent.Newf("key %q: %v", key, err))
 	}
-	return d, nil
+	return d
 }
 
-func (o *object) seq(key string) (event.Seq, error) {
+// seq returns a journal sequence number: a positive JSON integer with no
+// sign, fraction, exponent or leading zero.
+func (o *object) seq(key string) event.Seq {
 	v, ok := o.raw[key]
+	if o.err != nil {
+		return 0
+	}
 	if !ok {
-		return 0, cite.ErrInvalidEvent.Newf("missing required key %q", key)
+		o.fail(cite.ErrInvalidEvent.Newf("missing required key %q", key))
+		return 0
 	}
 	o.used[key] = true
-	// A positive integer literal with no sign, fraction or exponent.
-	for i, c := range v {
-		if c < '0' || c > '9' || (i == 0 && c == '0') {
-			return 0, cite.ErrInvalidEvent.Newf("key %q must be a positive integer", key)
-		}
-	}
 	n, err := strconv.ParseInt(string(v), 10, 64)
-	if err != nil || n <= 0 {
-		return 0, cite.ErrInvalidEvent.Newf("key %q must be a positive integer", key)
+	if err != nil || n <= 0 { // the JSON decoder already rejected "+3" and "03"
+		o.fail(cite.ErrInvalidEvent.Newf("key %q must be a positive integer", key))
+		return 0
 	}
-	return event.Seq(n), nil
+	return event.Seq(n)
 }
 
-func (o *object) leftovers() error {
-	for k := range o.raw {
-		if !o.used[k] {
-			return cite.ErrInvalidEvent.Newf("unknown key %q", k)
-		}
-	}
-	return nil
-}
-
-// ParseLine parses one event line and validates the event on its own.
-func ParseLine(line []byte) (event.Event, error) {
+// parseLine parses one event line and validates the event on its own.
+func parseLine(line []byte) (event.Event, error) {
 	o, err := decodeObject(line)
 	if err != nil {
 		return nil, err
 	}
-	kind, err := o.str("kind", true)
-	if err != nil {
-		return nil, err
+	kind := o.str("kind", true)
+	if o.err != nil {
+		return nil, o.err
 	}
 	if err := event.CheckKind(kind); err != nil {
 		return nil, err
 	}
-	e, err := decodeKind(event.Kind(kind), o)
-	if err != nil {
-		return nil, err
+	e := decodeKind(event.Kind(kind), o)
+	if o.err != nil {
+		return nil, o.err
 	}
-	if err := o.leftovers(); err != nil {
-		return nil, err
+	for k := range o.raw {
+		if !o.used[k] {
+			return nil, cite.ErrInvalidEvent.Newf("unknown key %q", k)
+		}
 	}
 	if err := e.Validate(); err != nil {
 		return nil, err
@@ -217,129 +216,60 @@ func ParseLine(line []byte) (event.Event, error) {
 	return e, nil
 }
 
-// fields decodes keys in order and stops at the first error.
-type fields struct {
-	o   *object
-	err error
-}
-
-func (f *fields) str(key string, required bool) string {
-	if f.err != nil {
-		return ""
+// decodeKind reads the keys of kind k. CheckKind has already accepted k.
+func decodeKind(k event.Kind, o *object) event.Event {
+	trade := func() event.Trade {
+		return event.Trade{
+			Account:        event.AccountID(o.str("account", true)),
+			Security:       event.SecurityID(o.str("security", true)),
+			TradeDate:      o.date("trade_date"),
+			SettlementDate: o.date("settlement_date"),
+			Quantity:       o.quantity("quantity"),
+			Commission:     o.amount("commission"),
+			Currency:       o.str("currency", true),
+			Classification: event.Classification(o.str("classification", false)),
+		}
 	}
-	s, err := f.o.str(key, required)
-	f.err = err
-	return s
-}
-
-func (f *fields) amount(key string) money.Amount {
-	if f.err != nil {
-		return money.Amount{}
-	}
-	a, err := f.o.amount(key)
-	f.err = err
-	return a
-}
-
-func (f *fields) quantity(key string) money.Quantity {
-	if f.err != nil {
-		return money.Quantity{}
-	}
-	q, err := f.o.quantity(key)
-	f.err = err
-	return q
-}
-
-func (f *fields) date(key string) date.Date {
-	if f.err != nil {
-		return date.Date{}
-	}
-	d, err := f.o.date(key)
-	f.err = err
-	return d
-}
-
-func (f *fields) seq(key string) event.Seq {
-	if f.err != nil {
-		return 0
-	}
-	s, err := f.o.seq(key)
-	f.err = err
-	return s
-}
-
-func decodeKind(k event.Kind, o *object) (event.Event, error) {
-	f := &fields{o: o}
-	var e event.Event
 	switch k {
 	case event.KindDefineTaxpayer:
-		e = event.DefineTaxpayer{
-			ID:       event.TaxpayerID(f.str("id", true)),
-			SpouseOf: event.TaxpayerID(f.str("spouse_of", false)),
+		return event.DefineTaxpayer{
+			ID:       event.TaxpayerID(o.str("id", true)),
+			SpouseOf: event.TaxpayerID(o.str("spouse_of", false)),
 		}
 	case event.KindDefineAccount:
-		e = event.DefineAccount{
-			ID:       event.AccountID(f.str("id", true)),
-			Taxpayer: event.TaxpayerID(f.str("taxpayer", true)),
-			Type:     event.AccountType(f.str("type", true)),
+		return event.DefineAccount{
+			ID:       event.AccountID(o.str("id", true)),
+			Taxpayer: event.TaxpayerID(o.str("taxpayer", true)),
+			Type:     event.AccountType(o.str("type", true)),
 		}
 	case event.KindDefineSecurity:
-		e = event.DefineSecurity{
-			ID:       event.SecurityID(f.str("id", true)),
-			Issuer:   f.str("issuer", true),
-			Class:    f.str("class", true),
-			Ticker:   f.str("ticker", false),
-			Currency: f.str("currency", true),
+		return event.DefineSecurity{
+			ID:       event.SecurityID(o.str("id", true)),
+			Issuer:   o.str("issuer", true),
+			Class:    o.str("class", true),
+			Ticker:   o.str("ticker", false),
+			Currency: o.str("currency", true),
 		}
 	case event.KindTickerChange:
-		e = event.TickerChange{
-			Security:  event.SecurityID(f.str("security", true)),
-			Date:      f.date("date"),
-			NewTicker: f.str("new_ticker", true),
+		return event.TickerChange{
+			Security:  event.SecurityID(o.str("security", true)),
+			Date:      o.date("date"),
+			NewTicker: o.str("new_ticker", true),
 		}
 	case event.KindClassify:
-		e = event.Classify{
-			Security:       event.SecurityID(f.str("security", true)),
-			Classification: event.Classification(f.str("classification", true)),
+		return event.Classify{
+			Security:       event.SecurityID(o.str("security", true)),
+			Classification: event.Classification(o.str("classification", true)),
 		}
 	case event.KindBuy:
-		e = event.Buy{
-			Account:        event.AccountID(f.str("account", true)),
-			Security:       event.SecurityID(f.str("security", true)),
-			TradeDate:      f.date("trade_date"),
-			SettlementDate: f.date("settlement_date"),
-			Quantity:       f.quantity("quantity"),
-			Cost:           f.amount("cost"),
-			Commission:     f.amount("commission"),
-			Currency:       f.str("currency", true),
-			Classification: event.Classification(f.str("classification", false)),
-		}
+		return event.Buy{Trade: trade(), Cost: o.amount("cost")}
 	case event.KindSell:
-		e = event.Sell{
-			Account:        event.AccountID(f.str("account", true)),
-			Security:       event.SecurityID(f.str("security", true)),
-			TradeDate:      f.date("trade_date"),
-			SettlementDate: f.date("settlement_date"),
-			Quantity:       f.quantity("quantity"),
-			Proceeds:       f.amount("proceeds"),
-			Commission:     f.amount("commission"),
-			Currency:       f.str("currency", true),
-			Classification: event.Classification(f.str("classification", false)),
-		}
+		return event.Sell{Trade: trade(), Proceeds: o.amount("proceeds")}
 	case event.KindRegisteredRepurchaseDeclaration:
-		e = event.RegisteredRepurchaseDeclaration{
-			Sale:     f.seq("sale"),
-			Quantity: f.quantity("quantity"),
-		}
-	case event.KindReversal:
-		e = event.Reversal{Target: f.seq("target")}
-	default:
-		return nil, cite.ErrUnsupportedEvent.Newf("event kind %q", k)
+		return event.RegisteredRepurchaseDeclaration{Sale: o.seq("sale"), Quantity: o.quantity("quantity")}
+	default: // event.KindReversal
+		return event.Reversal{Target: o.seq("target")}
 	}
-	if f.err != nil {
-		return nil, f.err
-	}
-	return e, nil
 }
 
 // kv is one key/value pair of the canonical output, in order.

@@ -56,12 +56,6 @@ func TestCompare(t *testing.T) {
 	if !a.Before(b) || b.Before(a) || !b.After(a) {
 		t.Error("Before/After")
 	}
-	if !a.Between(mustParse(t, "2025-06-16"), b) || !b.Between(a, b) {
-		t.Error("Between must be inclusive at both ends")
-	}
-	if mustParse(t, "2025-07-17").Between(a, b) {
-		t.Error("Between: day after end must be outside")
-	}
 }
 
 func TestYear(t *testing.T) {

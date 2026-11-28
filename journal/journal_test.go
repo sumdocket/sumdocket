@@ -2,7 +2,6 @@ package journal
 
 import (
 	"errors"
-	"fmt"
 	"reflect"
 	"sort"
 	"testing"
@@ -12,13 +11,6 @@ import (
 	"github.com/sumdocket/sumdocket/event"
 	"github.com/sumdocket/sumdocket/money"
 )
-
-// testEncoder is a deterministic stand-in for the canonical event-file
-// encoder (T6). %v on these value types is stable because money and date
-// types implement String.
-func testEncoder(e event.Event) ([]byte, error) {
-	return fmt.Appendf(nil, "%s|%+v", e.Kind(), e), nil
-}
 
 func d(s string) date.Date {
 	v, err := date.Parse(s)
@@ -46,22 +38,28 @@ func a(s string) money.Amount {
 
 func buy(qty, cost string) event.Buy {
 	return event.Buy{
-		Account: "A1", Security: "S1", TradeDate: d("2025-02-03"), SettlementDate: d("2025-02-04"),
-		Quantity: q(qty), Cost: a(cost), Commission: a("0"), Currency: "CAD",
+		Trade: event.Trade{
+			Account: "A1", Security: "S1", TradeDate: d("2025-02-03"), SettlementDate: d("2025-02-04"),
+			Quantity: q(qty), Commission: a("0"), Currency: "CAD",
+		},
+		Cost: a(cost),
 	}
 }
 
 func sell(qty, proceeds string) event.Sell {
 	return event.Sell{
-		Account: "A1", Security: "S1", TradeDate: d("2025-06-16"), SettlementDate: d("2025-06-17"),
-		Quantity: q(qty), Proceeds: a(proceeds), Commission: a("0"), Currency: "CAD",
+		Trade: event.Trade{
+			Account: "A1", Security: "S1", TradeDate: d("2025-06-16"), SettlementDate: d("2025-06-17"),
+			Quantity: q(qty), Commission: a("0"), Currency: "CAD",
+		},
+		Proceeds: a(proceeds),
 	}
 }
 
 // setup returns a journal with T1, A1 and S1 defined (seq 1..3).
 func setup(t *testing.T) *Journal {
 	t.Helper()
-	j := New(testEncoder)
+	j := New()
 	for _, e := range []event.Event{
 		event.DefineTaxpayer{ID: "T1"},
 		event.DefineAccount{ID: "A1", Taxpayer: "T1", Type: event.AccountTaxable},
@@ -116,7 +114,7 @@ func TestAppendValidates(t *testing.T) {
 }
 
 func TestReferencesMustBeDefinedFirst(t *testing.T) {
-	j := New(testEncoder)
+	j := New()
 	_, err := j.Append(event.DefineAccount{ID: "A1", Taxpayer: "T1", Type: event.AccountTaxable})
 	wantCode(t, "account before taxpayer", err, cite.ErrBadReference)
 
@@ -158,12 +156,6 @@ func TestOneSpouse(t *testing.T) {
 	wantCode(t, "second spouse", err, cite.ErrInvalidEvent)
 	_, err = j.Append(event.DefineTaxpayer{ID: "T4", SpouseOf: "T2"})
 	wantCode(t, "spouse of a spouse", err, cite.ErrInvalidEvent)
-	if sp, ok := j.SpouseOf("T1"); !ok || sp != "T2" {
-		t.Errorf("SpouseOf(T1) = %s, %v", sp, ok)
-	}
-	if sp, ok := j.SpouseOf("T2"); !ok || sp != "T1" {
-		t.Errorf("SpouseOf(T2) = %s, %v (relationship is symmetric)", sp, ok)
-	}
 }
 
 func TestReversal(t *testing.T) {
@@ -261,7 +253,7 @@ func TestHashChainAndVerify(t *testing.T) {
 	j := setup(t)
 	mustAppend(t, j, buy("100", "1000"))
 	es := j.Entries()
-	if err := Verify(es, testEncoder); err != nil {
+	if err := Verify(es); err != nil {
 		t.Fatalf("Verify(clean): %v", err)
 	}
 	if es[len(es)-1].Hash != j.Head() {
@@ -273,16 +265,16 @@ func TestHashChainAndVerify(t *testing.T) {
 
 	tampered := j.Entries()
 	tampered[3].Event = buy("100", "999")
-	if err := Verify(tampered, testEncoder); !errors.Is(err, ErrTampered) {
+	if err := Verify(tampered); !errors.Is(err, ErrTampered) {
 		t.Errorf("Verify(tampered event) err = %v", err)
 	}
 	dropped := append(j.Entries()[:1], j.Entries()[2:]...)
-	if err := Verify(dropped, testEncoder); !errors.Is(err, ErrTampered) {
+	if err := Verify(dropped); !errors.Is(err, ErrTampered) {
 		t.Errorf("Verify(dropped entry) err = %v", err)
 	}
 	reordered := j.Entries()
 	reordered[1], reordered[2] = reordered[2], reordered[1]
-	if err := Verify(reordered, testEncoder); !errors.Is(err, ErrTampered) {
+	if err := Verify(reordered); !errors.Is(err, ErrTampered) {
 		t.Errorf("Verify(reordered) err = %v", err)
 	}
 }
@@ -298,7 +290,7 @@ func TestSameEventsSameHead(t *testing.T) {
 func TestNoMutatingMethods(t *testing.T) {
 	allowed := map[string]bool{
 		"Append": true, "Entries": true, "Len": true, "Head": true, "Get": true,
-		"IsReversed": true, "Active": true, "SpouseOf": true,
+		"IsReversed": true, "Active": true,
 	}
 	typ := reflect.TypeFor[*Journal]()
 	var names []string

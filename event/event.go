@@ -245,21 +245,21 @@ func (e Classify) Validate() error {
 	return nil
 }
 
-// trade holds the fields Buy and Sell share.
-type trade struct {
+// Trade holds the fields Buy and Sell share.
+type Trade struct {
 	Account        AccountID
 	Security       SecurityID
-	TradeDate      date.Date
-	SettlementDate date.Date
+	TradeDate      date.Date // drives the calculation (decision 0007)
+	SettlementDate date.Date // stored, not used in v0.1-core
 	Quantity       money.Quantity
-	Commission     money.Amount
+	Commission     money.Amount // see Buy and Sell
 	Currency       string
 	// Classification optionally overrides the security's classification for
 	// this event only (decision 0005).
 	Classification Classification
 }
 
-func (t trade) validate() error {
+func (t Trade) validate() error {
 	if err := checkID("account", string(t.Account)); err != nil {
 		return err
 	}
@@ -285,48 +285,31 @@ func (t trade) validate() error {
 }
 
 // Buy is an acquisition. Cost is the total consideration paid, excluding
-// Commission; Commission is added to ACB (decision 0011).
+// Commission; Commission is an acquisition expense added to ACB
+// (decision 0011).
 type Buy struct {
-	Account        AccountID
-	Security       SecurityID
-	TradeDate      date.Date
-	SettlementDate date.Date
-	Quantity       money.Quantity
-	Cost           money.Amount
-	Commission     money.Amount
-	Currency       string
-	Classification Classification
+	Trade
+	Cost money.Amount
 }
 
 // Kind implements Event.
 func (Buy) Kind() Kind { return KindBuy }
 
 // Validate implements Event.
-func (e Buy) Validate() error {
-	return trade{e.Account, e.Security, e.TradeDate, e.SettlementDate, e.Quantity, e.Commission, e.Currency, e.Classification}.validate()
-}
+func (e Buy) Validate() error { return e.validate() }
 
 // Sell is a disposition. Proceeds is the total consideration received,
 // before Commission; Commission is an expense of disposition (decision 0011).
 type Sell struct {
-	Account        AccountID
-	Security       SecurityID
-	TradeDate      date.Date
-	SettlementDate date.Date
-	Quantity       money.Quantity
-	Proceeds       money.Amount
-	Commission     money.Amount
-	Currency       string
-	Classification Classification
+	Trade
+	Proceeds money.Amount
 }
 
 // Kind implements Event.
 func (Sell) Kind() Kind { return KindSell }
 
 // Validate implements Event.
-func (e Sell) Validate() error {
-	return trade{e.Account, e.Security, e.TradeDate, e.SettlementDate, e.Quantity, e.Commission, e.Currency, e.Classification}.validate()
-}
+func (e Sell) Validate() error { return e.validate() }
 
 // RegisteredRepurchaseDeclaration records, for the loss sale at journal
 // sequence Sale, the quantity of identical property acquired in a registered

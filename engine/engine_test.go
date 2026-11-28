@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,32 +13,35 @@ import (
 	"github.com/sumdocket/sumdocket/eventfile"
 	"github.com/sumdocket/sumdocket/journal"
 	"github.com/sumdocket/sumdocket/ledger"
-	"github.com/sumdocket/sumdocket/rulepack"
 )
 
+// defs defines T1, A1, S1 and classifies S1 as capital (seq 1-4).
 const defs = `{"kind":"define_taxpayer","id":"T1"}
 {"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
 {"kind":"define_security","id":"S1","issuer":"X","class":"common","currency":"CAD"}
 {"kind":"classify","security":"S1","classification":"capital"}
 `
 
-func trade(kind, date, qty, amount string) string {
-	amtKey := "cost"
+// trade returns one buy or sell line in account A1 for security S1.
+func trade(kind, tradeDate, qty, amount string) string {
+	amountKey := "cost"
 	if kind == "sell" {
-		amtKey = "proceeds"
+		amountKey = "proceeds"
 	}
-	return `{"kind":"` + kind + `","account":"A1","security":"S1","trade_date":"` + date +
-		`","settlement_date":"` + date + `","quantity":"` + qty + `","` + amtKey + `":"` + amount +
+	return `{"kind":"` + kind + `","account":"A1","security":"S1","trade_date":"` + tradeDate +
+		`","settlement_date":"` + tradeDate + `","quantity":"` + qty + `","` + amountKey + `":"` + amount +
 		`","commission":"0","currency":"CAD"}` + "\n"
 }
 
+// load appends the JSON Lines events to a new journal and returns its
+// active entries.
 func load(t *testing.T, jsonl string) []journal.Entry {
 	t.Helper()
 	evs, err := eventfile.ReadAll(strings.NewReader(jsonl))
 	if err != nil {
 		t.Fatal(err)
 	}
-	j := journal.New(eventfile.Encode)
+	j := journal.New()
 	for _, e := range evs {
 		if _, err := j.Append(e); err != nil {
 			t.Fatalf("append %s: %v", e.Kind(), err)
@@ -55,22 +59,18 @@ func dt(t *testing.T, s string) date.Date {
 	return d
 }
 
-// recorder is a handler that records the order and pack of dated events.
-type recorder struct {
-	seqs  []event.Seq
-	years []int
-}
-
-func (r *recorder) handle(_ *state, it item) error {
-	r.seqs = append(r.seqs, it.entry.Seq)
-	r.years = append(r.years, it.pack.Key.TaxYear)
-	return nil
-}
-
-func withRecorder(r *recorder) config {
-	c := defaultConfig()
-	c.handlers = []handler{r.handle}
-	return c
+// order returns the sequence numbers of the dated events in processing order.
+func order(t *testing.T, entries []journal.Entry, asOf string) []event.Seq {
+	t.Helper()
+	s, err := newState(entries, dt(t, asOf))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seqs []event.Seq
+	for _, it := range s.items {
+		seqs = append(seqs, it.entry.Seq)
+	}
+	return seqs
 }
 
 func TestAsOfRequired(t *testing.T) {
@@ -86,13 +86,8 @@ func TestOrderingByTradeDateThenSeq(t *testing.T) {
 		trade("buy", "2025-03-01", "10", "100") + // seq 5
 		trade("buy", "2025-02-01", "10", "100") + // seq 6
 		trade("sell", "2025-02-01", "5", "60") // seq 7
-	r := &recorder{}
-	if _, err := compute(withRecorder(r), load(t, in), dt(t, "2025-12-31")); err != nil {
-		t.Fatal(err)
-	}
-	want := []event.Seq{6, 7, 5}
-	if len(r.seqs) != 3 || r.seqs[0] != want[0] || r.seqs[1] != want[1] || r.seqs[2] != want[2] {
-		t.Errorf("order = %v, want %v", r.seqs, want)
+	if got, want := order(t, load(t, in), "2025-12-31"), []event.Seq{6, 7, 5}; !slices.Equal(got, want) {
+		t.Errorf("order = %v, want %v", got, want)
 	}
 }
 
@@ -103,86 +98,42 @@ func TestShuffledInputGivesSameOrder(t *testing.T) {
 		trade("sell", "2025-02-01", "5", "60") +
 		trade("buy", "2025-01-15", "1", "10")
 	entries := load(t, in)
-	base := &recorder{}
-	if _, err := compute(withRecorder(base), entries, dt(t, "2025-12-31")); err != nil {
-		t.Fatal(err)
-	}
+	want := order(t, entries, "2025-12-31")
 	rng := rand.New(rand.NewPCG(1, 2))
 	for range 50 {
-		shuffled := append([]journal.Entry(nil), entries...)
+		shuffled := slices.Clone(entries)
 		rng.Shuffle(len(shuffled), func(i, j int) { shuffled[i], shuffled[j] = shuffled[j], shuffled[i] })
-		got := &recorder{}
-		if _, err := compute(withRecorder(got), shuffled, dt(t, "2025-12-31")); err != nil {
-			t.Fatal(err)
-		}
-		if len(got.seqs) != len(base.seqs) {
-			t.Fatalf("shuffled order %v, want %v", got.seqs, base.seqs)
-		}
-		for i := range base.seqs {
-			if got.seqs[i] != base.seqs[i] {
-				t.Fatalf("shuffled order %v, want %v", got.seqs, base.seqs)
-			}
+		if got := order(t, shuffled, "2025-12-31"); !slices.Equal(got, want) {
+			t.Fatalf("shuffled order %v, want %v", got, want)
 		}
 	}
 }
 
 // Decision 0004: events dated after the as-of date are not yet known.
 func TestEventsAfterAsOfAreNotKnown(t *testing.T) {
-	in := defs + trade("buy", "2025-02-01", "10", "100") + trade("sell", "2025-07-02", "10", "120")
-	r := &recorder{}
-	if _, err := compute(withRecorder(r), load(t, in), dt(t, "2025-07-01")); err != nil {
-		t.Fatal(err)
+	entries := load(t, defs+trade("buy", "2025-02-01", "10", "100")+trade("sell", "2025-07-02", "10", "120"))
+	if got := order(t, entries, "2025-07-01"); !slices.Equal(got, []event.Seq{5}) {
+		t.Errorf("as-of before the sale: %v, want [5]", got)
 	}
-	if len(r.seqs) != 1 || r.seqs[0] != 5 {
-		t.Errorf("seen %v, want only [5]", r.seqs)
-	}
-	r = &recorder{}
-	if _, err := compute(withRecorder(r), load(t, in), dt(t, "2025-07-02")); err != nil {
-		t.Fatal(err)
-	}
-	if len(r.seqs) != 2 {
-		t.Errorf("as-of on the trade date includes it; seen %v", r.seqs)
+	if got := order(t, entries, "2025-07-02"); !slices.Equal(got, []event.Seq{5, 6}) {
+		t.Errorf("as-of on the trade date includes it: %v", got)
 	}
 }
 
 func TestPackSelectedPerEvent(t *testing.T) {
-	in := defs + trade("buy", "2025-12-31", "1", "1") + trade("buy", "2026-01-01", "1", "1")
-	r := &recorder{}
-	if _, err := compute(withRecorder(r), load(t, in), dt(t, "2026-12-31")); err != nil {
+	s, err := newState(load(t, defs+trade("buy", "2025-12-31", "1", "1")+trade("buy", "2026-01-01", "1", "1")), dt(t, "2026-12-31"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.years) != 2 || r.years[0] != 2025 || r.years[1] != 2026 {
-		t.Errorf("pack years = %v, want [2025 2026]", r.years)
+	if len(s.items) != 2 || s.items[0].pack.Key.TaxYear != 2025 || s.items[1].pack.Key.TaxYear != 2026 {
+		t.Errorf("pack years wrong: %+v", s.items)
 	}
 }
 
 func TestNoPackStopsWithNoResult(t *testing.T) {
-	in := defs + trade("buy", "2024-06-01", "1", "1")
-	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, defs+trade("buy", "2024-06-01", "1", "1")), dt(t, "2025-12-31"))
 	if !cite.IsCode(err, cite.ErrPackNotFound) || res != nil {
 		t.Errorf("res = %v, err = %v; want nil, %s", res, err, cite.ErrPackNotFound)
-	}
-}
-
-func TestNoOpPackPassesEventsThrough(t *testing.T) {
-	in := defs + trade("buy", "2030-01-01", "1", "1") + trade("buy", "2029-01-01", "1", "1")
-	r := &recorder{}
-	c := withRecorder(r)
-	c.selectPack = func(date.Date) (rulepack.Pack, error) { return rulepack.Pack{}, nil }
-	if _, err := compute(c, load(t, in), dt(t, "2030-12-31")); err != nil {
-		t.Fatal(err)
-	}
-	if len(r.seqs) != 2 || r.seqs[0] != 6 || r.seqs[1] != 5 {
-		t.Errorf("order = %v, want [6 5]", r.seqs)
-	}
-}
-
-func TestHandlerErrorGivesNoPartialResult(t *testing.T) {
-	c := defaultConfig()
-	c.handlers = []handler{func(*state, item) error { return cite.ErrInsufficientUnits.New("boom") }}
-	res, err := compute(c, load(t, defs+trade("buy", "2025-01-02", "1", "1")), dt(t, "2025-12-31"))
-	if res != nil || !cite.IsCode(err, cite.ErrInsufficientUnits) {
-		t.Errorf("res = %v, err = %v", res, err)
 	}
 }
 
@@ -212,14 +163,13 @@ func TestDeterministicOutput(t *testing.T) {
 
 // Decision 0014: an event plus its reversal is the same as no event.
 func TestReversalEquivalence(t *testing.T) {
-	with := defs + trade("buy", "2025-02-01", "10", "100") + `{"kind":"reversal","target":5}` + "\n"
-	r := &recorder{}
-	resWith, err := compute(withRecorder(r), load(t, with), dt(t, "2025-12-31"))
+	with := load(t, defs+trade("buy", "2025-02-01", "10", "100")+`{"kind":"reversal","target":5}`+"\n")
+	if got := order(t, with, "2025-12-31"); len(got) != 0 {
+		t.Errorf("reversed event is still processed: %v", got)
+	}
+	resWith, err := Compute(with, dt(t, "2025-12-31"))
 	if err != nil {
 		t.Fatal(err)
-	}
-	if len(r.seqs) != 0 {
-		t.Errorf("reversed event reached handlers: %v", r.seqs)
 	}
 	resWithout, err := Compute(load(t, defs), dt(t, "2025-12-31"))
 	if err != nil {
@@ -239,9 +189,6 @@ func TestEmptyResultShape(t *testing.T) {
 	if !strings.Contains(s, `"pools": []`) || !strings.Contains(s, `"excluded": []`) {
 		t.Errorf("empty result should serialize empty arrays:\n%s", s)
 	}
-	if err := res.Validate(); err != nil {
-		t.Error(err)
-	}
 }
 
 func TestContextIsBuilt(t *testing.T) {
@@ -252,19 +199,17 @@ func TestContextIsBuilt(t *testing.T) {
 {"kind":"define_security","id":"S1","issuer":"X","class":"common","ticker":"XX","currency":"CAD"}
 {"kind":"classify","security":"S1","classification":"business"}
 `
-	var got *state
-	c := defaultConfig()
-	c.inspect = func(s *state) { got = s }
-	if _, err := compute(c, load(t, in), dt(t, "2025-12-31")); err != nil {
+	s, err := newState(load(t, in), dt(t, "2025-12-31"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ctx.accountOwner["A2"] != "T2" || got.ctx.spouse["T1"] != "T2" || got.ctx.spouse["T2"] != "T1" {
-		t.Errorf("context: owners %v, spouse %v", got.ctx.accountOwner, got.ctx.spouse)
+	if s.ctx.accountOwner["A2"] != "T2" || s.ctx.spouse["T1"] != "T2" || s.ctx.spouse["T2"] != "T1" {
+		t.Errorf("context: owners %v, spouse %v", s.ctx.accountOwner, s.ctx.spouse)
 	}
-	if got.ctx.securities["S1"].Ticker != "XX" {
+	if s.ctx.securities["S1"].Ticker != "XX" {
 		t.Error("security not in context")
 	}
-	if cls := got.ctx.classifications["S1"]; len(cls) != 1 || cls[0].Classification != event.Business {
+	if cls := s.ctx.classifications["S1"]; len(cls) != 1 || cls[0].Classification != event.Business {
 		t.Errorf("classifications = %v", cls)
 	}
 }

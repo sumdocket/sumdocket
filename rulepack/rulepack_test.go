@@ -89,13 +89,6 @@ func TestNoOverlap(t *testing.T) {
 			}
 		}
 	}
-	if err := validate(ps); err != nil {
-		t.Errorf("validate(shipped packs): %v", err)
-	}
-	overlapping := []Pack{ps[0], ps[0]}
-	if err := validate(overlapping); err == nil {
-		t.Error("validate should reject overlapping packs")
-	}
 }
 
 // Every pack is complete for its year: it lists rules 1-4, each with
@@ -126,9 +119,6 @@ func TestParameters(t *testing.T) {
 	for _, p := range Packs() {
 		if p.SuperficialLossWindowDays != 30 {
 			t.Errorf("%d: window = %d days, want 30 (ITA 54)", p.Key.TaxYear, p.SuperficialLossWindowDays)
-		}
-		if len(p.SuperficialLossWindowCitation.URL) == 0 {
-			t.Errorf("%d: window parameter has no citation", p.Key.TaxYear)
 		}
 	}
 }

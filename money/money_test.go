@@ -92,13 +92,10 @@ func TestLossesAreNegativeAmounts(t *testing.T) {
 	if loss.Sign() != -1 || loss.Exact() != "-400" {
 		t.Errorf("600-1000 = %s sign %d", loss.Exact(), loss.Sign())
 	}
-	if loss.Neg().Exact() != "400" || loss.Abs().Exact() != "400" {
-		t.Errorf("Neg/Abs wrong")
-	}
 }
 
 func TestNonTerminatingStaysExact(t *testing.T) {
-	avg, err := mustAmount(t, "100").DivQuantity(mustQty(t, "3"))
+	avg, err := mustAmount(t, "100").MulQuo(mustQty(t, "1"), mustQty(t, "3"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,9 +110,6 @@ func TestNonTerminatingStaysExact(t *testing.T) {
 }
 
 func TestDivisionByZero(t *testing.T) {
-	if _, err := mustAmount(t, "1").DivQuantity(Quantity{}); !errors.Is(err, ErrDivideByZero) {
-		t.Errorf("DivQuantity(0) err = %v", err)
-	}
 	if _, err := mustAmount(t, "1").MulQuo(mustQty(t, "1"), Quantity{}); !errors.Is(err, ErrDivideByZero) {
 		t.Errorf("MulQuo(_, 0) err = %v", err)
 	}
@@ -139,9 +133,6 @@ func TestQuantityArithmetic(t *testing.T) {
 	if !(Quantity{}).IsZero() || a.IsZero() {
 		t.Error("IsZero")
 	}
-	if MinQuantity(a, b, mustQty(t, "75")).Exact() != "50" {
-		t.Error("MinQuantity")
-	}
 }
 
 func TestZeroValuesAreUsable(t *testing.T) {
@@ -158,7 +149,6 @@ func TestZeroValuesAreUsable(t *testing.T) {
 func TestImmutability(t *testing.T) {
 	a := mustAmount(t, "10")
 	_ = a.Add(mustAmount(t, "5"))
-	_ = a.Neg()
 	if a.Exact() != "10" {
 		t.Errorf("a mutated to %s", a.Exact())
 	}
@@ -180,29 +170,29 @@ func TestDisplayRounding(t *testing.T) {
 		{"0.00000001", "0.00"},
 	}
 	for _, c := range cases {
-		if got := mustAmount(t, c.in).Format(DisplayCents); got != c.want {
-			t.Errorf("Format(%s) = %s, want %s", c.in, got, c.want)
+		if got := mustAmount(t, c.in).Cents(); got != c.want {
+			t.Errorf("Cents(%s) = %s, want %s", c.in, got, c.want)
 		}
 	}
 	neg := mustAmount(t, "0").Sub(mustAmount(t, "0.005"))
-	if got := neg.Format(DisplayCents); got != "-0.01" {
-		t.Errorf("Format(-0.005) = %s, want -0.01", got)
+	if got := neg.Cents(); got != "-0.01" {
+		t.Errorf("Cents(-0.005) = %s, want -0.01", got)
 	}
 	tiny := mustAmount(t, "0").Sub(mustAmount(t, "0.001"))
-	if got := tiny.Format(DisplayCents); got != "0.00" {
-		t.Errorf("Format(-0.001) = %s, want 0.00 (no negative zero)", got)
+	if got := tiny.Cents(); got != "0.00" {
+		t.Errorf("Cents(-0.001) = %s, want 0.00 (no negative zero)", got)
 	}
-	third, _ := mustAmount(t, "2").DivQuantity(mustQty(t, "3"))
-	if got := third.Format(DisplayCents); got != "0.67" {
-		t.Errorf("Format(2/3) = %s", got)
+	third, _ := mustAmount(t, "2").MulQuo(mustQty(t, "1"), mustQty(t, "3"))
+	if got := third.Cents(); got != "0.67" {
+		t.Errorf("Cents(2/3) = %s", got)
 	}
 }
 
 func TestRoundingDoesNotChangeValue(t *testing.T) {
 	a := mustAmount(t, "12.3456")
-	_ = a.Format(DisplayCents)
+	_ = a.Cents()
 	if a.Exact() != "12.3456" {
-		t.Error("Format mutated value")
+		t.Error("Cents mutated value")
 	}
 }
 
@@ -227,7 +217,7 @@ func TestPropertyDivMulIsExact(t *testing.T) {
 	for _, as := range amounts {
 		for _, qs := range qtys {
 			a, q := mustAmount(t, as), mustQty(t, qs)
-			per, err := a.DivQuantity(q)
+			per, err := a.MulQuo(mustQty(t, "1"), q)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -259,7 +249,7 @@ func FuzzParseAmount(f *testing.F) {
 }
 
 func TestMarshalTextIsExact(t *testing.T) {
-	third, _ := mustAmount(t, "1").DivQuantity(mustQty(t, "3"))
+	third, _ := mustAmount(t, "1").MulQuo(mustQty(t, "1"), mustQty(t, "3"))
 	for v, want := range map[interface{ MarshalText() ([]byte, error) }]string{
 		mustAmount(t, "1010.50"): "1010.5",
 		third:                    "1/3",

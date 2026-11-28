@@ -29,12 +29,6 @@ func (a Amount) Add(b Amount) Amount { return Amount{new(big.Rat).Add(a.rat(), b
 // Sub returns a - b.
 func (a Amount) Sub(b Amount) Amount { return Amount{new(big.Rat).Sub(a.rat(), b.rat())} }
 
-// Neg returns -a.
-func (a Amount) Neg() Amount { return Amount{new(big.Rat).Neg(a.rat())} }
-
-// Abs returns |a|.
-func (a Amount) Abs() Amount { return Amount{new(big.Rat).Abs(a.rat())} }
-
 // MulQuo returns a × num / den exactly. It is the shape of every
 // proportional allocation the rules need (pool ACB allocated to units sold,
 // a loss prorated over units reacquired). It fails if den is zero.
@@ -45,15 +39,6 @@ func (a Amount) MulQuo(num, den Quantity) (Amount, error) {
 	r := new(big.Rat).Mul(a.rat(), num.rat())
 	r.Quo(r, den.rat())
 	return Amount{r}, nil
-}
-
-// DivQuantity returns a / q exactly (for example, average cost per unit).
-// It fails if q is zero.
-func (a Amount) DivQuantity(q Quantity) (Amount, error) {
-	if q.IsZero() {
-		return Amount{}, fmt.Errorf("%w: DivQuantity", ErrDivideByZero)
-	}
-	return Amount{new(big.Rat).Quo(a.rat(), q.rat())}, nil
 }
 
 // Cmp compares a and b and returns -1, 0 or +1.
@@ -72,13 +57,31 @@ func (a Amount) IsZero() bool { return a.Sign() == 0 }
 // otherwise "numerator/denominator". It never rounds.
 func (a Amount) Exact() string { return exactString(a.r) }
 
-// String implements fmt.Stringer with the exact value. Display code must use
-// Format with an explicit RoundingPolicy instead.
+// String implements fmt.Stringer with the exact value. Display code uses
+// Cents instead.
 func (a Amount) String() string { return a.Exact() }
 
-// Format renders a for display under policy p. This is the only place an
-// Amount is ever rounded, and it never changes the value of a.
-func (a Amount) Format(p RoundingPolicy) string { return p.format(a.rat()) }
+// Cents formats a for display with two decimals, rounding half away from
+// zero: 0.005 shows as "0.01" and -0.005 as "-0.01". A value that rounds to
+// zero shows as "0.00", never "-0.00". This is the engine's only rounding
+// (decision 0015); it never changes the value of a.
+func (a Amount) Cents() string {
+	// n = |a| in cents, rounded half up: floor(|a| * 100 + 1/2).
+	x := new(big.Rat).Abs(a.rat())
+	x.Mul(x, big.NewRat(100, 1))
+	x.Add(x, big.NewRat(1, 2))
+	n := new(big.Int).Quo(x.Num(), x.Denom())
+
+	digits := n.String()
+	for len(digits) < 3 { // at least one whole digit and two decimals
+		digits = "0" + digits
+	}
+	s := digits[:len(digits)-2] + "." + digits[len(digits)-2:]
+	if a.Sign() < 0 && n.Sign() != 0 {
+		return "-" + s
+	}
+	return s
+}
 
 // MarshalText encodes the exact value (see Exact). It never rounds.
 func (a Amount) MarshalText() ([]byte, error) { return []byte(a.Exact()), nil }

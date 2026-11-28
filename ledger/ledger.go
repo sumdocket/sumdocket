@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"sort"
 
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
@@ -27,10 +26,6 @@ const (
 	Final       Status = "final"
 	Provisional Status = "provisional"
 )
-
-// RowSuperficialLossACBAdd labels the synthetic row carrying the ITA 53(1)(f)
-// addition (decision 0008). Other rows use their event kind.
-const RowSuperficialLossACBAdd = "superficial_loss_acb_add"
 
 // Disposition holds the figures of a sale row. GainLoss is before rule 4;
 // Denied, PermanentlyDenied and Allowed are after it. A loss is negative.
@@ -88,19 +83,6 @@ type Result struct {
 	Excluded    []Excluded `json:"excluded"`
 }
 
-// Sort puts pools in (taxpayer, security) order and excluded events in
-// sequence order. Rows keep processing order.
-func (r *Result) Sort() {
-	sort.Slice(r.Pools, func(i, j int) bool {
-		a, b := r.Pools[i], r.Pools[j]
-		if a.Taxpayer != b.Taxpayer {
-			return a.Taxpayer < b.Taxpayer
-		}
-		return a.Security < b.Security
-	})
-	sort.Slice(r.Excluded, func(i, j int) bool { return r.Excluded[i].Seq < r.Excluded[j].Seq })
-}
-
 // Validate checks the output invariants: every row and excluded event has at
 // least one registered reason code, and Provisional matches the rows.
 func (r *Result) Validate() error {
@@ -140,26 +122,6 @@ func checkReasons(where string, codes []cite.Code) error {
 		}
 	}
 	return nil
-}
-
-// Citations expands reason codes into their citations, in code order,
-// without duplicates.
-func Citations(codes []cite.Code) []cite.Citation {
-	var out []cite.Citation
-	seen := map[cite.Citation]bool{}
-	for _, c := range codes {
-		r, err := cite.Lookup(c)
-		if err != nil {
-			continue
-		}
-		for _, ct := range r.Citations {
-			if !seen[ct] {
-				seen[ct] = true
-				out = append(out, ct)
-			}
-		}
-	}
-	return out
 }
 
 // WriteJSON writes r as canonical, indented JSON with exact values.

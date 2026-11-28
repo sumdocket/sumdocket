@@ -79,12 +79,6 @@ func (e *Error) Error() string {
 	return string(e.Code) + ": " + e.Detail
 }
 
-// Is reports whether target is an *Error with the same code.
-func (e *Error) Is(target error) bool {
-	var t *Error
-	return errors.As(target, &t) && t.Code == e.Code
-}
-
 // IsCode reports whether err is or wraps an *Error with code c.
 func IsCode(err error, c ErrorCode) bool {
 	var e *Error

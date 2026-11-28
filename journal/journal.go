@@ -1,7 +1,7 @@
 // Package journal is the append-only, in-memory event journal.
 //
 // The journal assigns sequence numbers, chains a SHA-256 hash over each
-// entry's canonical encoding, and enforces structural integrity at append
+// entry's canonical event-file encoding (package eventfile), and enforces structural integrity at append
 // time: definitions must precede the events that refer to them
 // (decision 0007), references must resolve, and corrections are Reversal
 // events, never edits (decision 0014). There is no API to change or remove
@@ -19,11 +19,8 @@ import (
 
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/eventfile"
 )
-
-// Encoder returns the canonical byte encoding of an event. The hash chain is
-// computed over these bytes, so the encoding must be deterministic.
-type Encoder func(event.Event) ([]byte, error)
 
 // Hash is a SHA-256 digest.
 type Hash [sha256.Size]byte
@@ -42,7 +39,6 @@ var ErrTampered = errors.New("journal: hash chain does not verify")
 // Journal is an append-only event journal. The zero value is not usable;
 // call New.
 type Journal struct {
-	enc     Encoder
 	entries []Entry
 
 	reversed map[event.Seq]bool
@@ -56,10 +52,9 @@ type Journal struct {
 	declared   map[event.Seq]event.Seq // sale seq -> declaration seq
 }
 
-// New returns an empty journal that hashes entries with enc.
-func New(enc Encoder) *Journal {
+// New returns an empty journal.
+func New() *Journal {
 	return &Journal{
-		enc:        enc,
 		reversed:   map[event.Seq]bool{},
 		refCount:   map[event.Seq]int{},
 		refsOf:     map[event.Seq][]event.Seq{},
@@ -88,7 +83,7 @@ func (j *Journal) Append(e event.Event) (event.Seq, error) {
 		return 0, err
 	}
 	seq := event.Seq(len(j.entries) + 1)
-	enc, err := j.enc(e)
+	enc, err := eventfile.Encode(e)
 	if err != nil {
 		return 0, fmt.Errorf("journal: encoding seq %d: %w", seq, err)
 	}
@@ -281,12 +276,6 @@ func (j *Journal) Active() []Entry {
 	return out
 }
 
-// SpouseOf returns the declared spouse of tp, if any (decision 0002).
-func (j *Journal) SpouseOf(tp event.TaxpayerID) (event.TaxpayerID, bool) {
-	s, ok := j.spouse[tp]
-	return s, ok
-}
-
 func chain(prev Hash, seq event.Seq, enc []byte) Hash {
 	h := sha256.New()
 	h.Write(prev[:])
@@ -302,7 +291,7 @@ func chain(prev Hash, seq event.Seq, enc []byte) Hash {
 // Verify recomputes the hash chain of entries (as returned by Entries or
 // read back from storage) and reports ErrTampered on any mismatch, gap or
 // reordering.
-func Verify(entries []Entry, enc Encoder) error {
+func Verify(entries []Entry) error {
 	var prev Hash
 	for i, e := range entries {
 		want := event.Seq(i + 1)
@@ -312,7 +301,7 @@ func Verify(entries []Entry, enc Encoder) error {
 		if e.PrevHash != prev {
 			return fmt.Errorf("%w: seq %d prev-hash mismatch", ErrTampered, e.Seq)
 		}
-		b, err := enc(e.Event)
+		b, err := eventfile.Encode(e.Event)
 		if err != nil {
 			return fmt.Errorf("journal: encoding seq %d: %w", e.Seq, err)
 		}

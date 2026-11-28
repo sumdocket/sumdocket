@@ -1,9 +1,9 @@
 // Package money provides exact CAD amounts and unit quantities.
 //
 // Values are exact rationals (math/big.Rat). There is no floating point in
-// the calculation path and no implicit rounding: rounding happens only when a
-// value is formatted for display through an explicit RoundingPolicy
-// (decision 0015, docs/decisions/0015-exact-arithmetic-and-rounding.md).
+// the calculation path and no implicit rounding: the only rounding is
+// Amount.Cents, for display (decision 0015,
+// docs/decisions/0015-exact-arithmetic-and-rounding.md).
 //
 // Amount and Quantity are immutable value types; every operation returns a
 // new value. Their zero values are valid and equal to zero.

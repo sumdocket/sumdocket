@@ -1,12 +1,14 @@
 // Package rulepack holds the per-tax-year rule packs.
 //
-// A pack is keyed by its tax year plus effective-date predicates, elections
-// and transition rules (05 Part 8: a tax-year label alone is not a complete
-// key). Each pack is complete for its year even where the rule code is shared
-// (04 §6). The engine selects a pack by an event's trade date (decision 0007)
-// and never falls back to the nearest year (decision 0013).
+// A pack is keyed by its tax year and the date range it applies to (05 Part
+// 8: a tax-year label alone is not a complete key). Each pack is complete for
+// its year even where rule code is shared (04 §6). The engine selects a pack
+// by an event's trade date (decision 0007) and never falls back to the
+// nearest year (decision 0013).
 //
-// v0.1-core ships 2025 and 2026 packs implementing rules 1-4 of 05.
+// v0.1-core ships 2025 and 2026 packs implementing rules 1-4 of 05. Their
+// core mechanics were unchanged across the 2020-2025 statute snapshots
+// inspected in 05 Part 8, so both years are built by the same function.
 package rulepack
 
 import (
@@ -17,20 +19,15 @@ import (
 	"github.com/sumdocket/sumdocket/date"
 )
 
-// Key identifies a pack.
+// shippedYears lists the tax years with a pack (decision 0013).
+var shippedYears = []int{2025, 2026}
+
+// Key identifies a pack: its tax year and the inclusive date range it
+// applies to.
 type Key struct {
 	TaxYear       int
-	EffectiveFrom date.Date // inclusive
-	EffectiveTo   date.Date // inclusive
-	// Elections and Transitions name the elections and transition rules the
-	// pack assumes. Both are empty for rules 1-4 in 2025 and 2026.
-	Elections   []string
-	Transitions []string
-}
-
-// Covers reports whether d falls within the key's effective range.
-func (k Key) Covers(d date.Date) bool {
-	return !d.IsZero() && d.Between(k.EffectiveFrom, k.EffectiveTo)
+	EffectiveFrom date.Date
+	EffectiveTo   date.Date
 }
 
 // Rule describes one rule of 05 implemented by a pack.
@@ -44,63 +41,45 @@ type Rule struct {
 type Pack struct {
 	Key   Key
 	Rules []Rule
-
 	// SuperficialLossWindowDays is the number of days before and after a
-	// disposition in the superficial-loss window (inclusive).
-	SuperficialLossWindowDays     int
-	SuperficialLossWindowCitation cite.Citation
+	// disposition in the superficial-loss window, inclusive (ITA 54
+	// "superficial loss").
+	SuperficialLossWindowDays int
 }
 
-func (p Pack) clone() Pack {
-	c := p
-	c.Key.Elections = slices.Clone(p.Key.Elections)
-	c.Key.Transitions = slices.Clone(p.Key.Transitions)
-	c.Rules = make([]Rule, len(p.Rules))
-	for i, r := range p.Rules {
-		r.Reasons = slices.Clone(r.Reasons)
-		c.Rules[i] = r
+// pack builds the pack for year. It returns a new value on every call, so
+// callers cannot change each other's packs.
+func pack(year int) Pack {
+	// Parsing cannot fail: shippedYears are four-digit years.
+	from, _ := date.Parse(fmt.Sprintf("%d-01-01", year))
+	to, _ := date.Parse(fmt.Sprintf("%d-12-31", year))
+	return Pack{
+		Key: Key{TaxYear: year, EffectiveFrom: from, EffectiveTo: to},
+		Rules: []Rule{
+			{1, "Classification precedes ACB", []cite.Code{cite.ClassCapital, cite.ClassBusinessExcluded}},
+			{2, "ACB and gain/loss calculation", []cite.Code{cite.ACBAcquisitionCost, cite.GainDisposition}},
+			{3, "Identical-property averaging", []cite.Code{cite.PoolAdd, cite.PoolAllocate, cite.IdentityTickerChange}},
+			{4, "Superficial loss (two tests)", []cite.Code{
+				cite.SLDenied, cite.SLACBAdd, cite.SLPartial, cite.SLRegisteredPermanent, cite.SLProvisional,
+			}},
+		},
+		SuperficialLossWindowDays: 30,
 	}
-	return c
 }
 
-// registry holds the shipped packs in year order. It is validated at init.
-var registry = func() []Pack {
-	ps := []Pack{pack2025(), pack2026()}
-	if err := validate(ps); err != nil {
-		panic(err)
-	}
-	return ps
-}()
-
-func validate(ps []Pack) error {
-	for i, p := range ps {
-		if p.Key.EffectiveFrom.IsZero() || p.Key.EffectiveTo.IsZero() || p.Key.EffectiveTo.Before(p.Key.EffectiveFrom) {
-			return fmt.Errorf("rulepack: %d has an invalid effective range", p.Key.TaxYear)
-		}
-		for _, q := range ps[i+1:] {
-			if !p.Key.EffectiveTo.Before(q.Key.EffectiveFrom) && !q.Key.EffectiveTo.Before(p.Key.EffectiveFrom) {
-				return fmt.Errorf("rulepack: packs %d and %d overlap", p.Key.TaxYear, q.Key.TaxYear)
-			}
-		}
-	}
-	return nil
-}
-
-// Packs returns a copy of every shipped pack, in year order.
+// Packs returns every shipped pack, in year order.
 func Packs() []Pack {
-	out := make([]Pack, len(registry))
-	for i, p := range registry {
-		out[i] = p.clone()
+	var out []Pack
+	for _, y := range shippedYears {
+		out = append(out, pack(y))
 	}
 	return out
 }
 
-// Select returns a copy of the pack covering d, or E.PACK.NOT_FOUND.
+// Select returns the pack whose date range contains d, or E.PACK.NOT_FOUND.
 func Select(d date.Date) (Pack, error) {
-	for _, p := range registry {
-		if p.Key.Covers(d) {
-			return p.clone(), nil
-		}
+	if !d.IsZero() && slices.Contains(shippedYears, d.Year()) {
+		return pack(d.Year()), nil
 	}
-	return Pack{}, cite.ErrPackNotFound.Newf("no rule pack covers %s (shipped: 2025, 2026; decision 0013)", d)
+	return Pack{}, cite.ErrPackNotFound.Newf("no rule pack covers %s (shipped: %v; decision 0013)", d, shippedYears)
 }
