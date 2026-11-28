@@ -1,6 +1,6 @@
 # 0005 — Capital/business classification input
 
-- Status: accepted (PR #1, 2026-11-28)
+- Status: accepted (PR #1, 2026-11-28); points 5 and 6 refined the same day
 - Plan question: Q8
 - Kind: the law requires facts (statute); the input shape is an engine choice
 
@@ -14,18 +14,24 @@
    anything else.
 4. Business-classified events are kept out of the capital ledger and listed as excluded
    with `R01.CLASS.BUSINESS_EXCLUDED`. v0.1-core computes no business income.
-
-5. A `Classify` event that **changes** a security's classification while any taxpayer
-   holds units of it (non-zero pool) is rejected with `E.R01.CLASSIFICATION_CHANGE`
-   (confirmed 2026-11-28). Setting the same classification again is not a change.
+5. A security's classification applies to **every taxpayer** who trades it, including a
+   declared spouse. A taxpayer whose treatment differs uses per-event overrides.
+6. `Classify` events have no date (decision 0007 treats them as definitions), so the
+   engine cannot place a classification change in time relative to trades. If a
+   security's active `Classify` events disagree and the security has **any** trade in the
+   journal, the computation stops with `E.R01.CLASSIFICATION_CHANGE`. Repeating the same
+   classification is not a disagreement. A wrong classification is corrected by reversing
+   the `Classify` event and appending a new one (decision 0014), which reclassifies the
+   whole history.
 
 ## Known limitation
 
-How a classification change in the middle of a security's history affects an existing
-pool (for example, a change from capital to business account while units are held) is not
-specified. v0.1-core refuses that case rather than guessing. A change is accepted only
-when no units are held. This will be revisited when 05 or a professional review settles
-the treatment.
+v0.1-core cannot represent a classification that genuinely changes partway through a
+security's history (for example, from capital to business account while units are held),
+and how such a change affects an existing pool is not specified. The engine refuses
+rather than guessing (point 6). Per-event overrides cover mixed histories in the
+meantime. To be revisited, possibly with a dated classification event, when 05 or a
+professional review settles the treatment.
 
 ## Authority
 
