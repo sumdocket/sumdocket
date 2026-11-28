@@ -1,7 +1,7 @@
 # 0032 — A gap between published rates longer than 10 days refuses
 
-- Status: accepted (PR #5 owner answers, 2026-11-28; measurement added the same day).
-  Point 3 (refusal, not a warning, for the THB/MYR gap) awaits owner confirmation.
+- Status: accepted (PR #5 owner answers, 2026-11-28; measurement added the same day;
+  point 3 confirmed by the owner 2026-11-29)
 - Plan question: slice D Q4
 - Kind: engine choice (refusal); the limit comes from measured Bank data
 
@@ -34,7 +34,12 @@ consecutive observations of each series.
    absent that day", and from 2020 to April 2026 these rates were not quoted at all.
    Translating a 2023 baht amount at the 2019-12-31 rate would be wrong. That is why
    this is a refusal and not the warning row the owner allowed for a limit that could
-   fire on legitimate data.
+   fire on legitimately quoted data: this is a series the Bank stopped quoting, not a
+   long gap in a quoted one.
+4. The refusal message says that **no rate was published for that period**, so the
+   currency was not being quoted and the closest preceding rate does not apply. A user
+   holding baht should not conclude their download is broken. It also gives the gap's
+   ends, and suggests re-downloading only if they expected rates in that period.
 
 ## Authority
 

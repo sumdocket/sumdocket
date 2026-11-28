@@ -200,8 +200,8 @@ func (t *Table) Rate(currency string, d date.Date) (Translation, error) {
 	}
 	before, after := obs[i-1], obs[i] // first <= d <= last, so both exist
 	if after.date.Compare(before.date.AddDays(maxGapDays)) > 0 {
-		return Translation{}, cite.ErrRateGap.Newf("%s on %s: no FX%sCAD rate between %s and %s, a gap longer than %d days (decision 0032)",
-			currency, d, currency, before.date, after.date, maxGapDays)
+		return Translation{}, cite.ErrRateGap.Newf("%s on %s: the Bank of Canada published no FX%sCAD rate between %s and %s, so %s was not being quoted for that period and the closest preceding rate does not apply across a gap longer than %d days (decision 0032). If you expected rates in that period, download the file again",
+			currency, d, currency, before.date, after.date, currency, maxGapDays)
 	}
 	return translation(currency, d, before, true), nil
 }

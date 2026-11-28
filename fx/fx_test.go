@@ -168,8 +168,9 @@ func TestGapLimit(t *testing.T) {
 		t.Errorf("10-day gap: %+v, %v; want 1.4 from the preceding day", tr, err)
 	}
 	eleven := table(t, read(t, "eleven.json", valet(usd, "2025-01-02 FXUSDCAD=1.40", "2025-01-13 FXUSDCAD=1.50")))
-	if _, err := eleven.Rate("USD", day(t, "2025-01-08")); !cite.IsCode(err, cite.ErrRateGap) {
-		t.Errorf("11-day gap: err = %v, want %s", err, cite.ErrRateGap)
+	_, err := eleven.Rate("USD", day(t, "2025-01-08"))
+	if !cite.IsCode(err, cite.ErrRateGap) || !strings.Contains(err.Error(), "not being quoted") {
+		t.Errorf("11-day gap: err = %v, want %s saying the currency was not being quoted", err, cite.ErrRateGap)
 	}
 	if _, err := eleven.Rate("USD", day(t, "2025-01-13")); err != nil {
 		t.Errorf("an observed day at the end of a long gap: %v", err)
