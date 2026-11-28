@@ -1,0 +1,56 @@
+# Golden fixtures
+
+Every fixture here is a worked example you can check by hand. Each one is a small journal
+of events plus the exact ledger Sumdocket must produce from it. Most are taken from the
+worked examples in the project's tax rule inventory ("05"), with the statute or CRA
+source for every number. The test suite runs all of them on every change
+(`go test ./...`), so a fixture that passes is a calculation the engine gets right.
+
+If you think a fixture is wrong, open an issue. That is exactly what they are for.
+
+## Layout
+
+One directory per fixture, named by rule and case (`R2-01-commissions`):
+
+| File | Contents |
+|---|---|
+| `fixture.md` | First line `as-of: YYYY-MM-DD` (the date the ledger is computed for), then what the case tests, where its numbers come from, and which values are synthetic |
+| `events.jsonl` | The input journal, one event per line ([format](../../docs/event-file-format.md)). Line *n* is journal sequence number *n*. |
+| `expected.json` | The exact ledger the engine must produce, **or** |
+| `expected-error` | The engine error code it must stop with, e.g. `E.R03.INSUFFICIENT_UNITS` |
+
+Expected files are written by hand from the sources. The tests never regenerate them.
+
+## Provenance labels
+
+`fixture.md` labels where each number comes from:
+
+- **05-ex**: taken directly from a worked example in 05.
+- **05-mech**: derived from 05's description of the rule; 05 has no worked example for it.
+- **synth**: a value 05 does not give (a date, a quantity, an amount), chosen so the
+  example's stated results hold exactly (decision 0012).
+
+## Reading `expected.json`
+
+All amounts are exact CAD values as decimal strings. A value that does not terminate in
+decimal is written as a fraction, e.g. `"100/3"`. Nothing in this file is rounded.
+
+- `pools`: one per taxpayer and security (ITA 47(1) pooling; there are no lots). `units`
+  and `acb` are the pool's totals at the as-of date.
+- `rows`: one per event in processing order: trade date, then journal sequence
+  (decision 0007).
+  - `units_in` / `units_out`: units added or removed.
+  - `acb_delta`: the change to the pool's ACB.
+  - `units_after` / `acb_after`: the running totals.
+- `disposition`: on sale rows. `gain_loss` is before the superficial-loss rule; `denied`,
+  `permanently_denied` and `allowed` are after it. Losses are negative.
+- `status`: `final`, or `provisional` while a superficial-loss window is still open at the
+  as-of date (decision 0004).
+- `reasons`: the reason codes behind the row. Each code maps to the statute and CRA
+  sources it implements; the full list with links is in
+  [`cite/testdata/registry.golden`](../../cite/testdata/registry.golden).
+- `excluded`: events kept out of the capital ledger (for example, business-classified
+  trades), with their reasons.
+
+Engine behaviour choices that the law leaves open are documented in
+[`docs/decisions`](../../docs/decisions/README.md).
