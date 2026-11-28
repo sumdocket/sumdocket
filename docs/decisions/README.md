@@ -13,7 +13,9 @@ conventions the engine needs in order to be deterministic; they are never presen
 tax law.
 
 Source of every decision: product-owner answers on PR #1 (2026-11-28) to the
-questions in [docs/plan/v0.1-breakdown.md](../plan/v0.1-breakdown.md) §4.
+questions in [docs/plan/v0.1-breakdown.md](../plan/v0.1-breakdown.md) §4, plus the
+follow-up confirmations of the open points in 0003, 0005, 0008, 0009 and 0015 (same
+day). No open points remain.
 
 | # | Decision | Plan Q | 05 / 04 ref | Kind |
 |---|---|---|---|---|

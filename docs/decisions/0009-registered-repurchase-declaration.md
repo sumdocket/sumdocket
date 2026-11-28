@@ -17,15 +17,16 @@
 3. Units declared as registered count toward `acquired` and `held_end` in decision
    0003's formula. The part of the denied loss attributable to them is **permanently
    denied** (`R04.SL.REGISTERED_PERMANENT`) and is **not** added to any taxable pool.
-4. A loss sale whose window overlaps the period a declaration is needed for, and which
-   has no declaration, is an error: `E.R04.DECLARATION_MISSING`. The engine does not assume
-   "no", which could produce a confidently wrong final result.
-
-## Open point for T14
-
-Point 4's trigger is not yet precise: is the declaration needed only while the window is
-open at the as-of date, or for every loss sale (an open window can never be checked
-later without one)? This will be confirmed before T14.
+4. **Every loss sale needs a declaration** (confirmed 2026-11-28), whether or not its
+   window is still open at the as-of date. The engine cannot see registered accounts even
+   after a window closes, so treating a missing declaration as "no" would still be a
+   guess. A loss sale with no declaration is `E.R04.DECLARATION_MISSING`.
+5. Scope of point 4: it applies to dispositions that produce a capital loss in the
+   capital ledger. A business-classified sale is excluded from the capital ledger
+   (decision 0005, 05 rule 1), so rule 4 never reaches it and it needs no declaration.
+   A sale at a gain or break-even needs none either.
+6. Every loss-sale golden fixture carries a declaration. The plan's fixtures use quantity
+   `0` ("no registered repurchase") unless they test the registered case.
 
 ## Authority
 

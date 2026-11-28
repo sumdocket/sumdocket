@@ -12,9 +12,9 @@
 2. **Fractional units are supported.** The event file accepts decimal input for
    quantities with at most **8 decimal places**; more precision is a parse error, not a
    silent truncation.
-3. Money input in the event file is also decimal. *Engine choice made at T0, not covered
-   by the PR answers: the same 8-decimal input limit applies to amounts, so sub-cent
-   prices can be entered exactly.* To be confirmed in the T2 review.
+3. Money input in the event file is also decimal, with the **same 8-decimal input
+   limit** as quantities, so sub-cent amounts can be entered exactly (confirmed
+   2026-11-28). Documented in [docs/event-file-format.md](../event-file-format.md).
 4. **Rounding happens only at the display boundary**: default to cents (2 decimals),
    half-up (away from zero on .5). The policy lives in one documented place in the code
    (the money package), and is never applied to intermediate results.

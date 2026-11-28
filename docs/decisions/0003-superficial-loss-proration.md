@@ -1,7 +1,7 @@
 # 0003 — Superficial-loss partial denial and allocation among holders
 
-- Status: accepted (PR #1, 2026-11-28); one interpretation point flagged for
-  confirmation, see "Open point" below
+- Status: accepted (PR #1, 2026-11-28); interpretation of the middle term confirmed
+  2026-11-28
 - Plan question: Q6
 - Kind: **administrative practice**, not statute. Reason code `R04.SL.PARTIAL` carries
   this label in its output.
@@ -55,7 +55,9 @@ Checked against the bulletin text on 2026-11-28. In summary, paragraph 12:
   loss as if they were one person, then prorates it according to the substituted property
   each holds at the end of the period.
 
-How the formula matches:
+**Result of the check: the formula matches the bulletin.** It was checked against
+paragraph 12's average-loss method and its 50/20/15/45 example, and gives the same
+answer:
 
 - Bulletin example: `min(sold 20, acquired 15, held_end 45) = 15`; denied = loss × 15/20.
   That is the bulletin's average-loss option.
@@ -66,10 +68,9 @@ How the formula matches:
   the same proceeds, so the bulletin's "actual loss on any N items" option gives the same
   number as the average-loss option. The engine implements only the average-loss form.
 
-**Verbatim text.** The product owner asked for paragraph 12 to be quoted in full here.
-It has not been: the bulletin is Crown-copyright material and this repo republishes under
-AGPL, so the record keeps a summary plus the citation. To add the exact text, the product
-owner can paste it from the canonical source:
+**Source text.** By product decision, this record keeps a summary plus the citation and
+does not reproduce the bulletin's Crown-copyright text. Read the exact wording at the
+canonical source:
 
 https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it456r/archived-capital-property-some-adjustments-cost-base.html
 
@@ -82,13 +83,14 @@ https://www.canada.ca/en/revenue-agency/services/forms-publications/publications
   statutory law (05 Part 7 B: "do not label a generalized matching formula statutory
   law").
 
-## Open point (flagged for product-owner confirmation; affects T14 only)
+## Interpretation of "acquired in the window and still held" (confirmed)
 
-The PR answer phrases the middle term as "units acquired in the window **and still held**
-at window end". Units in an ITA 47 pool are fungible, so the engine cannot tell *which*
-units are still held. The formula above reads that phrase as
-`min(acquired, held_end)`, which matches the bulletin's own 50/20/15/45 example.
-Implementation of partial denial (T14) waits for confirmation of this reading.
+The PR answer phrases the middle term as "units acquired in the window and still held at
+window end". Units in an ITA 47 pool are fungible, so the engine cannot tell *which*
+units are still held. Confirmed by the product owner (2026-11-28): the phrase means
+`min(units acquired in the window, units held at window end)`, as in the formula above.
+This matches the bulletin's own 50/20/15/45 example, and every R4 fixture expectation in
+the plan is unchanged under it.
 
 ## Authority
 

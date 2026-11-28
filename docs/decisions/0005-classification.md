@@ -15,11 +15,17 @@
 4. Business-classified events are kept out of the capital ledger and listed as excluded
    with `R01.CLASS.BUSINESS_EXCLUDED`. v0.1-core computes no business income.
 
-## Open question for a later release
+5. A `Classify` event that **changes** a security's classification while any taxpayer
+   holds units of it (non-zero pool) is rejected with `E.R01.CLASSIFICATION_CHANGE`
+   (confirmed 2026-11-28). Setting the same classification again is not a change.
 
-How a per-security classification change mid-history affects an existing pool is not
-specified. v0.1-core rejects a `Classify` event that would change the classification of
-a security with a non-zero pool, with an explicit error, until this is decided.
+## Known limitation
+
+How a classification change in the middle of a security's history affects an existing
+pool (for example, a change from capital to business account while units are held) is not
+specified. v0.1-core refuses that case rather than guessing. A change is accepted only
+when no units are held. This will be revisited when 05 or a professional review settles
+the treatment.
 
 ## Authority
 

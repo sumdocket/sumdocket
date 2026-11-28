@@ -6,20 +6,20 @@
 
 ## Decision
 
-The denied superficial loss added under ITA 53(1)(f) appears on the replacement pool **at
-the repurchase date**, as its own ledger row with reason code `R04.SL.ACB_ADD`, separate
-from the purchase row.
+The denied superficial loss added under ITA 53(1)(f) appears on the replacement pool as
+its own ledger row with reason code `R04.SL.ACB_ADD`, separate from the purchase row.
 
-- If the repurchase comes after the sale, the addition row has the repurchase's trade
-  date and immediately follows it.
-- If the qualifying acquisition came **before** the sale (pre-sale purchase in the
-  window), the units are already in the pool at the sale date. The addition row is dated
-  on the sale date, immediately after the sale row. *(Implementation note for T13: the
-  PR answer covers the repurchase case; this pre-sale case is the only date on which the
-  addition can be recorded without rewriting earlier rows, and will be confirmed in the
-  T13 review.)*
+**Rule: the addition row is dated on the later of the sale date and the repurchase
+date** (confirmed 2026-11-28). The denied amount only exists once both facts exist.
+
+- A post-sale repurchase gives the repurchase date; the row immediately follows the
+  purchase row.
+- A pre-sale purchase in the window gives the sale date; the row immediately follows the
+  sale row.
+- When several qualifying acquisitions contribute, the latest of their dates and the
+  sale date applies.
 - When the addition is split between holders (decision 0003), each holder's pool gets
-  its own row.
+  its own row on that date.
 
 ## Authority
 
