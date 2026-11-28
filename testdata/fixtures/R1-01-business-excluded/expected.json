@@ -1,0 +1,27 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [],
+  "excluded": [
+    {
+      "seq": 5,
+      "date": "2025-03-03",
+      "event": "buy",
+      "taxpayer": "T1",
+      "security": "S1",
+      "reasons": [
+        "R01.CLASS.BUSINESS_EXCLUDED"
+      ]
+    },
+    {
+      "seq": 6,
+      "date": "2025-06-02",
+      "event": "sell",
+      "taxpayer": "T1",
+      "security": "S1",
+      "reasons": [
+        "R01.CLASS.BUSINESS_EXCLUDED"
+      ]
+    }
+  ]
+}

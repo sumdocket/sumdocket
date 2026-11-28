@@ -30,7 +30,11 @@ func Compute(entries []journal.Entry, asOf date.Date) (*ledger.Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Rules 1-4 are applied here as they are implemented (plan T10-T14).
+	for _, it := range s.items {
+		if err := s.apply(it); err != nil {
+			return nil, err
+		}
+	}
 	res := s.result()
 	if err := res.Validate(); err != nil {
 		return nil, err
@@ -69,6 +73,7 @@ type state struct {
 	asOf     date.Date
 	ctx      context
 	items    []item
+	traded   map[event.SecurityID]bool // securities with any trade in the journal
 	pools    map[poolKey]*ledger.Pool
 	excluded []ledger.Excluded
 }
@@ -91,9 +96,13 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 			classifications: map[event.SecurityID][]classifyAt{},
 			declarations:    map[event.Seq]event.RegisteredRepurchaseDeclaration{},
 		},
-		pools: map[poolKey]*ledger.Pool{},
+		traded: map[event.SecurityID]bool{},
+		pools:  map[poolKey]*ledger.Pool{},
 	}
 	for _, e := range sorted {
+		if t, ok := tradeOf(e.Event); ok {
+			s.traded[t.Security] = true
+		}
 		d, dated := tradeDate(e.Event)
 		switch {
 		case !dated:
@@ -111,21 +120,51 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 	// Trade date, then journal sequence (decision 0007). The sort is stable
 	// and items are already in sequence order.
 	slices.SortStableFunc(s.items, func(a, b item) int { return a.date.Compare(b.date) })
+	if err := s.checkClassifications(); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
-// tradeDate returns the recognition date of dated events (decision 0007).
-func tradeDate(e event.Event) (date.Date, bool) {
+// apply runs the rules for one dated event.
+func (s *state) apply(it item) error {
+	t, ok := tradeOf(it.entry.Event)
+	if !ok {
+		return nil // ticker changes: rule 3 (plan T12)
+	}
+	cls, err := s.classification(it.entry.Seq, t)
+	if err != nil {
+		return err
+	}
+	if cls == event.Business {
+		s.exclude(it, t)
+		return nil
+	}
+	return nil // capital trades: rules 2-4 (plan T11-T14)
+}
+
+// tradeOf returns the trade fields of a buy or sell.
+func tradeOf(e event.Event) (event.Trade, bool) {
 	switch e := e.(type) {
 	case event.Buy:
-		return e.TradeDate, true
+		return e.Trade, true
 	case event.Sell:
-		return e.TradeDate, true
-	case event.TickerChange:
-		return e.Date, true
+		return e.Trade, true
 	default:
-		return date.Date{}, false
+		return event.Trade{}, false
 	}
+}
+
+// tradeDate returns the recognition date of a dated event: the trade date of
+// a buy or sell (decision 0007), or the date of a ticker change.
+func tradeDate(e event.Event) (date.Date, bool) {
+	if t, ok := tradeOf(e); ok {
+		return t.TradeDate, true
+	}
+	if tc, ok := e.(event.TickerChange); ok {
+		return tc.Date, true
+	}
+	return date.Date{}, false
 }
 
 // define records an undated event in the context. The journal has already

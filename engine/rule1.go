@@ -1,0 +1,60 @@
+package engine
+
+import (
+	"maps"
+	"slices"
+
+	"github.com/sumdocket/sumdocket/cite"
+	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/ledger"
+)
+
+// Rule 1: classification precedes ACB (05 rule 1; ITA 39(1), 9;
+// decision 0005). Capital vs business is a user input. The engine never
+// infers it and has no default.
+
+// checkClassifications stops the computation if a security that has any
+// trade in the journal has disagreeing classify events. Classify events
+// have no date, so the engine cannot tell which trades each one covers
+// (decision 0005, point 6).
+func (s *state) checkClassifications() error {
+	for _, sec := range slices.Sorted(maps.Keys(s.ctx.classifications)) {
+		if !s.traded[sec] {
+			continue
+		}
+		list := s.ctx.classifications[sec]
+		for _, c := range list[1:] {
+			if c.Classification != list[0].Classification {
+				return cite.ErrClassificationChange.Newf(
+					"security %s is classified %s at seq %d and %s at seq %d; reverse the wrong classify event",
+					sec, list[0].Classification, list[0].Seq, c.Classification, c.Seq)
+			}
+		}
+	}
+	return nil
+}
+
+// classification returns what applies to a trade: its per-event override,
+// otherwise its security's classification.
+func (s *state) classification(seq event.Seq, t event.Trade) (event.Classification, error) {
+	if t.Classification != "" {
+		return t.Classification, nil
+	}
+	if list := s.ctx.classifications[t.Security]; len(list) > 0 {
+		return list[0].Classification, nil // all entries agree (checkClassifications)
+	}
+	return "", cite.ErrMissingClassification.Newf(
+		"seq %d: security %s has no classification and the event has no override", seq, t.Security)
+}
+
+// exclude lists a business-classified trade outside the capital ledger.
+func (s *state) exclude(it item, t event.Trade) {
+	s.excluded = append(s.excluded, ledger.Excluded{
+		Seq:      it.entry.Seq,
+		Date:     it.date,
+		Event:    string(it.entry.Event.Kind()),
+		Taxpayer: s.ctx.accountOwner[t.Account],
+		Security: t.Security,
+		Reasons:  []cite.Code{cite.ClassBusinessExcluded},
+	})
+}
