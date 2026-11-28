@@ -1,0 +1,314 @@
+// Package journal is the append-only, in-memory event journal.
+//
+// The journal assigns sequence numbers, chains a SHA-256 hash over each
+// entry's canonical event-file encoding (package eventfile), and enforces structural integrity at append
+// time: definitions must precede the events that refer to them
+// (decision 0007), references must resolve, and corrections are Reversal
+// events, never edits (decision 0014). There is no API to change or remove
+// a stored entry.
+//
+// Tax semantics (pools, classification, superficial loss) are not checked
+// here; they belong to the engine.
+package journal
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"errors"
+	"fmt"
+
+	"github.com/sumdocket/sumdocket/cite"
+	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/eventfile"
+)
+
+// Hash is a SHA-256 digest.
+type Hash [sha256.Size]byte
+
+// Entry is one journal entry.
+type Entry struct {
+	Seq      event.Seq
+	Event    event.Event
+	PrevHash Hash
+	Hash     Hash
+}
+
+// ErrTampered reports a journal whose hash chain does not verify.
+var ErrTampered = errors.New("journal: hash chain does not verify")
+
+// Journal is an append-only event journal. The zero value is not usable;
+// call New.
+type Journal struct {
+	entries []Entry
+
+	reversed map[event.Seq]bool
+	refCount map[event.Seq]int         // active events referring to a seq
+	refsOf   map[event.Seq][]event.Seq // what each active event refers to
+
+	taxpayers  map[event.TaxpayerID]event.Seq
+	accounts   map[event.AccountID]event.Seq
+	securities map[event.SecurityID]event.Seq
+	spouse     map[event.TaxpayerID]event.TaxpayerID
+	declared   map[event.Seq]event.Seq // sale seq -> declaration seq
+}
+
+// New returns an empty journal.
+func New() *Journal {
+	return &Journal{
+		reversed:   map[event.Seq]bool{},
+		refCount:   map[event.Seq]int{},
+		refsOf:     map[event.Seq][]event.Seq{},
+		taxpayers:  map[event.TaxpayerID]event.Seq{},
+		accounts:   map[event.AccountID]event.Seq{},
+		securities: map[event.SecurityID]event.Seq{},
+		spouse:     map[event.TaxpayerID]event.TaxpayerID{},
+		declared:   map[event.Seq]event.Seq{},
+	}
+}
+
+// Append validates e, checks its references, and appends it. On error the
+// journal is unchanged.
+func (j *Journal) Append(e event.Event) (event.Seq, error) {
+	if e == nil {
+		return 0, cite.ErrInvalidEvent.New("nil event")
+	}
+	if err := event.CheckKind(string(e.Kind())); err != nil {
+		return 0, err
+	}
+	if err := e.Validate(); err != nil {
+		return 0, err
+	}
+	refs, err := j.check(e)
+	if err != nil {
+		return 0, err
+	}
+	seq := event.Seq(len(j.entries) + 1)
+	enc, err := eventfile.Encode(e)
+	if err != nil {
+		return 0, fmt.Errorf("journal: encoding seq %d: %w", seq, err)
+	}
+	prev := j.Head()
+	j.entries = append(j.entries, Entry{Seq: seq, Event: e, PrevHash: prev, Hash: chain(prev, seq, enc)})
+	j.apply(seq, e, refs)
+	return seq, nil
+}
+
+// check verifies e's references against the current state and returns the
+// sequence numbers e refers to.
+func (j *Journal) check(e event.Event) ([]event.Seq, error) {
+	switch e := e.(type) {
+	case event.DefineTaxpayer:
+		if _, dup := j.taxpayers[e.ID]; dup {
+			return nil, cite.ErrInvalidEvent.Newf("taxpayer %s is already defined", e.ID)
+		}
+		if e.SpouseOf == "" {
+			return nil, nil
+		}
+		s, ok := j.taxpayers[e.SpouseOf]
+		if !ok {
+			return nil, cite.ErrBadReference.Newf("spouse_of %s: taxpayer not defined earlier in the journal", e.SpouseOf)
+		}
+		if other, has := j.spouse[e.SpouseOf]; has {
+			return nil, cite.ErrInvalidEvent.Newf("taxpayer %s already has a declared spouse (%s)", e.SpouseOf, other)
+		}
+		return []event.Seq{s}, nil
+	case event.DefineAccount:
+		if _, dup := j.accounts[e.ID]; dup {
+			return nil, cite.ErrInvalidEvent.Newf("account %s is already defined", e.ID)
+		}
+		s, ok := j.taxpayers[e.Taxpayer]
+		if !ok {
+			return nil, cite.ErrBadReference.Newf("account %s: taxpayer %s not defined earlier in the journal", e.ID, e.Taxpayer)
+		}
+		return []event.Seq{s}, nil
+	case event.DefineSecurity:
+		if _, dup := j.securities[e.ID]; dup {
+			return nil, cite.ErrInvalidEvent.Newf("security %s is already defined", e.ID)
+		}
+		return nil, nil
+	case event.TickerChange:
+		s, err := j.security(e.Security)
+		return []event.Seq{s}, err
+	case event.Classify:
+		s, err := j.security(e.Security)
+		return []event.Seq{s}, err
+	case event.Buy:
+		return j.tradeRefs(e.Account, e.Security)
+	case event.Sell:
+		return j.tradeRefs(e.Account, e.Security)
+	case event.RegisteredRepurchaseDeclaration:
+		target, ok := j.Get(e.Sale)
+		if !ok || j.reversed[e.Sale] {
+			return nil, cite.ErrBadReference.Newf("declaration: sale %d does not exist or is reversed", e.Sale)
+		}
+		if _, isSell := target.Event.(event.Sell); !isSell {
+			return nil, cite.ErrBadReference.Newf("declaration: seq %d is a %s, not a sell", e.Sale, target.Event.Kind())
+		}
+		if d, dup := j.declared[e.Sale]; dup {
+			return nil, cite.ErrInvalidEvent.Newf("sale %d already has a declaration (seq %d); reverse it first", e.Sale, d)
+		}
+		return []event.Seq{e.Sale}, nil
+	case event.Reversal:
+		target, ok := j.Get(e.Target)
+		if !ok {
+			return nil, cite.ErrBadReference.Newf("reversal: seq %d does not exist", e.Target)
+		}
+		if j.reversed[e.Target] {
+			return nil, cite.ErrBadReference.Newf("reversal: seq %d is already reversed", e.Target)
+		}
+		if target.Event.Kind() == event.KindReversal {
+			return nil, cite.ErrBadReference.Newf("reversal: seq %d is itself a reversal", e.Target)
+		}
+		if n := j.refCount[e.Target]; n > 0 {
+			return nil, cite.ErrBadReference.Newf("reversal: seq %d is still referenced by %d active event(s); reverse those first", e.Target, n)
+		}
+		return nil, nil
+	default:
+		return nil, cite.ErrUnsupportedEvent.Newf("event kind %q", e.Kind())
+	}
+}
+
+func (j *Journal) security(id event.SecurityID) (event.Seq, error) {
+	s, ok := j.securities[id]
+	if !ok {
+		return 0, cite.ErrUnknownSecurity.Newf("security %s not defined earlier in the journal", id)
+	}
+	return s, nil
+}
+
+func (j *Journal) tradeRefs(acct event.AccountID, sec event.SecurityID) ([]event.Seq, error) {
+	a, ok := j.accounts[acct]
+	if !ok {
+		return nil, cite.ErrBadReference.Newf("account %s not defined earlier in the journal", acct)
+	}
+	s, err := j.security(sec)
+	if err != nil {
+		return nil, err
+	}
+	return []event.Seq{a, s}, nil
+}
+
+// apply updates derived state after a successful append.
+func (j *Journal) apply(seq event.Seq, e event.Event, refs []event.Seq) {
+	if len(refs) > 0 {
+		j.refsOf[seq] = refs
+		for _, r := range refs {
+			j.refCount[r]++
+		}
+	}
+	switch e := e.(type) {
+	case event.DefineTaxpayer:
+		j.taxpayers[e.ID] = seq
+		if e.SpouseOf != "" {
+			j.spouse[e.ID] = e.SpouseOf
+			j.spouse[e.SpouseOf] = e.ID
+		}
+	case event.DefineAccount:
+		j.accounts[e.ID] = seq
+	case event.DefineSecurity:
+		j.securities[e.ID] = seq
+	case event.RegisteredRepurchaseDeclaration:
+		j.declared[e.Sale] = seq
+	case event.Reversal:
+		j.unapply(e.Target)
+	}
+}
+
+// unapply removes the effects of the event at target, which is being
+// reversed.
+func (j *Journal) unapply(target event.Seq) {
+	j.reversed[target] = true
+	for _, r := range j.refsOf[target] {
+		j.refCount[r]--
+	}
+	delete(j.refsOf, target)
+	switch e := j.entries[target-1].Event.(type) {
+	case event.DefineTaxpayer:
+		delete(j.taxpayers, e.ID)
+		if e.SpouseOf != "" {
+			delete(j.spouse, e.ID)
+			delete(j.spouse, e.SpouseOf)
+		}
+	case event.DefineAccount:
+		delete(j.accounts, e.ID)
+	case event.DefineSecurity:
+		delete(j.securities, e.ID)
+	case event.RegisteredRepurchaseDeclaration:
+		delete(j.declared, e.Sale)
+	}
+}
+
+// Len returns the number of entries, including reversed ones and reversals.
+func (j *Journal) Len() int { return len(j.entries) }
+
+// Head returns the hash of the last entry, or the zero hash if empty.
+func (j *Journal) Head() Hash {
+	if len(j.entries) == 0 {
+		return Hash{}
+	}
+	return j.entries[len(j.entries)-1].Hash
+}
+
+// Get returns the entry at seq.
+func (j *Journal) Get(seq event.Seq) (Entry, bool) {
+	if seq < 1 || int(seq) > len(j.entries) {
+		return Entry{}, false
+	}
+	return j.entries[seq-1], true
+}
+
+// Entries returns a copy of every entry in sequence order.
+func (j *Journal) Entries() []Entry { return append([]Entry(nil), j.entries...) }
+
+// IsReversed reports whether the event at seq has been reversed.
+func (j *Journal) IsReversed(seq event.Seq) bool { return j.reversed[seq] }
+
+// Active returns, in sequence order, the entries that count for computation:
+// everything except reversed events and the reversals themselves.
+func (j *Journal) Active() []Entry {
+	var out []Entry
+	for _, e := range j.entries {
+		if j.reversed[e.Seq] || e.Event.Kind() == event.KindReversal {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+func chain(prev Hash, seq event.Seq, enc []byte) Hash {
+	h := sha256.New()
+	h.Write(prev[:])
+	var b [8]byte
+	binary.BigEndian.PutUint64(b[:], uint64(seq))
+	h.Write(b[:])
+	h.Write(enc)
+	var out Hash
+	copy(out[:], h.Sum(nil))
+	return out
+}
+
+// Verify recomputes the hash chain of entries (as returned by Entries or
+// read back from storage) and reports ErrTampered on any mismatch, gap or
+// reordering.
+func Verify(entries []Entry) error {
+	var prev Hash
+	for i, e := range entries {
+		want := event.Seq(i + 1)
+		if e.Seq != want {
+			return fmt.Errorf("%w: entry %d has seq %d, want %d", ErrTampered, i, e.Seq, want)
+		}
+		if e.PrevHash != prev {
+			return fmt.Errorf("%w: seq %d prev-hash mismatch", ErrTampered, e.Seq)
+		}
+		b, err := eventfile.Encode(e.Event)
+		if err != nil {
+			return fmt.Errorf("journal: encoding seq %d: %w", e.Seq, err)
+		}
+		if chain(prev, e.Seq, b) != e.Hash {
+			return fmt.Errorf("%w: seq %d content hash mismatch", ErrTampered, e.Seq)
+		}
+		prev = e.Hash
+	}
+	return nil
+}

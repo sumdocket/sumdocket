@@ -1,0 +1,228 @@
+// Package engine computes the capital ledger as a pure function of journal
+// entries, the rule packs and an explicit as-of date (decision 0004).
+//
+// Pipeline: sort entries by sequence; build the definition context
+// (taxpayers, accounts, securities, classifications, declarations) from the
+// undated events; take the dated events (buy, sell, ticker change) known at
+// the as-of date, order them by trade date then sequence (decision 0007);
+// select each event's rule pack by trade date (decision 0013); apply the
+// rules. Any error aborts with no partial result. The engine never reads the
+// clock.
+package engine
+
+import (
+	"cmp"
+	"slices"
+
+	"github.com/sumdocket/sumdocket/cite"
+	"github.com/sumdocket/sumdocket/date"
+	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/journal"
+	"github.com/sumdocket/sumdocket/ledger"
+	"github.com/sumdocket/sumdocket/rulepack"
+)
+
+// Compute returns the ledger for the active journal entries as of asOf.
+// Entries are normally journal.Journal.Active(); their order does not
+// matter.
+func Compute(entries []journal.Entry, asOf date.Date) (*ledger.Result, error) {
+	s, err := newState(entries, asOf)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.classifyAll(); err != nil {
+		return nil, err
+	}
+	s.recordMoves()
+	for _, it := range s.items {
+		if err := s.apply(it); err != nil {
+			return nil, err
+		}
+		for _, a := range s.pending[it.entry.Seq] {
+			s.addACB(it, a)
+		}
+	}
+	res := s.result()
+	if err := res.Validate(); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// item is one dated event in processing order, with its rule pack.
+type item struct {
+	entry journal.Entry
+	date  date.Date
+	pack  rulepack.Pack
+	pos   int // index in state.items
+}
+
+// context is what the undated events define. Security tickers live in
+// state.tickers because ticker changes are dated.
+type context struct {
+	accountOwner    map[event.AccountID]event.TaxpayerID
+	spouse          map[event.TaxpayerID]event.TaxpayerID
+	classifications map[event.SecurityID][]classifyAt
+	declarations    map[event.Seq]event.RegisteredRepurchaseDeclaration // by sale seq
+}
+
+type classifyAt struct {
+	Seq            event.Seq
+	Classification event.Classification
+}
+
+type poolKey struct {
+	taxpayer event.TaxpayerID
+	security event.SecurityID
+}
+
+// state is the engine's working state for one computation.
+type state struct {
+	asOf     date.Date
+	ctx      context
+	items    []item
+	traded   map[event.SecurityID]bool   // securities with any trade in the journal
+	tickers  map[event.SecurityID]string // current ticker, updated in date order
+	classOf  map[event.Seq]event.Classification
+	moves    []move                   // unit movements of known trades (rule 4)
+	pending  map[event.Seq][]addition // 53(1)(f) additions, by the seq they follow
+	claimed  map[event.Seq]event.Seq  // acquisition -> loss sale it counted toward
+	pools    map[poolKey]*ledger.Pool
+	excluded []ledger.Excluded
+	// provisional marks pools whose later rows depend on a provisional
+	// ACB addition (decision 0004).
+	provisional map[poolKey]bool
+}
+
+// newState builds the definition context and the ordered, pack-tagged list
+// of dated events known at asOf.
+func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
+	if asOf.IsZero() {
+		return nil, cite.ErrAsOfRequired.New("an explicit as-of date is required; the engine never reads the clock (decision 0004)")
+	}
+	sorted := slices.Clone(entries)
+	slices.SortFunc(sorted, func(a, b journal.Entry) int { return cmp.Compare(a.Seq, b.Seq) })
+
+	s := &state{
+		asOf: asOf,
+		ctx: context{
+			accountOwner:    map[event.AccountID]event.TaxpayerID{},
+			spouse:          map[event.TaxpayerID]event.TaxpayerID{},
+			classifications: map[event.SecurityID][]classifyAt{},
+			declarations:    map[event.Seq]event.RegisteredRepurchaseDeclaration{},
+		},
+		traded:      map[event.SecurityID]bool{},
+		tickers:     map[event.SecurityID]string{},
+		classOf:     map[event.Seq]event.Classification{},
+		pending:     map[event.Seq][]addition{},
+		claimed:     map[event.Seq]event.Seq{},
+		pools:       map[poolKey]*ledger.Pool{},
+		provisional: map[poolKey]bool{},
+	}
+	for _, e := range sorted {
+		if t, ok := tradeOf(e.Event); ok {
+			s.traded[t.Security] = true
+		}
+		d, dated := tradeDate(e.Event)
+		switch {
+		case !dated:
+			s.define(e)
+		case d.After(asOf):
+			// Not yet known at the as-of date (decision 0004).
+		default:
+			pack, err := rulepack.Select(d)
+			if err != nil {
+				return nil, err
+			}
+			s.items = append(s.items, item{entry: e, date: d, pack: pack})
+		}
+	}
+	// Trade date, then journal sequence (decision 0007). The sort is stable
+	// and items are already in sequence order.
+	slices.SortStableFunc(s.items, func(a, b item) int { return a.date.Compare(b.date) })
+	for i := range s.items {
+		s.items[i].pos = i
+	}
+	if err := s.checkClassifications(); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// apply runs the rules for one dated event, in rule order.
+func (s *state) apply(it item) error {
+	switch e := it.entry.Event.(type) {
+	case event.Buy:
+		if s.capital(it, e.Trade) {
+			s.buy(it, e)
+		}
+	case event.Sell:
+		if s.capital(it, e.Trade) {
+			return s.sell(it, e)
+		}
+	case event.TickerChange:
+		s.tickerChange(it, e)
+	}
+	return nil
+}
+
+// tradeOf returns the trade fields of a buy or sell.
+func tradeOf(e event.Event) (event.Trade, bool) {
+	switch e := e.(type) {
+	case event.Buy:
+		return e.Trade, true
+	case event.Sell:
+		return e.Trade, true
+	default:
+		return event.Trade{}, false
+	}
+}
+
+// tradeDate returns the recognition date of a dated event: the trade date of
+// a buy or sell (decision 0007), or the date of a ticker change.
+func tradeDate(e event.Event) (date.Date, bool) {
+	if t, ok := tradeOf(e); ok {
+		return t.TradeDate, true
+	}
+	if tc, ok := e.(event.TickerChange); ok {
+		return tc.Date, true
+	}
+	return date.Date{}, false
+}
+
+// define records an undated event in the context. The journal has already
+// checked references, so this cannot fail.
+func (s *state) define(e journal.Entry) {
+	switch ev := e.Event.(type) {
+	case event.DefineTaxpayer:
+		if ev.SpouseOf != "" {
+			s.ctx.spouse[ev.ID] = ev.SpouseOf
+			s.ctx.spouse[ev.SpouseOf] = ev.ID
+		}
+	case event.DefineAccount:
+		s.ctx.accountOwner[ev.ID] = ev.Taxpayer
+	case event.DefineSecurity:
+		s.tickers[ev.ID] = ev.Ticker
+	case event.Classify:
+		s.ctx.classifications[ev.Security] = append(s.ctx.classifications[ev.Security], classifyAt{e.Seq, ev.Classification})
+	case event.RegisteredRepurchaseDeclaration:
+		s.ctx.declarations[ev.Sale] = ev
+	}
+}
+
+func (s *state) result() *ledger.Result {
+	r := &ledger.Result{AsOf: s.asOf, Pools: []ledger.Pool{}, Excluded: append([]ledger.Excluded{}, s.excluded...)}
+	for _, p := range s.pools {
+		r.Pools = append(r.Pools, *p)
+		for _, row := range p.Rows {
+			if row.Status == ledger.Provisional {
+				r.Provisional = true
+			}
+		}
+	}
+	slices.SortFunc(r.Pools, func(a, b ledger.Pool) int {
+		return cmp.Or(cmp.Compare(a.Taxpayer, b.Taxpayer), cmp.Compare(a.Security, b.Security))
+	})
+	slices.SortFunc(r.Excluded, func(a, b ledger.Excluded) int { return cmp.Compare(a.Seq, b.Seq) })
+	return r
+}

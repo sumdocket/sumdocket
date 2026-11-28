@@ -1,0 +1,143 @@
+package cite
+
+// Authority URLs, taken from 05 Tax Rule Inventory.
+const (
+	urlITA9    = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-9.html"
+	urlITA39   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html"
+	urlITA40   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-40.html"
+	urlITA47   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html"
+	urlITA53   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html"
+	urlITA54   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html"
+	urlT4037   = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html"
+	urlIT387R2 = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it387r2-consolid/archived-meaning-identical-properties.html"
+	urlIT456R  = "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it456r/archived-capital-property-some-adjustments-cost-base.html"
+)
+
+// Decision record paths (repo-relative).
+const (
+	dec0003 = "docs/decisions/0003-superficial-loss-proration.md"
+	dec0004 = "docs/decisions/0004-as-of-date-and-provisional.md"
+	dec0005 = "docs/decisions/0005-classification.md"
+	dec0006 = "docs/decisions/0006-security-identity.md"
+	dec0007 = "docs/decisions/0007-recognition-date-and-ordering.md"
+	dec0008 = "docs/decisions/0008-superficial-loss-acb-addition-timing.md"
+	dec0009 = "docs/decisions/0009-registered-repurchase-declaration.md"
+	dec0011 = "docs/decisions/0011-commissions.md"
+)
+
+// Reason codes for rules 1-4 (05 Tax Rule Inventory).
+const (
+	ClassCapital          Code = "R01.CLASS.CAPITAL"
+	ClassBusinessExcluded Code = "R01.CLASS.BUSINESS_EXCLUDED"
+	ACBAcquisitionCost    Code = "R02.ACB.ACQUISITION_COST"
+	GainDisposition       Code = "R02.GAIN.DISPOSITION"
+	PoolAdd               Code = "R03.POOL.ADD"
+	PoolAllocate          Code = "R03.POOL.ALLOCATE"
+	IdentityTickerChange  Code = "R03.IDENTITY.TICKER_CHANGE"
+	SLDenied              Code = "R04.SL.DENIED"
+	SLACBAdd              Code = "R04.SL.ACB_ADD"
+	SLPartial             Code = "R04.SL.PARTIAL"
+	SLRegisteredPermanent Code = "R04.SL.REGISTERED_PERMANENT"
+	SLProvisional         Code = "R04.SL.PROVISIONAL"
+)
+
+var (
+	citeITA9      = Citation{"ITA 9", urlITA9, Statute}
+	citeITA39     = Citation{"ITA 39(1)", urlITA39, Statute}
+	citeITA40     = Citation{"ITA 40(1)(a)-(b)", urlITA40, Statute}
+	citeITA40g    = Citation{"ITA 40(2)(g)(i)", urlITA40, Statute}
+	citeITA47     = Citation{"ITA 47(1)", urlITA47, Statute}
+	citeITA53     = Citation{"ITA 53", urlITA53, Statute}
+	citeITA53f    = Citation{"ITA 53(1)(f)", urlITA53, Statute}
+	citeITA54ACB  = Citation{`ITA 54 "adjusted cost base"`, urlITA54, Statute}
+	citeITA54SL   = Citation{`ITA 54 "superficial loss"`, urlITA54, Statute}
+	citeT4037     = Citation{"CRA T4037 Capital Gains", urlT4037, Guide}
+	citeIT387R2   = Citation{"CRA IT-387R2 paras 1-3 (archived)", urlIT387R2, Administrative}
+	citeIT456R12  = Citation{"CRA IT-456R para 12 (archived; administrative practice, not statute)", urlIT456R, Administrative}
+	citeITA39Full = Citation{"ITA 39(1), 39(4)-(6)", urlITA39, Statute}
+)
+
+var reasons = func() map[Code]Reason {
+	list := []Reason{
+		{
+			Code:      ClassCapital,
+			Summary:   "Event classified as capital by user input; included in the capital ledger.",
+			Citations: []Citation{citeITA39Full},
+			Decisions: []string{dec0005},
+		},
+		{
+			Code:      ClassBusinessExcluded,
+			Summary:   "Event classified as business/trading by user input; excluded from the capital ledger.",
+			Citations: []Citation{citeITA9, citeITA39},
+			Decisions: []string{dec0005},
+		},
+		{
+			Code:      ACBAcquisitionCost,
+			Summary:   "Cost of acquisition, including acquisition expenses (commission), added to ACB.",
+			Citations: []Citation{citeITA54ACB, citeITA53, citeT4037},
+			Decisions: []string{dec0011},
+		},
+		{
+			Code:      GainDisposition,
+			Summary:   "Capital gain or loss: proceeds of disposition minus allocated ACB minus outlays and expenses of disposition.",
+			Citations: []Citation{citeITA40, citeT4037},
+			Decisions: []string{dec0011},
+		},
+		{
+			Code:      PoolAdd,
+			Summary:   "Acquisition averaged into the identical-property pool of the same taxpayer.",
+			Citations: []Citation{citeITA47, citeIT387R2},
+			Decisions: []string{dec0006},
+		},
+		{
+			Code:      PoolAllocate,
+			Summary:   "Disposition takes the average-cost share of the pool's ACB; average unit cost is unchanged.",
+			Citations: []Citation{citeITA47, citeIT387R2},
+			Decisions: []string{dec0006},
+		},
+		{
+			Code:      IdentityTickerChange,
+			Summary:   "Ticker label changed; security identity and pool unchanged.",
+			Citations: []Citation{citeITA47, citeIT387R2},
+			Decisions: []string{dec0006},
+		},
+		{
+			Code:      SLDenied,
+			Summary:   "Loss (or part of it) denied as a superficial loss.",
+			Citations: []Citation{citeITA54SL, citeITA40g},
+			Decisions: []string{dec0003, dec0007},
+		},
+		{
+			Code:      SLACBAdd,
+			Summary:   "Denied superficial loss added to the ACB of the substituted property.",
+			Citations: []Citation{citeITA53f},
+			Decisions: []string{dec0003, dec0008},
+		},
+		{
+			Code:      SLPartial,
+			Summary:   "Superficial loss prorated over units reacquired and held at window end (administrative practice, not statute).",
+			Citations: []Citation{citeIT456R12},
+			Decisions: []string{dec0003},
+		},
+		{
+			Code:      SLRegisteredPermanent,
+			Summary:   "Denied loss attributable to a registered-plan repurchase; permanently denied, no taxable ACB addition.",
+			Citations: []Citation{citeITA54SL, citeITA40g},
+			Decisions: []string{dec0009},
+		},
+		{
+			Code:      SLProvisional,
+			Summary:   "Superficial-loss window still open at the as-of date; result is provisional.",
+			Citations: []Citation{citeITA54SL},
+			Decisions: []string{dec0004},
+		},
+	}
+	m := make(map[Code]Reason, len(list))
+	for _, r := range list {
+		if _, dup := m[r.Code]; dup {
+			panic("cite: duplicate reason code " + string(r.Code))
+		}
+		m[r.Code] = r
+	}
+	return m
+}()

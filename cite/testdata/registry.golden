@@ -1,0 +1,59 @@
+R01.CLASS.BUSINESS_EXCLUDED
+  Event classified as business/trading by user input; excluded from the capital ledger.
+  - [statute] ITA 9 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-9.html>
+  - [statute] ITA 39(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - decision: docs/decisions/0005-classification.md
+R01.CLASS.CAPITAL
+  Event classified as capital by user input; included in the capital ledger.
+  - [statute] ITA 39(1), 39(4)-(6) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - decision: docs/decisions/0005-classification.md
+R02.ACB.ACQUISITION_COST
+  Cost of acquisition, including acquisition expenses (commission), added to ACB.
+  - [statute] ITA 54 "adjusted cost base" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+  - [statute] ITA 53 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0011-commissions.md
+R02.GAIN.DISPOSITION
+  Capital gain or loss: proceeds of disposition minus allocated ACB minus outlays and expenses of disposition.
+  - [statute] ITA 40(1)(a)-(b) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-40.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0011-commissions.md
+R03.IDENTITY.TICKER_CHANGE
+  Ticker label changed; security identity and pool unchanged.
+  - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
+  - [administrative] CRA IT-387R2 paras 1-3 (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it387r2-consolid/archived-meaning-identical-properties.html>
+  - decision: docs/decisions/0006-security-identity.md
+R03.POOL.ADD
+  Acquisition averaged into the identical-property pool of the same taxpayer.
+  - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
+  - [administrative] CRA IT-387R2 paras 1-3 (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it387r2-consolid/archived-meaning-identical-properties.html>
+  - decision: docs/decisions/0006-security-identity.md
+R03.POOL.ALLOCATE
+  Disposition takes the average-cost share of the pool's ACB; average unit cost is unchanged.
+  - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
+  - [administrative] CRA IT-387R2 paras 1-3 (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it387r2-consolid/archived-meaning-identical-properties.html>
+  - decision: docs/decisions/0006-security-identity.md
+R04.SL.ACB_ADD
+  Denied superficial loss added to the ACB of the substituted property.
+  - [statute] ITA 53(1)(f) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
+  - decision: docs/decisions/0003-superficial-loss-proration.md
+  - decision: docs/decisions/0008-superficial-loss-acb-addition-timing.md
+R04.SL.DENIED
+  Loss (or part of it) denied as a superficial loss.
+  - [statute] ITA 54 "superficial loss" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+  - [statute] ITA 40(2)(g)(i) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-40.html>
+  - decision: docs/decisions/0003-superficial-loss-proration.md
+  - decision: docs/decisions/0007-recognition-date-and-ordering.md
+R04.SL.PARTIAL
+  Superficial loss prorated over units reacquired and held at window end (administrative practice, not statute).
+  - [administrative] CRA IT-456R para 12 (archived; administrative practice, not statute) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it456r/archived-capital-property-some-adjustments-cost-base.html>
+  - decision: docs/decisions/0003-superficial-loss-proration.md
+R04.SL.PROVISIONAL
+  Superficial-loss window still open at the as-of date; result is provisional.
+  - [statute] ITA 54 "superficial loss" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+  - decision: docs/decisions/0004-as-of-date-and-provisional.md
+R04.SL.REGISTERED_PERMANENT
+  Denied loss attributable to a registered-plan repurchase; permanently denied, no taxable ACB addition.
+  - [statute] ITA 54 "superficial loss" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+  - [statute] ITA 40(2)(g)(i) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-40.html>
+  - decision: docs/decisions/0009-registered-repurchase-declaration.md

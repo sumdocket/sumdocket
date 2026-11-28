@@ -1,0 +1,12 @@
+Capital ledger as of 2025-12-31. Amounts in CAD, shown rounded to cents.
+
+Excluded from the capital ledger
+  seq  date        event  taxpayer  security  reasons
+  5    2025-03-03  buy    T1        S1        R01.CLASS.BUSINESS_EXCLUDED
+  6    2025-06-02  sell   T1        S1        R01.CLASS.BUSINESS_EXCLUDED
+
+Reasons
+  R01.CLASS.BUSINESS_EXCLUDED  Event classified as business/trading by user input; excluded from the capital ledger.
+      ITA 9  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-9.html>
+      ITA 39(1)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+      engine choice: docs/decisions/0005-classification.md
