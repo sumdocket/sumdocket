@@ -1,0 +1,229 @@
+package event
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/sumdocket/sumdocket/cite"
+	"github.com/sumdocket/sumdocket/date"
+	"github.com/sumdocket/sumdocket/money"
+)
+
+func d(t *testing.T, s string) date.Date {
+	t.Helper()
+	v, err := date.Parse(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func amt(t *testing.T, s string) money.Amount {
+	t.Helper()
+	v, err := money.ParseAmount(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func qty(t *testing.T, s string) money.Quantity {
+	t.Helper()
+	v, err := money.ParseQuantity(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func validBuy(t *testing.T) Buy {
+	return Buy{
+		Account: "A1", Security: "S1",
+		TradeDate: d(t, "2025-02-03"), SettlementDate: d(t, "2025-02-04"),
+		Quantity: qty(t, "100"), Cost: amt(t, "1000"), Commission: amt(t, "10"),
+		Currency: "CAD",
+	}
+}
+
+func validSell(t *testing.T) Sell {
+	return Sell{
+		Account: "A1", Security: "S1",
+		TradeDate: d(t, "2025-08-05"), SettlementDate: d(t, "2025-08-06"),
+		Quantity: qty(t, "100"), Proceeds: amt(t, "1300"), Commission: amt(t, "15"),
+		Currency: "CAD",
+	}
+}
+
+func wantCode(t *testing.T, name string, err error, code cite.ErrorCode) {
+	t.Helper()
+	if err == nil {
+		t.Errorf("%s: no error, want %s", name, code)
+		return
+	}
+	if !cite.IsCode(err, code) {
+		t.Errorf("%s: err = %v, want %s", name, err, code)
+	}
+}
+
+func TestValidEvents(t *testing.T) {
+	events := []Event{
+		DefineTaxpayer{ID: "T1"},
+		DefineTaxpayer{ID: "T2", SpouseOf: "T1"},
+		DefineAccount{ID: "A1", Taxpayer: "T1", Type: AccountTaxable},
+		DefineSecurity{ID: "S1", Issuer: "Example Corp", Class: "common", Ticker: "EXA", Currency: "CAD"},
+		TickerChange{Security: "S1", Date: d(t, "2025-03-01"), NewTicker: "EXB"},
+		Classify{Security: "S1", Classification: Capital},
+		validBuy(t),
+		validSell(t),
+		RegisteredRepurchaseDeclaration{Sale: 7, Quantity: qty(t, "0")},
+		Reversal{Target: 3},
+	}
+	for _, e := range events {
+		if err := e.Validate(); err != nil {
+			t.Errorf("%s: unexpected error %v", e.Kind(), err)
+		}
+	}
+}
+
+func TestKindsAreV01Core(t *testing.T) {
+	want := []Kind{
+		KindDefineTaxpayer, KindDefineAccount, KindDefineSecurity, KindTickerChange,
+		KindClassify, KindBuy, KindSell, KindRegisteredRepurchaseDeclaration, KindReversal,
+	}
+	got := Kinds()
+	if len(got) != len(want) {
+		t.Fatalf("Kinds() = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("Kinds()[%d] = %s, want %s", i, got[i], want[i])
+		}
+		if err := CheckKind(string(want[i])); err != nil {
+			t.Errorf("CheckKind(%s): %v", want[i], err)
+		}
+	}
+}
+
+func TestInvalidIDs(t *testing.T) {
+	for _, id := range []string{"", " ", "has space", "-leading", "x/y", string(make([]byte, 65))} {
+		wantCode(t, "taxpayer id "+id, DefineTaxpayer{ID: TaxpayerID(id)}.Validate(), cite.ErrInvalidEvent)
+	}
+	wantCode(t, "spouse of self", DefineTaxpayer{ID: "T1", SpouseOf: "T1"}.Validate(), cite.ErrInvalidEvent)
+	wantCode(t, "spouse bad id", DefineTaxpayer{ID: "T1", SpouseOf: "bad id"}.Validate(), cite.ErrInvalidEvent)
+}
+
+func TestAccountValidation(t *testing.T) {
+	wantCode(t, "missing taxpayer", DefineAccount{ID: "A1", Type: AccountTaxable}.Validate(), cite.ErrInvalidEvent)
+	wantCode(t, "missing type", DefineAccount{ID: "A1", Taxpayer: "T1"}.Validate(), cite.ErrInvalidEvent)
+	// Registered accounts are out of v0.1-core scope (decision 0001).
+	for _, typ := range []AccountType{"tfsa", "rrsp", "rrif"} {
+		wantCode(t, "registered "+string(typ), DefineAccount{ID: "A1", Taxpayer: "T1", Type: typ}.Validate(), cite.ErrUnsupportedEvent)
+	}
+	wantCode(t, "unknown type", DefineAccount{ID: "A1", Taxpayer: "T1", Type: "margin-ish"}.Validate(), cite.ErrInvalidEvent)
+}
+
+func TestSecurityValidation(t *testing.T) {
+	ok := DefineSecurity{ID: "S1", Issuer: "X", Class: "common", Ticker: "X", Currency: "CAD"}
+	missingIssuer, missingClass, missingCcy, usd := ok, ok, ok, ok
+	missingIssuer.Issuer = ""
+	missingClass.Class = ""
+	missingCcy.Currency = ""
+	usd.Currency = "USD"
+	wantCode(t, "missing issuer", missingIssuer.Validate(), cite.ErrInvalidEvent)
+	wantCode(t, "missing class", missingClass.Validate(), cite.ErrInvalidEvent)
+	wantCode(t, "missing currency", missingCcy.Validate(), cite.ErrInvalidEvent)
+	wantCode(t, "USD security", usd.Validate(), cite.ErrNonCAD)
+	noTicker := ok
+	noTicker.Ticker = ""
+	if err := noTicker.Validate(); err != nil {
+		t.Errorf("ticker is a display label and optional: %v", err)
+	}
+}
+
+func TestTickerChangeValidation(t *testing.T) {
+	wantCode(t, "no date", TickerChange{Security: "S1", NewTicker: "X"}.Validate(), cite.ErrInvalidEvent)
+	wantCode(t, "no ticker", TickerChange{Security: "S1", Date: d(t, "2025-01-01")}.Validate(), cite.ErrInvalidEvent)
+	wantCode(t, "no security", TickerChange{Date: d(t, "2025-01-01"), NewTicker: "X"}.Validate(), cite.ErrInvalidEvent)
+}
+
+func TestClassifyValidation(t *testing.T) {
+	wantCode(t, "missing classification", Classify{Security: "S1"}.Validate(), cite.ErrInvalidEvent)
+	wantCode(t, "bad classification", Classify{Security: "S1", Classification: "trading"}.Validate(), cite.ErrInvalidEvent)
+	wantCode(t, "missing security", Classify{Classification: Business}.Validate(), cite.ErrInvalidEvent)
+}
+
+func TestTradeValidation(t *testing.T) {
+	type mut func(*Buy)
+	buyCases := map[string]struct {
+		m    mut
+		code cite.ErrorCode
+	}{
+		"missing account":      {func(b *Buy) { b.Account = "" }, cite.ErrInvalidEvent},
+		"missing security":     {func(b *Buy) { b.Security = "" }, cite.ErrInvalidEvent},
+		"missing trade date":   {func(b *Buy) { b.TradeDate = date.Date{} }, cite.ErrInvalidEvent},
+		"missing settlement":   {func(b *Buy) { b.SettlementDate = date.Date{} }, cite.ErrInvalidEvent},
+		"settles before trade": {func(b *Buy) { b.SettlementDate = d(t, "2025-02-02") }, cite.ErrInvalidEvent},
+		"zero quantity":        {func(b *Buy) { b.Quantity = money.Quantity{} }, cite.ErrInvalidEvent},
+		"missing currency":     {func(b *Buy) { b.Currency = "" }, cite.ErrInvalidEvent},
+		"USD":                  {func(b *Buy) { b.Currency = "USD" }, cite.ErrNonCAD},
+		"bad override":         {func(b *Buy) { b.Classification = "trading" }, cite.ErrInvalidEvent},
+	}
+	for name, c := range buyCases {
+		b := validBuy(t)
+		c.m(&b)
+		wantCode(t, "buy "+name, b.Validate(), c.code)
+	}
+	override := validBuy(t)
+	override.Classification = Business
+	if err := override.Validate(); err != nil {
+		t.Errorf("per-event override is allowed (decision 0005): %v", err)
+	}
+
+	s := validSell(t)
+	s.Quantity = money.Quantity{}
+	wantCode(t, "sell zero quantity", s.Validate(), cite.ErrInvalidEvent)
+	s = validSell(t)
+	s.Currency = "EUR"
+	wantCode(t, "sell EUR", s.Validate(), cite.ErrNonCAD)
+	s = validSell(t)
+	s.SettlementDate = d(t, "2025-08-04")
+	wantCode(t, "sell settles before trade", s.Validate(), cite.ErrInvalidEvent)
+}
+
+func TestDeclarationAndReversalValidation(t *testing.T) {
+	wantCode(t, "declaration without sale", RegisteredRepurchaseDeclaration{Quantity: qty(t, "1")}.Validate(), cite.ErrInvalidEvent)
+	wantCode(t, "reversal without target", Reversal{}.Validate(), cite.ErrInvalidEvent)
+	wantCode(t, "reversal negative target", Reversal{Target: -1}.Validate(), cite.ErrInvalidEvent)
+}
+
+// Every 04 §4 event type outside v0.1-core is rejected by name, never
+// silently mis-treated (04 §4 extension boundaries; decision 0001).
+func TestOutOfScopeKindsRejectedByName(t *testing.T) {
+	deferred := []string{
+		"return_of_capital", "reinvested_distribution", "drip", "split", "consolidation",
+		"fractional_cash_in_lieu", "fx_conversion",
+		"rollover_51", "rollover_85_1", "rollover_86", "rollover_87", "rollover_85",
+		"spin_off", "option_buy", "option_write", "option_exercise", "option_expiry",
+		"option_assignment", "worthless_shares_election",
+		"gift", "spousal_rollover", "death", "emigration", "reserve",
+		"employee_shares", "flow_through_shares", "partnership_interest", "segregated_fund",
+		"transfer",
+	}
+	for _, k := range deferred {
+		err := CheckKind(k)
+		wantCode(t, k, err, cite.ErrUnsupportedEvent)
+		if err != nil && !strings.Contains(err.Error(), k) {
+			t.Errorf("error for %s does not name it: %v", k, err)
+		}
+	}
+	wantCode(t, "unknown", CheckKind("teleport"), cite.ErrUnsupportedEvent)
+}
+
+func TestEventsAreValueTypes(t *testing.T) {
+	b := validBuy(t)
+	c := b
+	c.Quantity = qty(t, "1")
+	if b.Quantity.Exact() != "100" {
+		t.Error("copy aliasing")
+	}
+}
