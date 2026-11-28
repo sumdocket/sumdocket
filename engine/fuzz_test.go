@@ -84,6 +84,9 @@ func randomJournal(t *testing.T, data []byte) []journal.Entry {
 			emit(`{"kind":"reinvested_distribution","account":"A%d","security":"S1","record_date":"%s","units":"%d","amount":"%d","currency":"CAD"}`,
 				acct, day, qty, amount)
 		default:
+			if held[1]+held[2] == 0 {
+				continue // a split with no holding is refused (decision 0026)
+			}
 			held[1], held[2] = 2*held[1], 2*held[2] // 2:1 keeps whole units
 			emit(`{"kind":"split","security":"S1","date":"%s","new":"2","old":"1"}`, day)
 		}

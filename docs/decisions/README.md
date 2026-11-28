@@ -47,6 +47,7 @@ day). No open points remain.
 | [0023](0023-schedule-3-line-mapping.md) | Schedule 3 line mapping per year; 2026 export refused until verified | R-Q11 | 05 rule 20 | engine choice (refusal) |
 | [0024](0024-foreign-exchange-rates.md) | FX rates from an imported file; exact 4-decimal BoC rates; engine stays offline | R-Q2, Q13 | 05 rule 11, Part 7 D | engine choice |
 | [0025](0025-corporate-action-facts.md) | A corporate action is one event carrying all its facts | R-Q12 | 05 rules 9, 10, Part 7 E | engine choice (refusal) |
+| [0026](0026-split-with-no-holding.md) | A split of a security nobody holds is refused | — | 05 rule 8 | engine choice (refusal) |
 
 Decisions are changed by adding a new record that supersedes an old one; superseded
 records stay in place with a pointer to their replacement.

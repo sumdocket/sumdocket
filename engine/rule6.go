@@ -14,6 +14,11 @@ import (
 // security on the record date has its ACB reduced by per unit × units held.
 // ACB never goes below zero: an excess is an immediate capital gain and is
 // not carried. A negative amount (negative T3 box 42) increases ACB.
+//
+// "Units held on the record date" means units held after every earlier
+// event in processing order. Events on the same date run in sequence order
+// (decision 0007), so a buy entered before the return of capital on its
+// record date counts as held, and a buy entered after it does not.
 
 func (s *state) returnOfCapital(it item, roc event.ReturnOfCapital) error {
 	if s.ctx.isBusiness(roc.Security) {
