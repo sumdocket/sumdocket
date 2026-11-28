@@ -17,10 +17,12 @@ import (
 
 // randomJournal turns fuzz bytes into a valid journal: two spouses with one
 // account each, one capital security, then one buy, sell or ticker change per
-// four input bytes. Dates move forward 0-19 days per event from 2025-01-01,
-// so generation order is processing order, and each sell is capped at what
-// its account's owner holds; journals therefore reach rule 4 instead of
-// stopping at an oversell. Every sell gets a declaration.
+// four input bytes; slice B adds returns of capital (either sign),
+// reinvested distributions and 2:1 splits. Dates move forward 0-19 days per
+// event from 2025-01-01, so generation order is processing order. Each sell
+// is capped at what its account's owner holds, and a return of capital is
+// only emitted while someone holds units; journals therefore reach the rules
+// instead of stopping at a refusal. Every sell gets a declaration.
 func randomJournal(t *testing.T, data []byte) []journal.Entry {
 	t.Helper()
 	var b strings.Builder
@@ -41,7 +43,7 @@ func randomJournal(t *testing.T, data []byte) []journal.Entry {
 	day, _ := date.Parse("2025-01-01") // cannot fail
 	held := map[int]int{}              // units held, by account number
 	for i := 0; i+4 <= len(data) && i < 4*40; i += 4 {
-		op, acct := data[i]%4, 1+int(data[i+1])%2
+		op, acct := data[i]%7, 1+int(data[i+1])%2
 		qty, amount := 1+int(data[i+2])%20, 1+int(data[i+3])*7%2000
 		day = day.AddDays(int(data[i+1]) % 20)
 		if day.Year() > 2026 {
@@ -61,8 +63,29 @@ func randomJournal(t *testing.T, data []byte) []journal.Entry {
 			sale := emit(`{"kind":"sell","account":"A%d","security":"S1","trade_date":"%s","settlement_date":"%s","quantity":"%d","proceeds":"%d","commission":"1","currency":"CAD"}`,
 				acct, day, day, qty, amount)
 			emit(`{"kind":"registered_repurchase_declaration","sale":%d,"quantity":"%d"}`, sale, data[i+3]%3/2)
-		default:
+		case 3:
 			emit(`{"kind":"ticker_change","security":"S1","date":"%s","new_ticker":"T%d"}`, day, data[i+2])
+		case 4:
+			if held[1]+held[2] == 0 {
+				continue
+			}
+			cents := int(data[i+3])%300 - 50 // -$0.50 to $2.49 per unit; never zero below
+			if cents == 0 {
+				cents = 1
+			}
+			sign := ""
+			if cents < 0 {
+				sign, cents = "-", -cents
+			}
+			emit(`{"kind":"return_of_capital","security":"S1","record_date":"%s","per_unit":"%s%d.%02d","currency":"CAD"}`,
+				day, sign, cents/100, cents%100)
+		case 5:
+			held[acct] += qty
+			emit(`{"kind":"reinvested_distribution","account":"A%d","security":"S1","record_date":"%s","units":"%d","amount":"%d","currency":"CAD"}`,
+				acct, day, qty, amount)
+		default:
+			held[1], held[2] = 2*held[1], 2*held[2] // 2:1 keeps whole units
+			emit(`{"kind":"split","security":"S1","date":"%s","new":"2","old":"1"}`, day)
 		}
 	}
 	evs, err := eventfile.ReadAll(strings.NewReader(b.String()))
@@ -92,6 +115,13 @@ func checkInvariants(t *testing.T, res *ledger.Result) {
 		for _, r := range p.Rows {
 			if r.Event == "superficial_loss_acb_add" {
 				added = added.Add(r.ACBDelta)
+			}
+			if r.Event == "split" && !r.ACBDelta.IsZero() {
+				t.Errorf("seq %d: split changed ACB by %s", r.Seq, r.ACBDelta)
+			}
+			if r.Event == "return_of_capital" && r.Disposition != nil &&
+				(!r.ACBAfter.IsZero() || r.Disposition.GainLoss.Sign() <= 0) {
+				t.Errorf("seq %d: return-of-capital excess left ACB %s with gain %s", r.Seq, r.ACBAfter, r.Disposition.GainLoss)
 			}
 			d := r.Disposition
 			if d == nil {
