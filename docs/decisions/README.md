@@ -12,7 +12,10 @@ Each record says whether its choice is **statute**, **administrative practice**
 conventions the engine needs in order to be deterministic; they are never presented as
 tax law.
 
-Source of every decision: product-owner answers on PR #1 (2026-11-28) to the
+"R-Q" numbers refer to the questions in
+[docs/plan/v0.1-remainder.md](../plan/v0.1-remainder.md) §4 (answered on PR #2).
+
+Source of decisions 0001–0018: product-owner answers on PR #1 (2026-11-28) to the
 questions in [docs/plan/v0.1-breakdown.md](../plan/v0.1-breakdown.md) §4, plus the
 follow-up confirmations of the open points in 0003, 0005, 0008, 0009 and 0015 (same
 day). No open points remain.
@@ -37,6 +40,13 @@ day). No open points remain.
 | [0016](0016-reason-code-naming.md) | Reason-code and citation naming | Q19 | 04 §8 | engine choice |
 | [0017](0017-engineering-baseline.md) | JSON Lines, modernc SQLite, module path, Go version | Q21–Q24 | 04 §10 | engine choice |
 | [0018](0018-superficial-loss-refusals.md) | Superficial loss: refuse overlapping windows and business-classified units | — | 05 rule 4, Part 7 B | engine choice (refusal) |
+| [0019](0019-v0.1-remainder-scope.md) | v0.1 remainder: slice order B, D, E, C; T1135 in v0.1, T5008 in v0.2; importer review flow | R-Q1, Q3, Q15, Q16 | 04 §7, §10, §12 | engine choice (scope) |
+| [0020](0020-distributions.md) | Distributions: record date, per-unit ROC, DRIPs as buys, reinvestment + split as two events | R-Q4–Q7 | 05 rules 6, 7; Part 7 C, F | engine choice |
+| [0021](0021-fractional-cash.md) | Cash in lieu of a fractional share: pro-rata ACB, ordinary disposition | R-Q8 | 05 rule 8 | engine choice |
+| [0022](0022-loss-balances-and-opening-balances.md) | Loss balances reported not applied; attested opening pools, loss balances and foreign cash | R-Q9, Q10, Q14 | 05 rules 2, 19 | engine choice |
+| [0023](0023-schedule-3-line-mapping.md) | Schedule 3 line mapping per year; 2026 export refused until verified | R-Q11 | 05 rule 20 | engine choice (refusal) |
+| [0024](0024-foreign-exchange-rates.md) | FX rates from an imported file; exact 4-decimal BoC rates; engine stays offline | R-Q2, Q13 | 05 rule 11, Part 7 D | engine choice |
+| [0025](0025-corporate-action-facts.md) | A corporate action is one event carrying all its facts | R-Q12 | 05 rules 9, 10, Part 7 E | engine choice (refusal) |
 
 Decisions are changed by adding a new record that supersedes an old one; superseded
 records stay in place with a pointer to their replacement.
