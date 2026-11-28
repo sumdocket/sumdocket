@@ -1,6 +1,8 @@
 # Sumdocket v0.1 slice D — Foreign currency and T1135: Task Breakdown
 
-Status: **draft for review.** No code has been written for this slice.
+Status: **draft for review.** No code has been written for this slice. Updated after the
+research pass on PR #5: Q8, Q9 and Q14 are settled (decisions 0027–0030), the Valet
+parameters are verified, and §2.3 and §3 reflect the CRA pages read on 2026-11-28.
 
 Scope (decision 0019; v0.1-remainder §2): 05 rule 11 (foreign-currency securities and
 cash, Bank of Canada rates, the ITA 39(1.1) $200 exclusion) and 05 rule 13 (the T1135
@@ -28,9 +30,14 @@ behaviour the plan uses **only if you approve it**.
   - one series: `https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json`, or
   - the daily group: `https://www.bankofcanada.ca/valet/observations/group/FX_RATES_DAILY/json`.
 
-  Date-range query parameters (`start_date`, `end_date`) narrow the file. I could not
-  fetch the Valet endpoint reference to confirm their exact names, so the README
-  instructions will be checked against a real download before D7 ships.
+  Query parameters, verified live against Valet (PR #5 research pass):
+  - `start_date` and `end_date`: inclusive, `YYYY-MM-DD`. These are what the README
+    will tell users to set.
+  - `recent`, `recent_weeks`, `recent_months` and `recent_years` exist but **cannot be
+    combined** with a date range. `recent_days` is not a documented parameter.
+  - `order_dir`: `asc` or `desc`. The parser does not depend on it: it requires strictly
+    increasing dates (§1.2 rule 2), so a `desc` download is refused with a message
+    saying to download with `order_dir=asc` or no `order_dir`.
 - **The engine never fetches.** It reads files named on the command line (decision 0024
   point 1). No network code goes into any package.
 
@@ -103,7 +110,8 @@ truth (Q3).
 ### 1.4 What happens when a needed date has no rate
 
 05 rule 11: "where a rate is ordinarily quoted but absent that day, use the closest
-preceding quoted day." The engine reads "absent that day" as a gap the file **proves**
+preceding quoted day." Folio S5-F4-C1 ¶1.4 says the same: the rate quoted by the Bank of
+Canada on the day, or the closest preceding day for which a rate is quoted. The engine reads "absent that day" as a gap the file **proves**
 is closed: a later observation for the same series exists. That gives a sharp boundary,
 per series:
 
@@ -140,9 +148,12 @@ Consequences, stated plainly:
 Each leg is translated at its own date (05 rule 11; decision 0024 point 2):
 
 - trades, with commissions: the trade date (decision 0007);
-- returns of capital and reinvested distributions: the record date that already drives
-  them (decision 0020). 05 rule 6 says "distribution-date rate", so Q7 confirms that
-  record date is that date;
+- returns of capital and reinvested distributions: the date is **open (Q7)**. 05 rule 6
+  says "distribution-date rate". Folio S5-F4-C1 ¶1.3 and ¶1.8 use the rate for "the day
+  on which the relevant amount arises", but the folio does not say when a distribution
+  arises. The T4037 2025 text read for this plan says nothing about distributions. The
+  candidates are the record date (which decision 0020 already uses for distributions)
+  or a payment date the event would have to carry;
 - foreign cash receipts and payments: their own date.
 
 The translated CAD amount is exact (rate × amount, no rounding). Rounding happens only
@@ -161,7 +172,7 @@ averaging (05 rule 3), on the same terms as securities. Registered accounts stay
 | `sell` in CCC | proceeds = translated gross; expense = translated commission | **acquires** the net CCC received, cost = translated net |
 | `return_of_capital` in CCC (cash) | ACB reduced by the translated amount | acquires the CCC received, cost = translated amount |
 | `reinvested_distribution` in CCC | cost = translated amount | none: the cash never reached the account (decision 0020) |
-| `fx_conversion` (new) | — | one currency disposed, the other acquired (Q8) |
+| `fx_conversion` (new) | — | one currency disposed, the other acquired. CAD↔CCC: the CAD leg is the actual CAD paid or received. CCC↔DDD: both legs translated at the BoC rate (decision 0027) |
 | `foreign_cash_receipt` (new): dividend, interest, deposit | — | acquires, cost = translated amount |
 | `foreign_cash_payment` (new): fee, withdrawal, spending | — | disposes, proceeds = translated amount |
 | `opening_foreign_cash` (new, decision 0022 point 4) | — | opening pool: amount + attested CAD cost, first event for that currency |
@@ -171,8 +182,9 @@ way as an oversell (decision 0010). The message tells the user which conversion,
 receipt or opening balance is missing. The engine never invents the cash.
 
 A currency gain or loss is: proceeds − (pool ACB × amount ÷ pool amount). Each one is a
-row with reason R11.CASH.GAIN or R11.CASH.LOSS. Whether rule 4 can deny a currency loss
-is Q9.
+row with reason R11.CASH.GAIN or R11.CASH.LOSS. Rule 4 is **not** applied to currency
+losses. That is a documented known limitation, cited on each currency loss row, not
+settled law (decision 0028).
 
 **Mixed-currency trades.** A commission in a currency other than the trade's is refused
 (E.EVENT.INVALID) until an importer shows the case (Q10).
@@ -185,44 +197,82 @@ Per taxpayer and year, for individuals (trusts are not modelled):
 - if |net| ≤ 200, reportable = 0;
 - otherwise reportable = net − 200 for a gain, or net + 200 for a loss.
 
-05 gives the gain-side example (350 − 50 = 300 → 100). The loss side follows the same
-05 sentence ("net foreign-currency capital gain/loss exclusion"); its fixture is marked
-as derived from that sentence. Securities gains are never part of this netting.
+05 gives the gain-side example (350 − 50 = 300 → 100). The loss side is statutory:
+39(1.1) reduces net gains by $200 and net losses by $200 for an individual other than a
+trust (decision 0029). T4037 2025 says the same from the reporting side: report only a
+net amount of more than $200. Securities gains are never part of this netting.
 
 `YearSummary` gains a `currency` block: gains, losses, net, excluded and reportable, each
 cited. Reportable currency gain or loss flows into net capital gain and the inclusion
-rate (rule 12). Which Schedule 3 line it belongs on is Q11. Until that is verified, the
-`year -schedule3` output for a year with currency gains or losses is refused with
-E.R20.SCHEDULE3_UNVERIFIED, like decision 0023's handling of 2026.
+rate (rule 12).
+
+**Schedule 3 line (Q11), 2025:** T4037 2025 lists foreign currencies under "Bonds,
+debentures, promissory notes, and other similar properties (line 6)", entered with
+proceeds on **line 15199** and gain or loss on **line 15300**. So the 2025 rule pack gains
+a second section next to 13199/13200. Two things are still open:
+
+- **The proceeds figure for currency (new Q16).** T4037 says to report only the net
+  amount above $200, but not what goes on 15199 for it. Until you decide, a 2025 year
+  with reportable currency gain or loss refuses `-schedule3` with
+  E.R20.SCHEDULE3_UNVERIFIED. A year whose currency net is within ±$200 has nothing to
+  report on line 6 and is not refused.
+- **2026:** no 2026 guide or schedule was found, so 2026 stays refused (decision 0023).
+
+I read T4037 2025, not the 5000-S3 form itself. The schedule page did not load from here
+(only the search result did); the line numbers come from the guide.
 
 ---
 
 ## 3. Rule 13 model (T1135 flag)
 
-Per taxpayer and year:
+Per taxpayer and year (decision 0030):
 
 - **Specified foreign property cost amount at any time.** Recompute the aggregate after
   every event in the year, then take the maximum and the date it was first reached.
-  Cost amount = the CAD ACB of each specified-foreign-property security pool, plus the
-  CAD ACB of foreign cash held in accounts located outside Canada.
-- **Trigger:** max **> 100,000.00** (exactly 100,000 does not trigger).
-- **Form part:** Part B if max **≥ 250,000.00**, otherwise Part A.
+- **Trigger:** max **> 100,000.00**. Exactly 100,000 does not trigger (ITA 233.3; CRA:
+  "more than $100,000").
+- **Form part:** CRA's wording has two tiers. Part A is for a total cost of more than
+  $100,000 "but less than $250,000" throughout the year. Part B applies to a total cost of
+  "$250,000 or more" at any time, and is then **required**. Below $250,000, the taxpayer
+  may choose either part. So the output is `B required` (max ≥ 250,000.00) or `A or B`,
+  never a bare "Part A".
 - Market value plays no part (05 rule 13).
 
-Which property is specified foreign property needs facts the engine cannot infer: a
-foreign-listed Canadian company is not foreign property, and a Canadian fund is not
-looked through (05 rule 13). So:
+Which property is specified foreign property needs facts the engine cannot infer. The
+CRA pages read for this plan settle its shape:
 
-- `define_security` gains `specified_foreign_property: true|false`, user-attested.
-- `define_account` gains `location: canada|foreign`, user-attested (Q14). USD cash at a
-  Canadian broker counts only if Q14 says so.
+- **Currency is not the test.** "The currency of a property does not determine whether it
+  is a specified foreign property" (CRA T1135 Q&A). Funds count when "situated,
+  deposited or held outside Canada". USD cash at a Canadian broker is therefore not
+  specified foreign property merely for being USD (decision 0030).
+- **Shares of non-resident corporations count** "regardless of whether the shares are
+  held through a broker". Canadian custody only allows aggregate reporting (category 7);
+  it is not an exemption.
+- **Shares of Canadian corporations held outside Canada count too.** So location
+  matters for securities as well as cash.
+- **Not foreign property:** a Canadian mutual fund trust, even one investing abroad;
+  holdings in an RRSP or TFSA; property used or held exclusively in an active business;
+  personal-use property; foreign-affiliate shares.
+
+So the model has two user-attested inputs:
+
+- `define_security` gains `specified_foreign_property: true|false`: is the security
+  itself foreign property wherever it is held (a non-resident corporation's shares, a
+  non-resident fund)?
+- `define_account` gains `location: canada|foreign`. Everything held in a `foreign`
+  account counts, cash and securities alike, including Canadian shares.
+
+Cost amount = Σ over specified-foreign-property security pools of their ACB, plus, for
+units of other securities in `foreign` accounts, their share of the pool's ACB (units in
+the account × pool ACB ÷ pool units), plus the cash pool's ACB share for cash in
+`foreign` accounts, the same way.
 - If any security held during the year lacks the attribute, the T1135 block is refused
   with **E.R13.SFP_UNDECLARED**, naming the securities. The rest of the summary still
   computes.
 
-Output: `YearSummary.t1135` = {max_cost_amount, first_reached, required, part}, with
-reasons R13.T1135.REQUIRED or R13.T1135.NOT_REQUIRED, plus R13.T1135.PART_B where it
-applies. It is a flag and a figure, not the form. Per decision 0019, the T1135 report
+Output: `YearSummary.t1135` = {max_cost_amount, first_reached, required, part}, where
+part is `B required` or `A or B`. Reasons: R13.T1135.REQUIRED or R13.T1135.NOT_REQUIRED,
+plus R13.T1135.PART_B_REQUIRED where it applies. It is a flag and a figure, not the form. Per decision 0019, the T1135 report
 itself is v0.2.
 
 ---
@@ -257,9 +307,12 @@ Implicit legs from trades and returns of capital; the four new events; the
 insufficient-cash refusal; currency gain and loss rows.
 
 **D5 — 39(1.1) in the year summary.** The currency block, netting, flow into rule 12,
-and the Schedule 3 refusal (pending Q11).
+the 2025 line 6 section (15199/15300) in the rule pack, and the Schedule 3 refusal for
+years with reportable currency gain or loss
+(pending Q16).
 
-**D6 — T1135 flag.** The running cost amount, the trigger, Part A or B, and the refusal.
+**D6 — T1135 flag.** The running cost amount (including units and cash in `foreign`
+accounts), the trigger, `B required` or `A or B`, and the refusal.
 
 **D7 — CLI.** A repeatable `-rates FILE` flag on `ledger` and `year`; a rates-files
 header in both outputs; README section "Getting Bank of Canada rates", checked against a
@@ -268,7 +321,7 @@ real download. Goldens updated.
 **D8 — fixtures, fuzz, docs.** The §5 fixtures. The fuzz generator gains a USD account
 with a generated rates table (dates bracketed so it does not mostly hit refusals).
 Invariants: cash pools never go negative, and translated CAD = rate × foreign amount on
-every row. README rows to done, decision records 0027+ for the answers (0026 is the split refusal), and a self-review.
+every row. README rows to done, decision records 0031+ for the answers still open (0027–0030 are settled), and a self-review.
 
 ---
 
@@ -290,20 +343,26 @@ by hand from 05, not by the engine.
 | R11-08 | 05 rule 11 cash | opening USD at 1.25, spent at 1.30 → currency gain on the disposed USD |
 | R11-09 | 05 rule 11 / 39(1.1) | currency gains 350, losses 50 → net 300, reportable 100 |
 | R11-10 | 39(1.1) | net 150 → reportable 0 |
-| R11-11 | 39(1.1), loss side | net −300 → reportable −100 (derived, marked) |
+| R11-11 | 39(1.1), loss side (decision 0029) | net −300 → reportable −100 |
 | R11-12 | §2.2 | USD buy with no USD held → E.R11.INSUFFICIENT_CASH |
+| R11-14 | decision 0027 | buy US$1,000 for C$1,370 at a broker → USD cost 1,370, not the BoC-translated amount; then spend the USD on a trade → currency gain against 1,370 |
+| R11-15 | decision 0028 | currency loss with USD still held at the window's end → loss allowed in full, known-limitation reason cited |
+| R11-16 | §2.3, Q11 | 2025 year with currency net within ±200 → `-schedule3` gives 13199/13200 only, not refused |
 | R11-13 | 05 rule 6 (FX) | USD return of capital translated at its own date, not the purchase date |
 | R13-01 | 05 rule 13 example | foreign shares 75,000 + foreign deposits 35,000 = 110,000 → required, even though all sold by year-end |
 | R13-02 | 05 rule 13 | max exactly 100,000.00 → not required |
-| R13-03 | 05 rule 13 | max 250,000.00 → Part B; a variant at 249,999.99 → Part A |
+| R13-03 | 05 rule 13; CRA Part A/B wording | max 250,000.00 → `B required`; a variant at 249,999.99 → `A or B` |
 | R13-04 | §3 | held security without the attribute → E.R13.SFP_UNDECLARED, rest of summary present |
+| R13-05 | decision 0030 | Canadian shares (`specified_foreign_property: false`) held in a `foreign` account count toward cost amount; the same shares in a `canada` account do not |
+| R13-06 | decision 0030 | USD cash in a `canada` account does not count; in a `foreign` account it does |
 
 New error codes: E.R11.RATES_FILE_INVALID, E.R11.RATE_NOT_COVERED, E.R11.SERIES_MISSING,
 E.R11.RATE_CONFLICT, E.R11.RATE_GAP (if Q4 is approved), E.R11.INSUFFICIENT_CASH,
 E.R13.SFP_UNDECLARED.
 New reason codes: R11.FX.TRANSLATED, R11.FX.PRECEDING_DAY, R11.CASH.ACQUIRED,
 R11.CASH.DISPOSED, R11.CASH.GAIN, R11.CASH.LOSS, R11.EXCLUSION.APPLIED,
-R13.T1135.REQUIRED, R13.T1135.NOT_REQUIRED, R13.T1135.PART_B.
+R13.T1135.REQUIRED, R13.T1135.NOT_REQUIRED, R13.T1135.PART_B_REQUIRED,
+R11.CASH.RULE4_NOT_APPLIED (decision 0028).
 
 ---
 
@@ -331,21 +390,20 @@ R13.T1135.REQUIRED, R13.T1135.NOT_REQUIRED, R13.T1135.PART_B.
 
 **Rule 11**
 
-- **Q7. Distribution FX date.** 05 rule 6 says "distribution-date rate". Is that the
-  record date (which decision 0020 already uses for distributions), or should
-  distribution events gain a payment date for FX?
-- **Q8. Conversion cost.** For a broker conversion where both amounts are known (paid
-  CAD 1,370, received US$1,000), is the USD cost the **actual CAD paid** or the
-  BoC-translated amount? 05 does not say. Same question for a USD→CAD conversion's
-  proceeds, and for a USD↔EUR conversion. I won't choose this one.
-- **Q9. Rule 4 on cash.** Can a currency loss be a superficial loss? Applied literally,
-  holding any USD at the window's end would deny almost every currency loss. 05 does not
-  address it. Options: apply rule 4, refuse currency losses until decided, or report
-  currency losses with no rule 4 test and a cited known limitation.
+- **Q7. Distribution FX date. Still open.** 05 rule 6 says "distribution-date rate".
+  Folio S5-F4-C1 ¶1.3/¶1.8 says "the day on which the relevant amount arises" but does
+  not say when a distribution arises. T4037 2025 is silent. Record date (as in decision
+  0020), or a payment date on distribution events?
+- **Q8. Conversion cost. Settled (decision 0027):** actual CAD paid or received on a
+  CAD↔CCC conversion; both legs translated on CCC↔DDD. Folio S5-F4-C1 does not address
+  conversions, so the record rests on ITA 54 and 261(2)(b) plus commentary, and says
+  so.
+- **Q9. Rule 4 on cash. Settled (decision 0028):** report currency losses with no rule
+  4 test, cited as a documented known limitation.
 - **Q10. Mixed-currency commissions.** Refuse a CAD commission on a USD trade until an
   importer needs it (proposed)?
-- **Q11. Schedule 3 line for currency gains.** Which line? I have not verified this in
-  T4037 2025. Until you do, `-schedule3` is refused for affected years (proposed).
+- **Q11. Schedule 3 line for currency gains. Answered for 2025:** line 6, 15199/15300
+  (T4037 2025). 2026 stays refused. See Q16 for what is still missing.
 - **Q12. Pool scope.** One cash pool per taxpayer and currency across all taxable
   accounts (rule 3 averaging), as proposed? Or per account?
 - **Q13. Trade date or settlement date** for the rate? Proposed: trade date, following
@@ -353,10 +411,17 @@ R13.T1135.REQUIRED, R13.T1135.NOT_REQUIRED, R13.T1135.PART_B.
 
 **Rule 13**
 
-- **Q14. Foreign cash location.** Is USD held at a Canadian broker specified foreign
-  property? 05's example says "foreign bank deposits". Proposed: only accounts the user
-  marks `location: foreign` count. Please confirm against the CRA T1135 Q&A, or tell me
-  the rule.
+- **Q14. Foreign cash location. Settled (decision 0030):** currency is not the test;
+  `location` on the account and `specified_foreign_property` on the security, both
+  user-attested. Location also applies to securities (Canadian shares held outside
+  Canada).
 - **Q15. Business-classified foreign securities.** They are outside the capital ledger
-  (rule 1) but may still be specified foreign property. Refuse the T1135 block when a
-  business-classified security is marked specified foreign property (proposed)?
+  (rule 1), but CRA excludes only property "used or held exclusively in carrying on an
+  active business". A trading account is not obviously that. Refuse the T1135 block
+  when a business-classified security would otherwise count (proposed)?
+- **Q16. Line 15199 for currency.** T4037 2025 puts foreign currency on line 6 and says
+  to report only a net amount above $200, but gives no proceeds figure for it. What goes
+  on 15199: the total CAD proceeds of the year's currency dispositions, or 0 with the
+  reportable amount on 15300 (as decision 0023 does for a return-of-capital excess)? I
+  won't choose this one; `-schedule3` stays refused for affected years until you
+  answer.

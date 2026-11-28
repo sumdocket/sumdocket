@@ -48,6 +48,10 @@ day). No open points remain.
 | [0024](0024-foreign-exchange-rates.md) | FX rates from an imported file; exact 4-decimal BoC rates; engine stays offline | R-Q2, Q13 | 05 rule 11, Part 7 D | engine choice |
 | [0025](0025-corporate-action-facts.md) | A corporate action is one event carrying all its facts | R-Q12 | 05 rules 9, 10, Part 7 E | engine choice (refusal) |
 | [0026](0026-split-with-no-holding.md) | A split of a security nobody holds is refused | — | 05 rule 8 | engine choice (refusal) |
+| [0027](0027-currency-conversion-cost.md) | Foreign currency bought or sold for CAD: actual CAD amount; foreign-to-foreign at BoC rates | D-Q8 | 05 rule 11 | engine choice (statutory reasoning) |
+| [0028](0028-currency-losses-and-rule-4.md) | Currency losses not tested for superficial loss (known limitation) | D-Q9 | 05 rules 4, 11 | engine choice (known limitation) |
+| [0029](0029-currency-200-exclusion.md) | The $200 currency exclusion applies to net gains and net losses | — | 05 rule 11 | statute |
+| [0030](0030-t1135-flag.md) | T1135: >$100,000 cost at any time; Part B required at $250,000; currency is not the test | D-Q14 | 05 rule 13 | statute + CRA wording |
 
 Decisions are changed by adding a new record that supersedes an old one; superseded
 records stay in place with a pointer to their replacement.
