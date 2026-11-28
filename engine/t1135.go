@@ -25,11 +25,23 @@ import (
 // the year, including what was carried in on January 1.
 
 // holdings tracks where units and foreign cash are held, by account. A
-// disposal larger than an account's holding floors it at zero, as the units
-// timeline does (decision 0038).
+// disposal larger than an account's holding floors it at zero and is
+// recorded as an overdraw: the remainder came from another account, but the
+// engine will not guess which (decision 0038).
 type holdings struct {
-	units map[accountKey]money.Quantity
-	cash  map[cashAccountKey]money.Quantity
+	units     map[accountKey]money.Quantity
+	cash      map[cashAccountKey]money.Quantity
+	overdraws []overdraw
+}
+
+// overdraw is a disposal that took more than its account held.
+type overdraw struct {
+	seq      event.Seq
+	date     date.Date
+	taxpayer event.TaxpayerID
+	account  event.AccountID
+	security event.SecurityID // or, for cash, empty
+	currency string           // for cash
 }
 
 type cashAccountKey struct {
@@ -38,56 +50,63 @@ type cashAccountKey struct {
 	currency string
 }
 
-func floorSub(q, d money.Quantity) money.Quantity {
+// floorSub returns q - d, or zero and true when d is more than q.
+func floorSub(q, d money.Quantity) (money.Quantity, bool) {
 	if left, err := q.Sub(d); err == nil {
-		return left
+		return left, false
 	}
-	return money.Quantity{}
+	return money.Quantity{}, true
 }
 
-func (h holdings) moveUnits(k accountKey, q money.Quantity, in bool) {
+func (h *holdings) moveUnits(it item, k accountKey, q money.Quantity, in bool) {
 	if in {
 		h.units[k] = h.units[k].Add(q)
-	} else {
-		h.units[k] = floorSub(h.units[k], q)
+		return
+	}
+	var over bool
+	if h.units[k], over = floorSub(h.units[k], q); over {
+		h.overdraws = append(h.overdraws, overdraw{seq: it.entry.Seq, date: it.date, taxpayer: k.tp, account: k.account, security: k.sec})
 	}
 }
 
 // moveCash adds (positive) or removes (negative) foreign cash in an account.
-func (h holdings) moveCash(k cashAccountKey, a money.Amount) {
+func (h *holdings) moveCash(it item, k cashAccountKey, a money.Amount) {
 	if a.Sign() >= 0 {
 		q, _ := money.QuantityOf(a) // non-negative
 		h.cash[k] = h.cash[k].Add(q)
 		return
 	}
 	q, _ := money.QuantityOf(money.Amount{}.Sub(a))
-	h.cash[k] = floorSub(h.cash[k], q)
+	var over bool
+	if h.cash[k], over = floorSub(h.cash[k], q); over {
+		h.overdraws = append(h.overdraws, overdraw{seq: it.entry.Seq, date: it.date, taxpayer: k.taxpayer, account: k.account, currency: k.currency})
+	}
 }
 
 // trackHoldings updates the by-account holdings after event it has been
 // applied.
 func (s *state) trackHoldings(it item) error {
-	h := s.held
+	h := &s.held
 	owner := s.ctx.accountOwner
 	cash := func(account event.AccountID, currency string, a money.Amount) {
 		if currency != event.CAD {
-			h.moveCash(cashAccountKey{owner[account], account, currency}, a)
+			h.moveCash(it, cashAccountKey{owner[account], account, currency}, a)
 		}
 	}
 	switch e := it.entry.Event.(type) {
 	case event.Buy:
-		h.moveUnits(accountKey{owner[e.Account], e.Account, e.Security}, e.Quantity, true)
+		h.moveUnits(it, accountKey{owner[e.Account], e.Account, e.Security}, e.Quantity, true)
 		cash(e.Account, e.Currency, money.Amount{}.Sub(e.Cost.Add(e.Commission)))
 	case event.Sell:
-		h.moveUnits(accountKey{owner[e.Account], e.Account, e.Security}, e.Quantity, false)
+		h.moveUnits(it, accountKey{owner[e.Account], e.Account, e.Security}, e.Quantity, false)
 		cash(e.Account, e.Currency, e.Proceeds.Sub(e.Commission))
 	case event.ReinvestedDistribution:
-		h.moveUnits(accountKey{owner[e.Account], e.Account, e.Security}, e.Units, true)
+		h.moveUnits(it, accountKey{owner[e.Account], e.Account, e.Security}, e.Units, true)
 	case event.FractionalCash:
-		h.moveUnits(accountKey{owner[e.Account], e.Account, e.Security}, s.fraction[it.entry.Seq], false)
+		h.moveUnits(it, accountKey{owner[e.Account], e.Account, e.Security}, s.fraction[it.entry.Seq], false)
 		cash(e.Account, e.Currency, e.Proceeds)
 	case event.OpeningPool:
-		h.moveUnits(accountKey{e.Taxpayer, e.Account, e.Security}, e.Units, true)
+		h.moveUnits(it, accountKey{e.Taxpayer, e.Account, e.Security}, e.Units, true)
 	case event.Split:
 		for k, q := range h.units {
 			if k.sec == e.Security && !q.IsZero() {
@@ -106,7 +125,7 @@ func (s *state) trackHoldings(it item) error {
 		}
 		for k, q := range h.units {
 			if k.sec == e.Security && !q.IsZero() {
-				h.moveCash(cashAccountKey{k.tp, k.account, e.Currency}, e.PerUnit.Mul(q))
+				h.moveCash(it, cashAccountKey{k.tp, k.account, e.Currency}, e.PerUnit.Mul(q))
 			}
 		}
 	case event.FXConversion:
@@ -241,6 +260,18 @@ func (s *state) t1135Flag(tp event.TaxpayerID, year int, pack rulepack.Pack) (*l
 			" would count as specified foreign property, unless used or held exclusively in carrying on an active business, which the engine cannot decide (ITA 233.3(1); decision 0035)"}
 	case len(undeclared) > 0:
 		return nil, &ledger.Refusal{Code: cite.ErrSFPUndeclared, Message: "add specified_foreign_property (true or false) to the define_security of " + names(undeclared) + " (decision 0030)"}
+	}
+	if o, found := s.firstOverdraw(tp, year); found {
+		what := string(o.security)
+		fix := "in-kind transfers of securities between accounts are not an event yet"
+		if o.security == "" {
+			what, fix = o.currency+" cash", "enter the foreign_cash_transfer that moved it there"
+		}
+		return nil, &ledger.Refusal{Code: cite.ErrAccountOverdrawn, Message: fmt.Sprintf(
+			"seq %d on %s took more %s out of account %s than it held, so the engine cannot tell where the rest was held; %s (decision 0038)",
+			o.seq, o.date, what, o.account, fix)}
+	}
+	switch {
 	case len(unlocated) > 0:
 		return nil, &ledger.Refusal{Code: cite.ErrLocationUndeclared, Message: "add location (canada or foreign) to " + accountNames(unlocated) +
 			"; an opening_pool without an account is shown as (opening position) and needs an account (decisions 0030, 0038)"}
@@ -259,6 +290,20 @@ func (s *state) t1135Flag(tp event.TaxpayerID, year int, pack rulepack.Pack) (*l
 		flag.Part, flag.Reasons = "A or B", []cite.Code{cite.T1135Required}
 	}
 	return flag, nil
+}
+
+// firstOverdraw returns tp's first overdraw on or before the end of year of
+// a holding whose location matters: foreign cash, or a security not attested
+// as foreign property. Earlier years count too, because the per-account sums
+// stay wrong afterwards (decision 0038).
+func (s *state) firstOverdraw(tp event.TaxpayerID, year int) (overdraw, bool) {
+	for _, o := range s.held.overdraws {
+		if o.taxpayer != tp || o.date.Year() > year || s.ctx.foreignProperty[o.security] {
+			continue
+		}
+		return o, true
+	}
+	return overdraw{}, false
 }
 
 func names(m map[event.SecurityID]bool) string {

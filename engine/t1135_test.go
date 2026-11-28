@@ -152,3 +152,38 @@ func TestT1135ReturnOfCapitalCashByAccount(t *testing.T) {
 		t.Errorf("t1135 %+v (refused %+v); want 700 from the 2025-03-31 record date", f, sum.T1135Refused)
 	}
 }
+
+// Decision 0038 point 3: an account drawn below what it holds leaves the
+// per-account sums wrong for good, so a T1135 block for that year or any
+// later year is refused when location matters (a security not attested as
+// foreign property, or foreign cash). Attested foreign property counts
+// wherever it is held, so it is exempt.
+func TestT1135AccountOverdrawn(t *testing.T) {
+	payFromA2 := func(date string) string {
+		return `{"kind":"foreign_cash_payment","account":"A2","date":"` + date + `","currency":"USD","amount":"500"}` + "\n"
+	}
+	sellFromA2 := `{"kind":"sell","account":"A2","security":"S1","trade_date":"2025-06-02","settlement_date":"2025-06-02","quantity":"10","proceeds":"2000","commission":"0","currency":"CAD"}` + "\n"
+	for _, c := range []struct {
+		name, in string
+		year     int
+		refused  bool
+	}{
+		{"cash paid from an account that holds none", t1135Journal("false", openingCash("A1", "1000", "1300"), payFromA2("2025-06-02")), 2025, true},
+		{"the same overdraw, a later year", t1135Journal("false", openingCash("A1", "1000", "1300"), payFromA2("2025-06-02")), 2026, true},
+		{"overdraw after the year", t1135Journal("false", openingCash("A1", "1000", "1300"), payFromA2("2026-06-02")), 2025, false},
+		{"shares not foreign property, sold from the wrong account", t1135Journal("false", openingShares("A1", "1000"), sellFromA2), 2025, true},
+		{"attested foreign property sold from the wrong account", t1135Journal("true", openingShares("A1", "1000"), sellFromA2), 2025, false},
+	} {
+		sum, err := Summarize(load(t, c.in), dt(t, "2026-12-31"), usdRates(t, "2025-06-02=1.30", "2026-06-02=1.35"), "T1", c.year)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		got := sum.T1135Refused != nil && sum.T1135Refused.Code == cite.ErrAccountOverdrawn
+		if got != c.refused {
+			t.Errorf("%s (%d): t1135 %+v, refused %+v; want overdrawn refusal %v", c.name, c.year, sum.T1135, sum.T1135Refused, c.refused)
+		}
+		if got && !strings.Contains(sum.T1135Refused.Message, "account A2") {
+			t.Errorf("%s: message %q should name account A2", c.name, sum.T1135Refused.Message)
+		}
+	}
+}

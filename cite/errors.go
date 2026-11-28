@@ -36,6 +36,7 @@ const (
 	ErrSFPUndeclared         ErrorCode = "E.R13.SFP_UNDECLARED"
 	ErrLocationUndeclared    ErrorCode = "E.R13.LOCATION_UNDECLARED"
 	ErrBusinessProperty      ErrorCode = "E.R13.BUSINESS_PROPERTY"
+	ErrAccountOverdrawn      ErrorCode = "E.R13.ACCOUNT_OVERDRAWN"
 	ErrSchedule3Unverified   ErrorCode = "E.R20.SCHEDULE3_UNVERIFIED"
 	ErrPackNotFound          ErrorCode = "E.PACK.NOT_FOUND"
 	ErrBadReference          ErrorCode = "E.JOURNAL.BAD_REFERENCE"
@@ -68,6 +69,7 @@ var errorCodes = []ErrorCode{
 	ErrSFPUndeclared,
 	ErrLocationUndeclared,
 	ErrBusinessProperty,
+	ErrAccountOverdrawn,
 	ErrSchedule3Unverified,
 	ErrPackNotFound,
 	ErrBadReference,
