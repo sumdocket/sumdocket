@@ -25,6 +25,7 @@ const (
 	ErrOpeningNotFirst       ErrorCode = "E.R03.OPENING_NOT_FIRST"
 	ErrNoFraction            ErrorCode = "E.R08.NO_FRACTION"
 	ErrMultipleAccounts      ErrorCode = "E.R08.MULTIPLE_ACCOUNTS"
+	ErrSplitNoHolding        ErrorCode = "E.R08.NO_HOLDING"
 	ErrSchedule3Unverified   ErrorCode = "E.R20.SCHEDULE3_UNVERIFIED"
 	ErrPackNotFound          ErrorCode = "E.PACK.NOT_FOUND"
 	ErrBadReference          ErrorCode = "E.JOURNAL.BAD_REFERENCE"
@@ -46,6 +47,7 @@ var errorCodes = []ErrorCode{
 	ErrOpeningNotFirst,
 	ErrNoFraction,
 	ErrMultipleAccounts,
+	ErrSplitNoHolding,
 	ErrSchedule3Unverified,
 	ErrPackNotFound,
 	ErrBadReference,

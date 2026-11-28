@@ -1,6 +1,6 @@
 # 0020 — Distributions: record date, per-unit return of capital, DRIPs, reinvestments
 
-- Status: accepted (PR #2, 2026-11-28); point 6 added the same day
+- Status: accepted (PR #2, 2026-11-28); point 6 added the same day; scope note 7 added at review
 - Plan questions: Q4, Q5, Q6, Q7
 - Kind: engine choice (input shape and dates; 05 Part 7 C and F)
 
@@ -32,6 +32,15 @@
    would need ratios that cannot be written in 8 decimals. It adds actual cost and units
    to the pool and counts as a rule 4 acquisition, like a DRIP (05 rule 7). It is one
    distribution, not an annual total, so point 2's per-unit rule does not apply to it.
+
+7. **Scope: trust distributions only.** The `reinvested_distribution` event models a
+   trust distribution reinvested in units: ACB is the actual amount reinvested, under
+   ITA 104(13) and 104(21). For a corporate-class fund, a reinvested distribution is a
+   stock dividend, so ITA 52(2), not 104(13), sets the cost. Corporate-class reinvested
+   distributions are **out of scope** for this event until section 52 is implemented.
+   The engine cannot tell a corporate-class fund from a trust, so this is a known
+   limitation, not a refusal. In this record's authority line, "52" means ITA section 52
+   (05 rule 7), not a T3 box.
 
 ## Authority
 

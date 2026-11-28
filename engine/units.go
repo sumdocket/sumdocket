@@ -83,10 +83,12 @@ func (s *state) recordMoves() error {
 			tl.add(unitKey{m.tp, m.sec, m.cls}, "", m.qty)
 			s.moves = append(s.moves, m)
 		case event.Split:
+			anyHeld := false
 			for k, held := range tl.units {
 				if k.sec != e.Security || held.IsZero() {
 					continue
 				}
+				anyHeld = true
 				after, err := held.MulQuo(e.New, e.Old)
 				if err != nil {
 					return err
@@ -98,6 +100,10 @@ func (s *state) recordMoves() error {
 				}
 				tl.units[k] = after
 				s.moves = append(s.moves, m)
+			}
+			if !anyHeld {
+				return cite.ErrSplitNoHolding.Newf("seq %d: split of %s on %s, but no taxpayer holds units of it (decision 0026)",
+					seq, e.Security, it.date)
 			}
 			for ak, held := range tl.accounts {
 				if ak.sec == e.Security && !held.IsZero() {

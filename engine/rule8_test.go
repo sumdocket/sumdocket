@@ -41,3 +41,31 @@ func TestFractionalLossNeedsDeclaration(t *testing.T) {
 		t.Errorf("err = %v, want %s", err, cite.ErrDeclarationMissing)
 	}
 }
+
+// Decision 0026: a split of a security nobody holds is refused, like a
+// return of capital (decision 0020), instead of vanishing from the ledger.
+func TestSplitWithNoHolding(t *testing.T) {
+	for name, in := range map[string]string{
+		"never held":      defs + consolidate,
+		"after full sale": defs + trade("buy", "2025-01-06", "10", "100") + trade("sell", "2025-02-03", "10", "120") + consolidate,
+	} {
+		if _, err := Compute(load(t, in), dt(t, "2025-12-31")); !cite.IsCode(err, cite.ErrSplitNoHolding) {
+			t.Errorf("%s: err = %v, want %s", name, err, cite.ErrSplitNoHolding)
+		}
+	}
+}
+
+// Units held only as business property still count as held: the split
+// changes them, so it is not refused (decision 0026). The 1:3 consolidation
+// leaves 3 of the 9 units, so selling 3 works and selling 4 is an oversell.
+func TestSplitOfBusinessOnlyHolding(t *testing.T) {
+	held := unclassified + `{"kind":"classify","security":"S1","classification":"business"}` + "\n" +
+		trade("buy", "2025-01-06", "9", "90") + consolidate
+	if _, err := Compute(load(t, held+trade("sell", "2025-04-01", "3", "40")), dt(t, "2025-12-31")); err != nil {
+		t.Errorf("selling all 3 units after the consolidation: %v", err)
+	}
+	_, err := Compute(load(t, held+trade("sell", "2025-04-01", "4", "40")), dt(t, "2025-12-31"))
+	if !cite.IsCode(err, cite.ErrInsufficientUnits) {
+		t.Errorf("selling 4 of 3 units: err = %v, want %s", err, cite.ErrInsufficientUnits)
+	}
+}
