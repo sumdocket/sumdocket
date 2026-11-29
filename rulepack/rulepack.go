@@ -100,7 +100,7 @@ func pack(year int) Pack {
 			{8, "Splits and consolidations", []cite.Code{cite.SplitUnits, cite.FractionDisposed}},
 			{9, "Conversions, share exchanges and mergers - distinct routes", []cite.Code{
 				cite.RolloverConversion, cite.RolloverShareExchange, cite.RolloverReorganization, cite.RolloverAmalgamation,
-				cite.RolloverFMVAllocation,
+				cite.RolloverFMVAllocation, cite.ElectedTransfer, cite.ElectedAmountAdjusted,
 			}},
 			{11, "Foreign-currency securities and cash", []cite.Code{
 				cite.FXTranslated, cite.FXPrecedingDay, cite.FXROCDateLimitation, cite.FXIntegrated, cite.CashAcquired, cite.CashDisposed,

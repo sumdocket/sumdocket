@@ -25,6 +25,7 @@ const (
 	urlACBFX   = "https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-with-foreign-currency-transactions/"
 	urlITA51   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-51.html"
 	urlITA851  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.1.html"
+	urlITA85   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.html"
 	urlITA86   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-86.html"
 	urlITA87   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-87.html"
 	urlFolio   = "https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html"
@@ -59,6 +60,7 @@ const (
 	dec0045 = "docs/decisions/0045-slip-entry.md"
 	dec0046 = "docs/decisions/0046-corporate-action-events.md"
 	dec0047 = "docs/decisions/0047-rollover-routes.md"
+	dec0048 = "docs/decisions/0048-elected-transfer.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -89,6 +91,8 @@ const (
 	RolloverAmalgamation   Code = "R09.ROLLOVER.AMALGAMATION"
 	RolloverReorganization Code = "R09.ROLLOVER.REORGANIZATION"
 	RolloverFMVAllocation  Code = "R09.ROLLOVER.FMV_ALLOCATION"
+	ElectedTransfer        Code = "R09.ELECTED.TRANSFER"
+	ElectedAmountAdjusted  Code = "R09.ELECTED.AMOUNT_ADJUSTED"
 	FractionDisposed       Code = "R08.FRACTION.CASH_IN_LIEU"
 	FXTranslated           Code = "R11.FX.TRANSLATED"
 	FXPrecedingDay         Code = "R11.FX.PRECEDING_DAY"
@@ -148,6 +152,8 @@ var (
 	citeITA51     = Citation{"ITA 51(1)(c)-(d)", urlITA51, Statute}
 	citeITA851    = Citation{"ITA 85.1(1)(a), 85.1(2)", urlITA851, Statute}
 	citeITA8515   = Citation{"ITA 85.1(5)-(6)", urlITA851, Statute}
+	citeITA85a    = Citation{"ITA 85(1)(a)-(c.1), (e.3)", urlITA85, Statute}
+	citeITA85f    = Citation{"ITA 85(1)(f)-(h)", urlITA85, Statute}
 	citeITA861    = Citation{"ITA 86(1)(a)-(c)", urlITA86, Statute}
 	citeITA874    = Citation{"ITA 87(4)", urlITA87, Statute}
 	citeT1135QA   = Citation{"CRA Questions and answers about Form T1135", urlT1135QA, Administrative}
@@ -304,6 +310,18 @@ var reasons = func() map[Code]Reason {
 			Summary:   "Cost of the shares received split among their classes by relative FMV immediately after the exchange (or the issuer's allocation percentages).",
 			Citations: []Citation{citeITA51, citeITA861, citeITA874},
 			Decisions: []string{dec0046},
+		},
+		{
+			Code:      ElectedTransfer,
+			Summary:   "Transfer to a corporation under a joint 85(1) election: proceeds are the elected amount; the consideration costs its share of it, boot first, then preferred shares up to their FMV, then common shares.",
+			Citations: []Citation{citeITA85a, citeITA85f},
+			Decisions: []string{dec0046, dec0048},
+		},
+		{
+			Code:      ElectedAmountAdjusted,
+			Summary:   "The elected amount was outside the statutory limits and is deemed to be the limit instead: no more than the property's FMV, no less than the lesser of FMV and cost amount, and no less than the boot's FMV.",
+			Citations: []Citation{citeITA85a},
+			Decisions: []string{dec0048},
 		},
 		{
 			Code:      FractionDisposed,

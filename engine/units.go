@@ -122,6 +122,21 @@ func (s *state) recordMoves() error {
 			if err := s.exchangeMoves(tl, base, e.Security, e.Receive); err != nil {
 				return err
 			}
+		case event.ElectedTransfer:
+			out := base
+			out.tp, out.sec, out.cls, out.qty, out.exchanged = s.ctx.accountOwner[e.Account], e.Security, s.classOf[seq], e.Units, true
+			k := unitKey{out.tp, out.sec, out.cls}
+			if err := tl.remove(k, e.Account, e.Units); err != nil {
+				return cite.ErrInsufficientUnits.Newf("seq %d: transfers %s units of %s but taxpayer %s holds %s (decision 0010)",
+					seq, e.Units, e.Security, out.tp, tl.units[k])
+			}
+			s.moves = append(s.moves, out)
+			for _, r := range e.Receive {
+				in := out
+				in.sec, in.qty, in.in, in.acquire, in.exchanged = r.Security, r.Units, true, true, false
+				tl.add(unitKey{in.tp, in.sec, in.cls}, e.Account, r.Units)
+				s.moves = append(s.moves, in)
+			}
 		case event.FractionalCash:
 			m := base
 			m.tp, m.sec, m.cls = s.ctx.accountOwner[e.Account], e.Security, s.classOf[seq]

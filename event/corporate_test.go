@@ -127,6 +127,7 @@ func TestCorporateActionsInvalid(t *testing.T) {
 		"transfer to itself":     x(func(e *ElectedTransfer) { e.Receive[0].Security = "S1" }),
 		"transfer zero boot":     x(func(e *ElectedTransfer) { e.Boot = ptr(money.Amount{}) }),
 		"transfer no account":    x(func(e *ElectedTransfer) { e.Account = "" }),
+		"transfer in USD":        x(func(e *ElectedTransfer) { e.Currency = "USD" }),
 
 		"spin-off no FMV":          s(func(e *SpinOff) { e.Receive.FMVPerUnit = nil }),
 		"spin-off percent":         s(func(e *SpinOff) { e.Receive.Percent = ptr(amt(t, "10")) }),

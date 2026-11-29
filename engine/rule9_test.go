@@ -292,3 +292,89 @@ func TestCorporateActionsNotYetAppliedAreRefused(t *testing.T) {
 `
 	computeErr(t, "spin-off", in, cite.ErrUnsupportedEvent)
 }
+
+// transfer85 is a journal where T1 holds 100 S1 at acb and transfers them
+// under 85(1).
+func transfer85(acb, fmv, elected, boot, receive string) string {
+	b := ""
+	if boot != "" {
+		b = `,"boot":"` + boot + `"`
+	}
+	return defs + newSecurities + trade("buy", "2025-02-03", "100", acb) +
+		`{"kind":"elected_transfer","account":"A1","security":"S1","date":"2025-06-02","units":"100","currency":"CAD","fmv":"` + fmv +
+		`","elected_amount":"` + elected + `","receive":` + receive + b + `,"attest":"T2057 filed 2025-09-30"}` + "\n"
+}
+
+const common85 = `[{"security":"S2","units":"100","fmv":"1600","type":"common"}]`
+
+// ITA 85(1): the elected amount within its floors and ceiling, and the
+// costs of the consideration under (f)-(h).
+func TestRoute85ElectedTransfer(t *testing.T) {
+	cases := []struct {
+		name, acb, fmv, elected, boot, receive string
+		proceeds, gain                         string
+		adjusted                               bool
+		costs                                  map[event.SecurityID]string
+	}{
+		{"05-ex 9E", "1000", "1600", "1000", "", common85, "1000", "0", false, map[event.SecurityID]string{"S2": "1000"}},
+		{"(b) boot floor", "400", "1600", "500", "700", `[{"security":"S2","units":"100","fmv":"900","type":"common"}]`, "700", "300", true,
+			map[event.SecurityID]string{"S2": "0"}},
+		{"(c) ceiling", "1000", "1600", "2000", "", common85, "1600", "600", true, map[event.SecurityID]string{"S2": "1600"}},
+		{"(g)-(h) preferred then common", "1000", "1600", "1000", "",
+			`[{"security":"S3","units":"60","fmv":"600","type":"preferred"},{"security":"S2","units":"100","fmv":"1000","type":"common"}]`,
+			"1000", "0", false, map[event.SecurityID]string{"S3": "600", "S2": "400"}},
+		{"(g) preferred capped at FMV", "1000", "1600", "1000", "",
+			`[{"security":"S3","units":"60","fmv":"300","type":"preferred"},{"security":"S2","units":"100","fmv":"1300","type":"common"}]`,
+			"1000", "0", false, map[event.SecurityID]string{"S3": "300", "S2": "700"}},
+		{"(e.3) greater of (c.1) and (b)", "500", "1600", "400", "700", `[{"security":"S2","units":"100","fmv":"900","type":"common"}]`, "700", "200", true,
+			map[event.SecurityID]string{"S2": "0"}},
+		{"(b) subject to (c)", "1000", "1600", "1000", "2000", `[{"security":"S2","units":"100","fmv":"1","type":"common"}]`, "1600", "600", true,
+			map[event.SecurityID]string{"S2": "0"}},
+		{"(c.1) floor at cost amount", "1000", "1600", "300", "", common85, "1000", "0", true, map[event.SecurityID]string{"S2": "1000"}},
+	}
+	for _, c := range cases {
+		res := computeOK(t, transfer85(c.acb, c.fmv, c.elected, c.boot, c.receive))
+		for sec, cost := range c.costs {
+			if p := poolOf(t, res, "T1", sec); p.ACB.Exact() != cost {
+				t.Errorf("%s: %s cost = %s, want %s", c.name, sec, p.ACB, cost)
+			}
+		}
+		old := lastRow(poolOf(t, res, "T1", "S1"))
+		d := old.Disposition
+		if d == nil || d.Proceeds.Exact() != c.proceeds || d.ACBAllocated.Exact() != c.acb || d.GainLoss.Exact() != c.gain {
+			t.Errorf("%s: disposition = %+v", c.name, d)
+		}
+		if got := slices.Contains(old.Reasons, cite.ElectedAmountAdjusted); got != c.adjusted {
+			t.Errorf("%s: reasons = %v, want adjusted %v", c.name, old.Reasons, c.adjusted)
+		}
+		if old.Reasons[1] != cite.ElectedTransfer {
+			t.Errorf("%s: reasons = %v", c.name, old.Reasons)
+		}
+	}
+}
+
+// Part of a pool can be transferred: the cost amount is the pool's average
+// ACB of the units transferred, and units move out of the one account.
+func TestRoute85PartialTransfer(t *testing.T) {
+	in := defs + newSecurities + trade("buy", "2025-02-03", "200", "2000") +
+		`{"kind":"elected_transfer","account":"A1","security":"S1","date":"2025-06-02","units":"50","currency":"CAD","fmv":"800","elected_amount":"500","receive":[{"security":"S2","units":"10","fmv":"800","type":"common"}],"attest":"T2057"}
+`
+	s, res, err := compute(load(t, in), dt(t, "2025-12-31"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPool(t, poolOf(t, res, "T1", "S1"), "150", "1500")
+	wantPool(t, poolOf(t, res, "T1", "S2"), "10", "500")
+	if got := s.held.units[accountKey{"T1", "A1", "S2"}]; got.Exact() != "10" {
+		t.Errorf("S2 held in A1 = %s", got)
+	}
+}
+
+func TestRoute85Refusals(t *testing.T) {
+	// Q11 amendment: FMV below ACB makes (c.1) pin the elected amount at FMV,
+	// a loss the engine cannot test under 40(2)(g).
+	computeErr(t, "loss-producing election", transfer85("1000", "800", "800", "", common85), cite.ErrLossElection)
+	computeErr(t, "more units than held", defs+newSecurities+trade("buy", "2025-02-03", "10", "100")+
+		`{"kind":"elected_transfer","account":"A1","security":"S1","date":"2025-06-02","units":"100","currency":"CAD","fmv":"1","elected_amount":"1","receive":`+common85+`,"attest":"x"}
+`, cite.ErrInsufficientUnits)
+}

@@ -128,6 +128,11 @@ func (s *state) trackHoldings(it item) error {
 			}
 		}
 		return exchangeAccounts(h.units, e.Security, e.Receive)
+	case event.ElectedTransfer:
+		h.moveUnits(it, accountKey{owner[e.Account], e.Account, e.Security}, e.Units, false)
+		for _, r := range e.Receive {
+			h.moveUnits(it, accountKey{owner[e.Account], e.Account, r.Security}, r.Units, true)
+		}
 	case event.ReturnOfCapital:
 		// The cash goes to each account by the units it held on the record
 		// date (decision 0038). A negative return of capital pays nothing.

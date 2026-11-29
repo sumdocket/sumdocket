@@ -39,10 +39,12 @@ func (s *state) checkClassifications() error {
 // Opening positions and cash in lieu have no override.
 func (s *state) classifyAll() error {
 	for _, it := range s.items {
-		if r, ok := it.entry.Event.(event.Reorganization); ok {
-			if err := s.checkCorporateClass(it, r.Security, r.Receive); err != nil {
+		if secs := corporateSecurities(it.entry.Event); secs != nil {
+			cls, err := s.checkCorporateClass(it, secs[0], secs[1:])
+			if err != nil {
 				return err
 			}
+			s.classOf[it.entry.Seq] = cls
 			continue
 		}
 		t, ok := tradeOf(it.entry.Event)
@@ -71,8 +73,9 @@ func (s *state) classifyAll() error {
 
 // checkCorporateClass requires the security given up and every security
 // received to be classified, and alike (decision 0046 point 8): units keep
-// their classification through a corporate action.
-func (s *state) checkCorporateClass(it item, old event.SecurityID, receive []event.Received) error {
+// their classification through a corporate action. It returns that
+// classification.
+func (s *state) checkCorporateClass(it item, old event.SecurityID, receive []event.SecurityID) (event.Classification, error) {
 	class := func(sec event.SecurityID) (event.Classification, error) {
 		list := s.ctx.classifications[sec]
 		if len(list) == 0 {
@@ -82,19 +85,19 @@ func (s *state) checkCorporateClass(it item, old event.SecurityID, receive []eve
 	}
 	want, err := class(old)
 	if err != nil {
-		return err
+		return "", err
 	}
 	for _, r := range receive {
-		got, err := class(r.Security)
+		got, err := class(r)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if got != want {
-			return cite.ErrReorgClassification.Newf("seq %d: %s is classified %s but %s, received for it, is %s (decision 0046)",
-				it.entry.Seq, old, want, r.Security, got)
+			return "", cite.ErrReorgClassification.Newf("seq %d: %s is classified %s but %s, received for it, is %s (decision 0046)",
+				it.entry.Seq, old, want, r, got)
 		}
 	}
-	return nil
+	return want, nil
 }
 
 // capital reports whether a trade belongs in the capital ledger. A

@@ -104,6 +104,16 @@ R08.FRACTION.CASH_IN_LIEU
 R08.SPLIT.UNITS_REPLACED
   Split or consolidation: every unit is replaced proportionally; total ACB is unchanged and nothing is acquired.
   - [administrative] CRA IT-65 Stock Splits and Consolidations (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html>
+R09.ELECTED.AMOUNT_ADJUSTED
+  The elected amount was outside the statutory limits and is deemed to be the limit instead: no more than the property's FMV, no less than the lesser of FMV and cost amount, and no less than the boot's FMV.
+  - [statute] ITA 85(1)(a)-(c.1), (e.3) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.html>
+  - decision: docs/decisions/0048-elected-transfer.md
+R09.ELECTED.TRANSFER
+  Transfer to a corporation under a joint 85(1) election: proceeds are the elected amount; the consideration costs its share of it, boot first, then preferred shares up to their FMV, then common shares.
+  - [statute] ITA 85(1)(a)-(c.1), (e.3) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.html>
+  - [statute] ITA 85(1)(f)-(h) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.html>
+  - decision: docs/decisions/0046-corporate-action-events.md
+  - decision: docs/decisions/0048-elected-transfer.md
 R09.ROLLOVER.AMALGAMATION
   Amalgamation: the old shares are deemed disposed of at their ACB (no gain) and the new corporation's shares cost that ACB.
   - [statute] ITA 87(4) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-87.html>

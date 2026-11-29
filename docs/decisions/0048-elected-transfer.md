@@ -34,6 +34,13 @@ assume the issuer filed the shareholder's election").
    a loss-producing 85 election is refused with `E.R09.LOSS_ELECTION`. Known limitation,
    to revisit.
 4. The benefit rule 85(1)(e.2) is not modelled (0047 point 3).
+5. **CAD only.** The elected amount is agreed in Canadian dollars, so the event's amounts
+   are in CAD; a transfer of a foreign security is entered with its FMV and boot already
+   in CAD. The engine refuses another currency rather than choose a rate for an elected
+   amount. Boot is not tracked further: in CAD it is not property with its own ACB.
+6. The cost amount in (c.1) is the ACB of the units transferred, their average share of
+   the pool (05 rule 3). The row's note records the attestation and every limit that
+   changed the elected amount.
 
 ## Authority
 

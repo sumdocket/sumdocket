@@ -1,0 +1,83 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXA",
+      "units": "0",
+      "acb": "0",
+      "rows": [
+        {
+          "seq": 9,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "500",
+          "units_after": "100",
+          "acb_after": "500",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 10,
+          "date": "2025-06-02",
+          "event": "elected_transfer",
+          "units_in": "0",
+          "units_out": "100",
+          "acb_delta": "-500",
+          "units_after": "0",
+          "acb_after": "0",
+          "disposition": {
+            "proceeds": "700",
+            "outlays": "0",
+            "acb_allocated": "500",
+            "gain_loss": "200",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "200"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ELECTED.TRANSFER",
+            "R09.ELECTED.AMOUNT_ADJUSTED"
+          ],
+          "note": "Form T2057 filed jointly with Holdco on 2025-09-30; 85(1)(c.1) floor 500.00 and 85(1)(b) boot floor 700.00; 85(1)(e.3) takes the greater; deemed elected amount 700.00"
+        }
+      ]
+    },
+    {
+      "taxpayer": "T1",
+      "security": "S2",
+      "ticker": "HOLD",
+      "units": "100",
+      "acb": "0",
+      "rows": [
+        {
+          "seq": 10,
+          "date": "2025-06-02",
+          "event": "elected_transfer",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "0",
+          "units_after": "100",
+          "acb_after": "0",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ELECTED.TRANSFER",
+            "R03.POOL.ADD"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

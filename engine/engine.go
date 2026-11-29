@@ -230,7 +230,7 @@ func notYetApplied(e event.Event) error {
 		if e.Route == event.RouteTaxable {
 			return cite.ErrUnsupportedEvent.Newf("reorganization route %s is not applied by the engine yet", e.Route)
 		}
-	case event.ElectedTransfer, event.SpinOff, event.SpinOffElection, event.RolloverElectionOut:
+	case event.SpinOff, event.SpinOffElection, event.RolloverElectionOut:
 		return cite.ErrUnsupportedEvent.Newf("event kind %q is not applied by the engine yet", e.Kind())
 	}
 	return nil
@@ -282,6 +282,8 @@ func (s *state) apply(it item) error {
 		return s.split(it, e)
 	case event.Reorganization:
 		return s.reorganization(it, e)
+	case event.ElectedTransfer:
+		return s.electedTransfer(it, e)
 	case event.FractionalCash:
 		if s.capital(it, event.Trade{Account: e.Account, Security: e.Security}) {
 			sl := event.Sell{
@@ -347,6 +349,8 @@ func tradeDate(e event.Event) (date.Date, bool) {
 	case event.OpeningForeignCash:
 		return e.Date, true
 	case event.Reorganization:
+		return e.Date, true
+	case event.ElectedTransfer:
 		return e.Date, true
 	}
 	return date.Date{}, false

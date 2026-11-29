@@ -67,7 +67,7 @@ Keys are listed in canonical order; *optional* keys may be omitted.
 | `foreign_cash_transfer` | `from_account`, `to_account`, `date`, `currency` (not `CAD`), `amount` |
 | `opening_foreign_cash` | `account`, `date`, `currency` (not `CAD`), `amount`, `acb` (CAD cost), `attestation` |
 | `reorganization` | `route` (`51`, `85.1`, `85.1(5)`, `86`, `87` or `taxable`), `security` (given up), `date` (effective), `currency`, `receive` (list of *received*), *`boot_per_old`* (non-share consideration per old unit, at FMV; routes `86` and `taxable` only), `attest` |
-| `elected_transfer` | `account`, `security`, `date`, `units`, `currency`, `fmv` (the units' total FMV at the transfer), `elected_amount`, `receive` (list of `{security, units, fmv, type}`: total FMV immediately after; `type` is `preferred` or `common`), *`boot`* (total, at FMV), `attest` |
+| `elected_transfer` | `account`, `security`, `date`, `units`, `currency` (`CAD` only; decision 0048), `fmv` (the units' total FMV at the transfer), `elected_amount`, `receive` (list of `{security, units, fmv, type}`: total FMV immediately after; `type` is `preferred` or `common`), *`boot`* (total, at FMV), `attest` |
 | `spin_off` | `security` (the original shares), `date`, `currency`, `receive` (one *received* object; `fmv_per_unit` required), `original_fmv_per_unit`, `attest` |
 | `spin_off_election` | `taxpayer`, `spin_off` (seq of the spin-off), `year` (the return the 86.1 election is filed with) |
 | `rollover_election_out` | `taxpayer`, `reorganization` (seq of an `85.1` or `85.1(5)` reorganization the taxpayer reports at FMV) |

@@ -168,7 +168,7 @@ type TransferReceived struct {
 // Security from Account to a corporation, for the Receive shares and Boot
 // at FMV, with the jointly elected amount (decision 0048). FMV is the
 // transferred property's at the time of the disposition. Amounts are
-// totals in Currency.
+// totals in Currency, which must be CAD.
 type ElectedTransfer struct {
 	Account       AccountID
 	Security      SecurityID
@@ -200,8 +200,8 @@ func (e ElectedTransfer) Validate() error {
 	if e.Units.IsZero() {
 		return cite.ErrInvalidEvent.New("units must be greater than zero")
 	}
-	if err := checkCurrency(e.Currency); err != nil {
-		return err
+	if e.Currency != CAD {
+		return cite.ErrInvalidEvent.New("an elected_transfer is entered in CAD: the elected amount is agreed in Canadian dollars (decision 0048)")
 	}
 	if err := checkAttest(e.Attest); err != nil {
 		return err

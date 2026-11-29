@@ -34,11 +34,19 @@ import (
 
 // corporateSecurities returns the securities a corporate action involves,
 // for the classification-conflict check.
+// The security given up comes first.
 func corporateSecurities(e event.Event) []event.SecurityID {
-	if r, ok := e.(event.Reorganization); ok {
-		secs := []event.SecurityID{r.Security}
-		for _, rc := range r.Receive {
-			secs = append(secs, rc.Security)
+	switch e := e.(type) {
+	case event.Reorganization:
+		secs := []event.SecurityID{e.Security}
+		for _, r := range e.Receive {
+			secs = append(secs, r.Security)
+		}
+		return secs
+	case event.ElectedTransfer:
+		secs := []event.SecurityID{e.Security}
+		for _, r := range e.Receive {
+			secs = append(secs, r.Security)
 		}
 		return secs
 	}
