@@ -14,8 +14,11 @@ earlier day the Bank published one. The engine reads rates only from files you p
   `https://www.bankofcanada.ca/valet/observations/group/FX_RATES_DAILY/json?start_date=2017-01-03`
   (JSON only, oldest first).
 - The Bank publishes each business day by 16:30 ET. A trade dated after the file's last
-  day is refused until you fetch again; so is a date in a period when the Bank was not
-  quoting that currency.
+  day is refused until you fetch again.
+- The closest earlier rate is used only across an ordinary gap (a weekend or holiday): the
+  next published rate must come no more than 10 calendar days after the one before it. A
+  date inside a longer gap, such as a period when the Bank was not quoting that currency,
+  is refused (`E.R11.RATE_GAP`, decision 0032).
 
 Rates source: Bank of Canada, used under its [terms of use](https://www.bankofcanada.ca/terms/).
 The Bank does not endorse this project.

@@ -33,6 +33,10 @@ engine's decision records. The full registry, with links, is in
 Where the engine cannot see a fact it needs, it refuses rather than guesses. The main
 cases are recorded in the decisions:
 
+- Registered accounts (TFSA, RRSP, RRIF) are out of scope for v0.1: defining one is
+  refused with `E.SCOPE.UNSUPPORTED_EVENT`. Only a registered-plan repurchase you declare
+  enters the superficial-loss test. Full registered-account tracking is planned for
+  v0.3.
 - Gift portions to related persons on rollovers (ITA 51(2), 86(2), 87(4)(c)-(e)) are not
   modelled; the event's `attest` confirms none applies (decision 0047).
 - Eligibility for the 86.1 spin-off election is attested, not checked (decision 0049).

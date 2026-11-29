@@ -1,8 +1,13 @@
 # Importing broker exports
 
-`sumdocket import` reads a broker export and writes **proposed** events
-(`proposed.jsonl`) and a review report (`proposed.review.txt`). Nothing enters your
-journal until you have checked them and run `load`. It never replaces an existing file.
+`sumdocket import` reads a broker export and writes **proposed** events to the file you
+name with `-out`, and a review report next to it (for `-out proposed.jsonl`, the report
+is `proposed.review.txt`; `proposed.jsonl` is just the name used in these examples, not
+a default). Nothing enters your journal until you have checked them and run `load`. It
+never replaces an existing file.
+
+- **Flags:** `-format`, `-map` and `-out` are required. `-schema` is required with
+  `-format mapped` and refused with `questrade` and `wealthsimple`.
 
 - **Formats:** `questrade` (the `.xlsx` from Reports, "Export to Excel"), `wealthsimple`
   (the activities CSV), and `mapped` for any other broker's CSV, through a schema file
