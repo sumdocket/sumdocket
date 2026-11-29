@@ -83,6 +83,9 @@ jobs:
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG"
           pre=()
           [[ $TAG == *-rc.* ]] && pre=(--prerelease)
-          gh release create "$TAG" --verify-tag "${pre[@]}" \
+          # Draft first, assets attached, then publish: with immutable releases
+          # enabled, a published release's assets and tag are locked.
+          gh release create "$TAG" --draft --verify-tag "${pre[@]}" \
             --title "$TAG" --notes-file dist/notes.md \
             dist/sumdocket_* dist/SHA256SUMS
+          gh release edit "$TAG" --draft=false

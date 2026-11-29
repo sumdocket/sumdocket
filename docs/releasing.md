@@ -100,8 +100,9 @@ A release is a merge to master. Nobody pushes a tag by hand.
    archive passes `gh attestation verify`; its binary's `sumdocket version` is right. Then
    check that `go install github.com/sumdocket/sumdocket/cmd/sumdocket@vX.Y.Z` works.
 
-The tag ruleset lets only repository admins and the release workflow create, move or
-delete `v*` tags.
+Published releases are immutable (repository setting): once the workflow publishes a
+release, its tag cannot be moved or deleted and its assets cannot be changed. The tag
+ruleset also stops anyone but repository admins from moving or deleting a `v*` tag.
 
 ## When a release is wrong
 
