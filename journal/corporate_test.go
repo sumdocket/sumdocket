@@ -31,8 +31,8 @@ func TestCorporateActionReferences(t *testing.T) {
 	mustAppend(t, j, event.ElectedTransfer{Account: "A1", Security: "S1", Date: d("2025-08-01"), Units: q("1"), // 8
 		Currency: "CAD", FMV: a("1"), ElectedAmount: a("1"), Attest: "x",
 		Receive: []event.TransferReceived{{Security: "S2", Units: q("1"), FMV: a("1"), Type: event.ShareCommon}}})
-	out := mustAppend(t, j, event.RolloverElectionOut{Taxpayer: "T1", Reorganization: exchange})
-	mustAppend(t, j, event.SpinOffElection{Taxpayer: "T1", SpinOff: spin, Year: 2026})
+	out := mustAppend(t, j, event.RolloverElectionOut{Taxpayer: "T1", Reorganization: exchange, Attest: "x"})
+	mustAppend(t, j, event.SpinOffElection{Taxpayer: "T1", SpinOff: spin, Year: 2026, Attest: "x"})
 
 	bad := map[string]struct {
 		e    event.Event
@@ -43,14 +43,14 @@ func TestCorporateActionReferences(t *testing.T) {
 		"transfer unknown acct":   {event.ElectedTransfer{Account: "A9", Security: "S1", Date: d("2025-08-01"), Units: q("1"), Currency: "CAD", FMV: a("1"), ElectedAmount: a("1"), Attest: "x", Receive: []event.TransferReceived{{Security: "S2", Units: q("1"), FMV: a("1"), Type: event.ShareCommon}}}, cite.ErrBadReference},
 		"transfer unknown shares": {event.ElectedTransfer{Account: "A1", Security: "S1", Date: d("2025-08-01"), Units: q("1"), Currency: "CAD", FMV: a("1"), ElectedAmount: a("1"), Attest: "x", Receive: []event.TransferReceived{{Security: "S9", Units: q("1"), FMV: a("1"), Type: event.ShareCommon}}}, cite.ErrUnknownSecurity},
 		"spin-off unknown shares": {event.SpinOff{Security: "S1", Date: d("2025-07-01"), Currency: "CAD", Attest: "x", Receive: event.Received{Security: "S9", UnitsPerOld: q("1"), FMVPerUnit: amount("1")}, OriginalFMVPerUnit: a("9")}, cite.ErrUnknownSecurity},
-		"election-out twice":      {event.RolloverElectionOut{Taxpayer: "T1", Reorganization: exchange}, cite.ErrInvalidEvent},
-		"election-out on 86":      {event.RolloverElectionOut{Taxpayer: "T1", Reorganization: 6}, cite.ErrBadReference},
-		"election-out on a buy":   {event.RolloverElectionOut{Taxpayer: "T1", Reorganization: 3}, cite.ErrBadReference},
-		"election-out missing":    {event.RolloverElectionOut{Taxpayer: "T1", Reorganization: 99}, cite.ErrBadReference},
-		"election-out unknown tp": {event.RolloverElectionOut{Taxpayer: "T9", Reorganization: exchange}, cite.ErrBadReference},
-		"spin election twice":     {event.SpinOffElection{Taxpayer: "T1", SpinOff: spin, Year: 2025}, cite.ErrInvalidEvent},
-		"spin election on reorg":  {event.SpinOffElection{Taxpayer: "T1", SpinOff: exchange, Year: 2025}, cite.ErrBadReference},
-		"spin election unknown":   {event.SpinOffElection{Taxpayer: "T9", SpinOff: spin, Year: 2025}, cite.ErrBadReference},
+		"election-out twice":      {event.RolloverElectionOut{Taxpayer: "T1", Reorganization: exchange, Attest: "x"}, cite.ErrInvalidEvent},
+		"election-out on 86":      {event.RolloverElectionOut{Taxpayer: "T1", Reorganization: 6, Attest: "x"}, cite.ErrBadReference},
+		"election-out on a buy":   {event.RolloverElectionOut{Taxpayer: "T1", Reorganization: 3, Attest: "x"}, cite.ErrBadReference},
+		"election-out missing":    {event.RolloverElectionOut{Taxpayer: "T1", Reorganization: 99, Attest: "x"}, cite.ErrBadReference},
+		"election-out unknown tp": {event.RolloverElectionOut{Taxpayer: "T9", Reorganization: exchange, Attest: "x"}, cite.ErrBadReference},
+		"spin election twice":     {event.SpinOffElection{Taxpayer: "T1", SpinOff: spin, Year: 2025, Attest: "x"}, cite.ErrInvalidEvent},
+		"spin election on reorg":  {event.SpinOffElection{Taxpayer: "T1", SpinOff: exchange, Year: 2025, Attest: "x"}, cite.ErrBadReference},
+		"spin election unknown":   {event.SpinOffElection{Taxpayer: "T9", SpinOff: spin, Year: 2025, Attest: "x"}, cite.ErrBadReference},
 	}
 	for name, c := range bad {
 		_, err := j.Append(c.e)
@@ -62,7 +62,7 @@ func TestCorporateActionReferences(t *testing.T) {
 	mustAppend(t, j2, event.DefineSecurity{ID: "S2", Issuer: "Y", Class: "common", Currency: "CAD"})
 	s2 := mustAppend(t, j2, event.SpinOff{Security: "S1", Date: d("2025-07-01"), Currency: "CAD", Attest: "x",
 		Receive: event.Received{Security: "S2", UnitsPerOld: q("1"), FMVPerUnit: amount("1")}, OriginalFMVPerUnit: a("9")})
-	_, err := j2.Append(event.SpinOffElection{Taxpayer: "T1", SpinOff: s2, Year: 2024})
+	_, err := j2.Append(event.SpinOffElection{Taxpayer: "T1", SpinOff: s2, Year: 2024, Attest: "x"})
 	wantCode(t, "election before the spin-off's year", err, cite.ErrInvalidEvent)
 
 	// A referenced corporate action cannot be reversed; reversing the
@@ -70,7 +70,7 @@ func TestCorporateActionReferences(t *testing.T) {
 	_, err = j.Append(event.Reversal{Target: exchange})
 	wantCode(t, "reverse referenced reorganization", err, cite.ErrBadReference)
 	mustAppend(t, j, event.Reversal{Target: out})
-	mustAppend(t, j, event.RolloverElectionOut{Taxpayer: "T1", Reorganization: exchange})
+	mustAppend(t, j, event.RolloverElectionOut{Taxpayer: "T1", Reorganization: exchange, Attest: "x"})
 }
 
 // A loss on a taxable exchange, or an election-out, needs a declaration

@@ -15,7 +15,7 @@ func spinOff(currency, original, spun string, elect bool) string {
 		`","receive":{"security":"S2","units_per_old":"1","fmv_per_unit":"` + spun + `"},"original_fmv_per_unit":"` + original +
 		`","attest":"Form 8937; issuer's 86.1 information filing"}` + "\n"
 	if elect {
-		in += `{"kind":"spin_off_election","taxpayer":"T1","spin_off":10,"year":2025}` + "\n"
+		in += `{"kind":"spin_off_election","taxpayer":"T1","spin_off":10,"year":2025,"attest":"86.1 letter filed with the 2025 return"}` + "\n"
 	}
 	return in
 }
@@ -31,6 +31,9 @@ func TestSpinOffElected(t *testing.T) {
 		wantPool(t, spun, "100", "200")
 		wantReasons(t, lastRow(orig), cite.ClassCapital, cite.SpinOffElected)
 		wantReasons(t, lastRow(spun), cite.ClassCapital, cite.SpinOffElected, cite.PoolAdd)
+		if r := lastRow(orig); r.Note != "Form 8937; issuer's 86.1 information filing; election: 86.1 letter filed with the 2025 return" {
+			t.Errorf("%s: original row note = %q", currency, r.Note)
+		}
 		if lastRow(orig).Disposition != nil || lastRow(orig).ACBDelta.Exact() != "-200" {
 			t.Errorf("%s: original row = %+v", currency, lastRow(orig))
 		}

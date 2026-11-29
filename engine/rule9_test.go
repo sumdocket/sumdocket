@@ -449,7 +449,7 @@ func TestElectionOut(t *testing.T) {
 ` + trade("buy", "2025-02-03", "100", "1000") +
 		`{"kind":"buy","account":"B1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-03","quantity":"10","cost":"100","commission":"0","currency":"CAD"}
 {"kind":"reorganization","route":"85.1","security":"S1","date":"2025-06-02","currency":"CAD","receive":[{"security":"S2","units_per_old":"1","fmv_per_unit":"16"}],"attest":"x"}
-{"kind":"rollover_election_out","taxpayer":"T1","reorganization":13}
+{"kind":"rollover_election_out","taxpayer":"T1","reorganization":13,"attest":"gain on the 2025 Schedule 3"}
 `
 	res := computeOK(t, in)
 	wantPool(t, poolOf(t, res, "T1", "S2"), "100", "1600")
@@ -459,6 +459,9 @@ func TestElectionOut(t *testing.T) {
 		t.Errorf("disposition = %+v", d)
 	}
 	wantReasons(t, old, cite.ClassCapital, cite.ExchangeElectionOut)
+	if old.Note != "x; election: gain on the 2025 Schedule 3" {
+		t.Errorf("note = %q", old.Note)
+	}
 
 	noFMV := strings.Replace(in, `,"fmv_per_unit":"16"`, "", 1)
 	computeErr(t, "election-out without FMV", noFMV, cite.ErrFMVRequired)

@@ -97,10 +97,10 @@ func TestReadAllKinds(t *testing.T) {
 	if so := evs[28].(event.SpinOff); so.Receive.Security != "S4" || so.OriginalFMVPerUnit.Exact() != "120" {
 		t.Errorf("spin_off decoded wrong: %+v", so)
 	}
-	if el := evs[29].(event.SpinOffElection); el.SpinOff != 29 || el.Year != 2025 {
+	if el := evs[29].(event.SpinOffElection); el.SpinOff != 29 || el.Year != 2025 || el.Attest == "" {
 		t.Errorf("spin_off_election decoded wrong: %+v", el)
 	}
-	if out := evs[30].(event.RolloverElectionOut); out.Reorganization != 26 {
+	if out := evs[30].(event.RolloverElectionOut); out.Reorganization != 26 || out.Attest == "" {
 		t.Errorf("rollover_election_out decoded wrong: %+v", out)
 	}
 }

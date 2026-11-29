@@ -9,4 +9,4 @@
 {"kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-03","quantity":"100","cost":"1000","commission":"0","currency":"CAD"}
 {"kind":"buy","account":"B1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-03","quantity":"10","cost":"100","commission":"0","currency":"CAD"}
 {"kind":"reorganization","route":"85.1","security":"S1","date":"2025-06-02","currency":"CAD","receive":[{"security":"S2","units_per_old":"1","fmv_per_unit":"16"}],"attest":"Take-over bid circular of 2025-04-10: shares only; section 85.1 applies unless a shareholder reports the gain"}
-{"kind":"rollover_election_out","taxpayer":"T1","reorganization":11}
+{"kind":"rollover_election_out","taxpayer":"T1","reorganization":11,"attest":"Gain on the exchange reported on the 2025 Schedule 3"}

@@ -67,8 +67,8 @@ func TestCorporateActionsValid(t *testing.T) {
 	for _, e := range []Event{
 		validReorg(t), oneClass, percent, taxable, boot86,
 		validTransfer(t), withBoot, validSpinOff(t),
-		SpinOffElection{Taxpayer: "T1", SpinOff: 7, Year: 2025},
-		RolloverElectionOut{Taxpayer: "T1", Reorganization: 7},
+		SpinOffElection{Taxpayer: "T1", SpinOff: 7, Year: 2025, Attest: "86.1 election filed with the 2025 return"},
+		RolloverElectionOut{Taxpayer: "T1", Reorganization: 7, Attest: "gain included in the 2025 return"},
 	} {
 		if err := Check(e); err != nil {
 			t.Errorf("%s: %v", e.Kind(), err)
@@ -141,6 +141,8 @@ func TestCorporateActionsInvalid(t *testing.T) {
 		"spin-off election no tp":  SpinOffElection{SpinOff: 3, Year: 2025},
 		"election-out no seq":      RolloverElectionOut{Taxpayer: "T1"},
 		"election-out no tp":       RolloverElectionOut{Reorganization: 3},
+		"spin-off election attest": SpinOffElection{Taxpayer: "T1", SpinOff: 3, Year: 2025},
+		"election-out attest":      RolloverElectionOut{Taxpayer: "T1", Reorganization: 3, Attest: " "},
 	}
 	for name, e := range invalid {
 		wantCode(t, name, e.Validate(), cite.ErrInvalidEvent)

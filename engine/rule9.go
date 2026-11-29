@@ -136,7 +136,8 @@ func (s *state) reorganization(it item, r event.Reorganization) error {
 	}
 	var losers []event.TaxpayerID
 	for _, k := range s.poolsOf(r.Security) {
-		if r.Route == event.RouteTaxable || s.ctx.elections[election{it.entry.Seq, k.taxpayer}] {
+		_, electedOut := s.ctx.elections[election{it.entry.Seq, k.taxpayer}]
+		if r.Route == event.RouteTaxable || electedOut {
 			loss, err := s.taxableExchange(it, r, k, losers)
 			if err != nil {
 				return err
@@ -210,9 +211,9 @@ func (s *state) reorganization(it item, r event.Reorganization) error {
 // declaration, which can only say "0": registered units are replaced by
 // the exchange too, which rule 4's substituted-property test refuses.
 func (s *state) taxableExchange(it item, r event.Reorganization, k poolKey, losers []event.TaxpayerID) (bool, error) {
-	code := cite.ExchangeTaxable
+	code, note := cite.ExchangeTaxable, r.Attest
 	if r.Route != event.RouteTaxable {
-		code = cite.ExchangeElectionOut
+		code, note = cite.ExchangeElectionOut, r.Attest+"; election: "+s.ctx.elections[election{it.entry.Seq, k.taxpayer}]
 	}
 	p := s.pools[k]
 	units, acb := p.Units, p.ACB
@@ -255,7 +256,7 @@ func (s *state) taxableExchange(it item, r event.Reorganization, k poolKey, lose
 		Seq: it.entry.Seq, Date: it.date, Event: string(event.KindReorganization),
 		UnitsOut: units, ACBDelta: money.Amount{}.Sub(acb), FX: tr, Status: ledger.Final,
 		Disposition: &ledger.Disposition{Proceeds: proceeds, ACBAllocated: acb, GainLoss: gain, Allowed: gain},
-		Reasons:     append([]cite.Code{cite.ClassCapital, code}, fxReasons(tr)...), Note: r.Attest,
+		Reasons:     append([]cite.Code{cite.ClassCapital, code}, fxReasons(tr)...), Note: note,
 	}
 	loss := gain.Sign() < 0
 	if loss {

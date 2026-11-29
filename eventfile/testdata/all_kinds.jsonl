@@ -27,5 +27,5 @@
 {"kind":"reorganization","route":"87","security":"S1","date":"2025-06-03","currency":"CAD","receive":[{"security":"S2","units_per_old":"1","allocation_percent":"62.5"},{"security":"S3","units_per_old":"1","allocation_percent":"37.5"}],"attest":"Amalgamation notice: 62.5% / 37.5% ACB allocation"}
 {"kind":"elected_transfer","account":"A1","security":"S1","date":"2025-06-02","units":"100","currency":"CAD","fmv":"1600","elected_amount":"1000","receive":[{"security":"S9","units":"100","fmv":"1300","type":"common"}],"boot":"300","attest":"T2057 filed jointly 2025-09-30"}
 {"kind":"spin_off","security":"S1","date":"2025-07-01","currency":"USD","receive":{"security":"S4","units_per_old":"0.25","fmv_per_unit":"30"},"original_fmv_per_unit":"120","attest":"Form 8937 and the 86.1 information filing"}
-{"kind":"spin_off_election","taxpayer":"T1","spin_off":29,"year":2025}
-{"kind":"rollover_election_out","taxpayer":"T1","reorganization":26}
+{"kind":"spin_off_election","taxpayer":"T1","spin_off":29,"year":2025,"attest":"86.1 election letter filed with the 2025 return"}
+{"kind":"rollover_election_out","taxpayer":"T1","reorganization":26,"attest":"Gain reported on the 2025 Schedule 3"}

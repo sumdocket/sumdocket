@@ -92,8 +92,9 @@ type context struct {
 	location         map[event.AccountID]event.AccountLocation
 	t3Slips          []t3SlipAt // in journal order (decision 0045)
 	// elections are the taxpayers' spin-off and election-out elections, by
-	// the event they refer to (decisions 0047, 0049).
-	elections map[election]bool
+	// the event they refer to, with their attestations (decisions 0047,
+	// 0049).
+	elections map[election]string
 }
 
 // election is a taxpayer's election on the corporate action at seq.
@@ -179,7 +180,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 
 			securityCurrency: map[event.SecurityID]string{},
 			location:         map[event.AccountID]event.AccountLocation{},
-			elections:        map[election]bool{},
+			elections:        map[election]string{},
 		},
 		traded:      map[event.SecurityID]bool{},
 		tickers:     map[event.SecurityID]string{},
@@ -384,9 +385,9 @@ func (s *state) define(e journal.Entry) {
 	case event.T3Slip:
 		s.ctx.t3Slips = append(s.ctx.t3Slips, t3SlipAt{e.Seq, ev})
 	case event.SpinOffElection:
-		s.ctx.elections[election{ev.SpinOff, ev.Taxpayer}] = true
+		s.ctx.elections[election{ev.SpinOff, ev.Taxpayer}] = ev.Attest
 	case event.RolloverElectionOut:
-		s.ctx.elections[election{ev.Reorganization, ev.Taxpayer}] = true
+		s.ctx.elections[election{ev.Reorganization, ev.Taxpayer}] = ev.Attest
 	}
 }
 

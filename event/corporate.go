@@ -279,10 +279,12 @@ func (e SpinOff) Validate() error {
 
 // SpinOffElection is Taxpayer's ITA 86.1(2)(f) election for the spin-off
 // at journal seq SpinOff, filed with the return for Year (decision 0049).
+// Attest names where the election was made.
 type SpinOffElection struct {
 	Taxpayer TaxpayerID
 	SpinOff  Seq
 	Year     int
+	Attest   string
 	Sourced
 }
 
@@ -300,16 +302,18 @@ func (e SpinOffElection) Validate() error {
 	if e.Year <= 0 {
 		return cite.ErrInvalidEvent.New("year is required")
 	}
-	return nil
+	return checkAttest(e.Attest)
 }
 
 // RolloverElectionOut records that Taxpayer reports the 85.1 exchange at
 // journal seq Reorganization at FMV instead of rolling it over: 85.1(1)
 // does not apply where the vendor includes any portion of the gain or loss
-// in income for the year (decision 0047 point 2).
+// in income for the year (decision 0047 point 2). Attest names where the
+// gain was reported.
 type RolloverElectionOut struct {
 	Taxpayer       TaxpayerID
 	Reorganization Seq
+	Attest         string
 	Sourced
 }
 
@@ -324,12 +328,12 @@ func (e RolloverElectionOut) Validate() error {
 	if e.Reorganization <= 0 {
 		return cite.ErrInvalidEvent.New("reorganization must be a journal seq")
 	}
-	return nil
+	return checkAttest(e.Attest)
 }
 
 func checkAttest(s string) error {
 	if strings.TrimSpace(s) == "" {
-		return cite.ErrInvalidEvent.New("attest is required: name the document that establishes the route and its conditions (decision 0046)")
+		return cite.ErrInvalidEvent.New("attest is required: name the document that establishes the event and its conditions (decision 0046)")
 	}
 	return nil
 }
