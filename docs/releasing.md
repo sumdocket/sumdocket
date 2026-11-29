@@ -59,8 +59,8 @@ release workflow refuses to publish one that does not.
 
 Release binaries are built to be reproducible: from the same tag with the same Go
 toolchain, a build should be byte-for-byte identical to the release binary, on any
-machine. The first dry run (`v0.1.0-rc.1`) checks this before it is promised for a
-release. Use the toolchain named at the top of `SHA256SUMS`:
+machine. `v0.1.0-rc.2` was rebuilt this way and every archive matched byte for byte.
+Use the toolchain named at the top of `SHA256SUMS`:
 
 ```sh
 git clone --branch vX.Y.Z https://github.com/sumdocket/sumdocket
@@ -70,16 +70,17 @@ GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
 sha256sum sumdocket   # compare with the binary extracted from the release archive
 ```
 
-Compare the binaries, not the archives: the archive also records file times. Use the
-`GOOS` and `GOARCH` of the archive you are checking, and name the output `sumdocket.exe`
-for Windows.
+Use the `GOOS` and `GOARCH` of the archive you are checking, and name the output
+`sumdocket.exe` for Windows. To check the archives themselves, run
+`.github/scripts/release-build.sh vX.Y.Z OUTDIR` from the tagged checkout and compare its
+`SHA256SUMS` with the release's.
 
 ## Making a release (maintainers)
 
 A release is a merge to master. Nobody pushes a tag by hand.
 
 1. **Check the gates** in [plan/release.md](plan/release.md) §6. For v0.1.0 they include
-   the dry run and the Rule 11a confirmation.
+   a successful release candidate and the Rule 11a confirmation.
 2. **Open a pull request that adds the version heading** to `CHANGELOG.md`: rename
    `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` (or add `[X.Y.Z-rc.N] - YYYY-MM-DD` for a
    pre-release), start a new empty `[Unreleased]` above it, and list any event-format
@@ -103,6 +104,15 @@ A release is a merge to master. Nobody pushes a tag by hand.
 Published releases are immutable (repository setting): once the workflow publishes a
 release, its tag cannot be moved or deleted and its assets cannot be changed. The tag
 ruleset also stops anyone but repository admins from moving or deleting a `v*` tag.
+
+### Release candidates so far
+
+- `v0.1.0-rc.1`: tagged by hand before the release workflow existed. The build stopped
+  at the version check because the build output inside the checkout marked the tree as
+  modified, so nothing was published. The tag stays, as tags always do.
+- `v0.1.0-rc.2`: the first run of the release workflow, from a changelog merge. All
+  checks passed: six archives, `SHA256SUMS`, attestations, the embedded version, and a
+  byte-for-byte rebuild.
 
 ## When a release is wrong
 

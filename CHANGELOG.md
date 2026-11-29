@@ -62,7 +62,15 @@ The first release, planned as v0.1.0.
 
 ## [0.1.0-rc.2] - 2026-11-29
 
-Release candidate for v0.1.0, to check the release workflow end to end: six archives,
-`SHA256SUMS`, attestations, and the version embedded in each binary. It contains
-everything listed under [Unreleased] above. (`v0.1.0-rc.1` was tagged by hand and its
-build stopped at the version check, so it has no release.)
+Release candidate for v0.1.0, published to check the release workflow end to end: six
+archives, `SHA256SUMS`, attestations, and the version embedded in each binary. It has
+every rule planned for v0.1.0: ACB and capital gains with reason codes citing the Income
+Tax Act, superficial losses, foreign currency at Bank of Canada rates, corporate actions,
+the 2025 Schedule 3 lines, the T1135 flag, and the Questrade, Wealthsimple and CSV
+importers. The full list and known limitations are in the
+[changelog at this tag](https://github.com/sumdocket/sumdocket/blob/v0.1.0-rc.2/CHANGELOG.md#unreleased).
+Not yet the stable release: the foreign-currency treatment of broker conversions awaits a
+tax specialist's confirmation (decision 0043).
+
+`v0.1.0-rc.1` was tagged by hand and its build stopped at the version check, so it has
+no release.

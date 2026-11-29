@@ -78,7 +78,7 @@ notes=$(awk -v h="## [$version]" 'index($0, h) == 1 { on = 1; next } /^## \[/ { 
 {
 	echo "$notes"
 	echo
-	echo "Built with $want. Verify the archives with SHA256SUMS and \`gh attestation verify\`; see docs/releasing.md."
+	echo "Built with $want. To verify the archives with \`SHA256SUMS\` and \`gh attestation verify\`, see [Verifying a release](https://github.com/sumdocket/sumdocket/blob/$tag/docs/releasing.md#verifying-a-release)."
 } >"$stage/notes.md"
 
 rm -rf "$out"
