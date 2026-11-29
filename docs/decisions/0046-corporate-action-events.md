@@ -13,10 +13,13 @@
    - `spin_off`: route 86.1 (0049).
    **Per-taxpayer events** carry what belongs to one taxpayer: `elected_transfer`
    (route 85, 0048), `spin_off_election` (0049) and `rollover_election_out` (0047).
-2. **`attest` is required** on every corporate-action event: free text naming the
-   document that establishes the route and its conditions (arm's length, control,
-   residence, "no benefit to a related person"). The engine cannot check those facts, so
-   the user records where they read them (05 Part 7 A, E).
+2. **`attest` is required** on every corporate-action event, the two elections included:
+   free text naming the document that establishes the route and its conditions (arm's
+   length, control, residence, "no benefit to a related person"), or for an election,
+   where it was made or the gain reported. The engine cannot check those facts, so the
+   user records where they read them (05 Part 7 A, E). An election's attestation is
+   added to the note of the rows it changes. (The elections gained the field in the
+   follow-up to the PR #9 review.)
 3. **Received securities** are listed with units per old unit and, where the route
    needs it, FMV per unit. FMV is required for every received class when there are two or
    more classes (51(1)(d), 86(1)(b), 87(4)), for the `taxable` route and the 85.1

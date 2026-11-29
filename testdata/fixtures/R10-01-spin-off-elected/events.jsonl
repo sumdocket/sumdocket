@@ -6,4 +6,4 @@
 {"kind":"classify","security":"S2","classification":"capital"}
 {"kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-03","quantity":"100","cost":"1000","commission":"0","currency":"CAD"}
 {"kind":"spin_off","security":"S1","date":"2025-07-01","currency":"CAD","receive":{"security":"S2","units_per_old":"0.25","fmv_per_unit":"8"},"original_fmv_per_unit":"8","attest":"Parent Inc Form 8937 of 2025-07-15 and its 86.1 information filed with the CRA"}
-{"kind":"spin_off_election","taxpayer":"T1","spin_off":8,"year":2025}
+{"kind":"spin_off_election","taxpayer":"T1","spin_off":8,"year":2025,"attest":"Written election under 86.1(2)(f) filed with the 2025 return"}

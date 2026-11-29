@@ -69,8 +69,8 @@ Keys are listed in canonical order; *optional* keys may be omitted.
 | `reorganization` | `route` (`51`, `85.1`, `85.1(5)`, `86`, `87` or `taxable`), `security` (given up), `date` (effective), `currency`, `receive` (list of *received*), *`boot_per_old`* (non-share consideration per old unit, at FMV; routes `86` and `taxable` only), `attest` |
 | `elected_transfer` | `account`, `security`, `date`, `units`, `currency` (`CAD` only; decision 0048), `fmv` (the units' total FMV at the transfer), `elected_amount`, `receive` (list of `{security, units, fmv, type}`: total FMV immediately after; `type` is `preferred` or `common`), *`boot`* (total, at FMV), `attest` |
 | `spin_off` | `security` (the original shares), `date`, `currency`, `receive` (one *received* object; `fmv_per_unit` required), `original_fmv_per_unit`, `attest` |
-| `spin_off_election` | `taxpayer`, `spin_off` (seq of the spin-off), `year` (the return the 86.1 election is filed with) |
-| `rollover_election_out` | `taxpayer`, `reorganization` (seq of an `85.1` or `85.1(5)` reorganization the taxpayer reports at FMV) |
+| `spin_off_election` | `taxpayer`, `spin_off` (seq of the spin-off), `year` (the return the 86.1 election is filed with), `attest` (where the election was made) |
+| `rollover_election_out` | `taxpayer`, `reorganization` (seq of an `85.1` or `85.1(5)` reorganization the taxpayer reports at FMV), `attest` (where the gain was reported) |
 | `t3_slip` | `taxpayer`, `year`, `issuer`, *`security`* (only when the slip covers exactly one), *`box_42`*, *`box_21`* (signed amounts; at least one is required). Recorded, never applied to ACB (decision 0045) |
 
 A *received* object is `{security, units_per_old, fmv_per_unit?, allocation_percent?}`:
@@ -106,7 +106,8 @@ Notes:
 - Corporate actions (decisions 0046–0049): `reorganization` and `spin_off` are per unit
   and apply to everyone holding the security on `date`; `elected_transfer`,
   `spin_off_election` and `rollover_election_out` belong to one taxpayer. `attest` is
-  required and names the document establishing the route and its conditions. FMV per
+  required on all five and names the document establishing the event and its
+  conditions; an election's attestation is added to the note of the rows it changes. FMV per
   unit is required for every received security when there are two or more, and on the
   `taxable` route; allocation percentages may replace FMVs (all of them, summing to
   exactly 100) except on the `taxable` route. Cash in lieu of a fraction is a separate

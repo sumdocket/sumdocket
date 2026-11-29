@@ -96,14 +96,14 @@ func randomJournal(t *testing.T, data []byte) []journal.Entry {
 					emit(`{"kind":"registered_repurchase_declaration","sale":%d,"quantity":"0"}`, seq)
 				}
 				if route == "85.1" && data[i+3]%2 == 0 {
-					emit(`{"kind":"rollover_election_out","taxpayer":"T2","reorganization":%d}`, seq)
+					emit(`{"kind":"rollover_election_out","taxpayer":"T2","reorganization":%d,"attest":"fuzz"}`, seq)
 				}
 				held[1], held[2] = 0, 0
 			case data[i+2]%4 == 1 && held[1]+held[2] > 0:
 				seq := emit(`{"kind":"spin_off","security":"S1","date":"%s","currency":"CAD","receive":{"security":"S4","units_per_old":"0.5","fmv_per_unit":"%d"},"original_fmv_per_unit":"%d","attest":"fuzz"}`,
 					day, 1+int(data[i+3])%9, 1+int(data[i+2])%30)
 				if data[i+3]%2 == 0 {
-					emit(`{"kind":"spin_off_election","taxpayer":"T1","spin_off":%d,"year":%d}`, seq, day.Year())
+					emit(`{"kind":"spin_off_election","taxpayer":"T1","spin_off":%d,"year":%d,"attest":"fuzz"}`, seq, day.Year())
 				}
 			default:
 				emit(`{"kind":"ticker_change","security":"S1","date":"%s","new_ticker":"T%d"}`, day, data[i+2])

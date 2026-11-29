@@ -37,7 +37,7 @@ func (s *state) spinOff(it item, so event.SpinOff) error {
 		var cost money.Amount
 		var tr *fx.Translation
 		code := cite.SpinOffNotElected
-		if s.ctx.elections[election{it.entry.Seq, k.taxpayer}] {
+		if attest, elected := s.ctx.elections[election{it.entry.Seq, k.taxpayer}]; elected {
 			code = cite.SpinOffElected
 			if cost, err = share(p.ACB, spun, all); err != nil {
 				return err
@@ -46,7 +46,7 @@ func (s *state) spinOff(it item, so event.SpinOff) error {
 			s.appendRow(p, ledger.Row{
 				Seq: it.entry.Seq, Date: it.date, Event: string(event.KindSpinOff),
 				ACBDelta: money.Amount{}.Sub(cost), UnitsAfter: p.Units, ACBAfter: p.ACB, Status: ledger.Final,
-				Reasons: []cite.Code{cite.ClassCapital, code}, Note: so.Attest,
+				Reasons: []cite.Code{cite.ClassCapital, code}, Note: so.Attest + "; election: " + attest,
 			})
 		} else {
 			cost = so.Receive.FMVPerUnit.Mul(n)

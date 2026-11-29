@@ -584,11 +584,13 @@ func decodeKind(k event.Kind, o *object) event.Event {
 			Taxpayer: event.TaxpayerID(o.str("taxpayer", true)),
 			SpinOff:  event.Seq(o.positive("spin_off")),
 			Year:     int(o.positive("year")),
+			Attest:   o.str("attest", true),
 		}
 	case event.KindRolloverElectionOut:
 		return event.RolloverElectionOut{
 			Taxpayer:       event.TaxpayerID(o.str("taxpayer", true)),
 			Reorganization: event.Seq(o.positive("reorganization")),
+			Attest:         o.str("attest", true),
 		}
 	default: // event.KindOpeningForeignCash
 		return event.OpeningForeignCash{
@@ -712,9 +714,10 @@ func pairs(e event.Event) ([]kv, error) {
 			{"original_fmv_per_unit", e.OriginalFMVPerUnit.Exact(), false}, {"attest", e.Attest, false}}, nil
 	case event.SpinOffElection:
 		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"spin_off", int64(e.SpinOff), false},
-			{"year", int64(e.Year), false}}, nil
+			{"year", int64(e.Year), false}, {"attest", e.Attest, false}}, nil
 	case event.RolloverElectionOut:
-		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"reorganization", int64(e.Reorganization), false}}, nil
+		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"reorganization", int64(e.Reorganization), false},
+			{"attest", e.Attest, false}}, nil
 	default:
 		return nil, fmt.Errorf("eventfile: cannot encode event kind %q", e.Kind())
 	}
