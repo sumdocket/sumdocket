@@ -141,6 +141,17 @@ R09.ROLLOVER.SHARE_EXCHANGE
   - [statute] ITA 85.1(5)-(6) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.1.html>
   - decision: docs/decisions/0046-corporate-action-events.md
   - decision: docs/decisions/0047-rollover-routes.md
+R10.SPINOFF.ELECTED
+  Eligible foreign spin-off with the taxpayer's 86.1 election: not income; the original shares' ACB is reduced by its FMV share for the spin-off shares, which cost that reduction.
+  - [statute] ITA 86.1(1)-(3) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-86.1.html>
+  - decision: docs/decisions/0046-corporate-action-events.md
+  - decision: docs/decisions/0049-spin-offs.md
+R10.SPINOFF.NOT_ELECTED
+  Spin-off without the 86.1 election: the shares received cost their FMV and the original ACB is unchanged; their FMV is a dividend in kind, income reported outside the capital ledger.
+  - [statute] ITA 52(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-52.html>
+  - [statute] ITA 86.1(1)(b), 86.1(2)(f) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-86.1.html>
+  - decision: docs/decisions/0046-corporate-action-events.md
+  - decision: docs/decisions/0049-spin-offs.md
 R11.CASH.ACQUIRED
   Foreign currency acquired; its CAD cost is averaged into the taxpayer's pool for that currency, across their accounts.
   - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>

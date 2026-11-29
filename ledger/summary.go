@@ -39,10 +39,14 @@ type YearSummary struct {
 	// still stands.
 	// T3 is present when the taxpayer entered T3 slips for the year
 	// (decision 0045).
-	T3           *T3Summary  `json:"t3,omitempty"`
-	T1135        *T1135Flag  `json:"t1135,omitempty"`
-	T1135Refused *Refusal    `json:"t1135_refused,omitempty"`
-	Reasons      []cite.Code `json:"reasons"`
+	T3 *T3Summary `json:"t3,omitempty"`
+	// DividendsInKind lists spin-off shares received without the 86.1
+	// election: income for the taxpayer to report, outside the capital
+	// totals (decision 0049).
+	DividendsInKind []DividendInKind `json:"dividends_in_kind,omitempty"`
+	T1135           *T1135Flag       `json:"t1135,omitempty"`
+	T1135Refused    *Refusal         `json:"t1135_refused,omitempty"`
+	Reasons         []cite.Code      `json:"reasons"`
 }
 
 // CurrencySummary nets one year's foreign currency gains and losses (ITA
@@ -122,6 +126,16 @@ type Disposed struct {
 	PermanentlyDenied money.Amount     `json:"permanently_denied"`
 	Allowed           money.Amount     `json:"allowed"`
 	Status            Status           `json:"status"`
+}
+
+// DividendInKind is spin-off shares received without the 86.1 election:
+// their FMV, in CAD, is a dividend in kind (ITA 52(2); decision 0049).
+type DividendInKind struct {
+	Seq      event.Seq        `json:"seq"`
+	Date     date.Date        `json:"date"`
+	Security event.SecurityID `json:"security"`
+	Amount   money.Amount     `json:"amount"`
+	Reasons  []cite.Code      `json:"reasons"`
 }
 
 // LossBalance is one year's net capital loss.

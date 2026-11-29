@@ -91,6 +91,15 @@ type context struct {
 	securityCurrency map[event.SecurityID]string
 	location         map[event.AccountID]event.AccountLocation
 	t3Slips          []t3SlipAt // in journal order (decision 0045)
+	// elections are the taxpayers' spin-off and election-out elections, by
+	// the event they refer to (decisions 0047, 0049).
+	elections map[election]bool
+}
+
+// election is a taxpayer's election on the corporate action at seq.
+type election struct {
+	seq event.Seq
+	tp  event.TaxpayerID
 }
 
 type t3SlipAt struct {
@@ -137,6 +146,9 @@ type state struct {
 	held     holdings                     // units and cash by account (t1135.go)
 	t1135    map[event.TaxpayerID][]t1135Snap
 	excluded []ledger.Excluded
+	// dividends are spin-off shares received without the 86.1 election
+	// (decision 0049), by taxpayer.
+	dividends map[event.TaxpayerID][]ledger.DividendInKind
 	// rocApplied totals each pool's return-of-capital amounts by record-date
 	// year, in CAD, for the T3 box 42 check (decision 0045).
 	rocApplied map[rocKey]money.Amount
@@ -167,6 +179,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 
 			securityCurrency: map[event.SecurityID]string{},
 			location:         map[event.AccountID]event.AccountLocation{},
+			elections:        map[election]bool{},
 		},
 		traded:      map[event.SecurityID]bool{},
 		tickers:     map[event.SecurityID]string{},
@@ -180,6 +193,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		t1135:       map[event.TaxpayerID][]t1135Snap{},
 		provisional: map[poolKey]bool{},
 		rocApplied:  map[rocKey]money.Amount{},
+		dividends:   map[event.TaxpayerID][]ledger.DividendInKind{},
 	}
 	for _, e := range sorted {
 		if err := notYetApplied(e.Event); err != nil {
@@ -230,7 +244,7 @@ func notYetApplied(e event.Event) error {
 		if e.Route == event.RouteTaxable {
 			return cite.ErrUnsupportedEvent.Newf("reorganization route %s is not applied by the engine yet", e.Route)
 		}
-	case event.SpinOff, event.SpinOffElection, event.RolloverElectionOut:
+	case event.RolloverElectionOut:
 		return cite.ErrUnsupportedEvent.Newf("event kind %q is not applied by the engine yet", e.Kind())
 	}
 	return nil
@@ -284,6 +298,8 @@ func (s *state) apply(it item) error {
 		return s.reorganization(it, e)
 	case event.ElectedTransfer:
 		return s.electedTransfer(it, e)
+	case event.SpinOff:
+		return s.spinOff(it, e)
 	case event.FractionalCash:
 		if s.capital(it, event.Trade{Account: e.Account, Security: e.Security}) {
 			sl := event.Sell{
@@ -352,6 +368,8 @@ func tradeDate(e event.Event) (date.Date, bool) {
 		return e.Date, true
 	case event.ElectedTransfer:
 		return e.Date, true
+	case event.SpinOff:
+		return e.Date, true
 	}
 	return date.Date{}, false
 }
@@ -383,6 +401,10 @@ func (s *state) define(e journal.Entry) {
 		s.ctx.declarations[ev.Sale] = ev
 	case event.T3Slip:
 		s.ctx.t3Slips = append(s.ctx.t3Slips, t3SlipAt{e.Seq, ev})
+	case event.SpinOffElection:
+		s.ctx.elections[election{ev.SpinOff, ev.Taxpayer}] = true
+	case event.RolloverElectionOut:
+		s.ctx.elections[election{ev.Reorganization, ev.Taxpayer}] = true
 	}
 }
 

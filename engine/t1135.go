@@ -128,6 +128,8 @@ func (s *state) trackHoldings(it item) error {
 			}
 		}
 		return exchangeAccounts(h.units, e.Security, e.Receive)
+	case event.SpinOff:
+		return distribute(h.units, e.Security, e.Receive)
 	case event.ElectedTransfer:
 		h.moveUnits(it, accountKey{owner[e.Account], e.Account, e.Security}, e.Units, false)
 		for _, r := range e.Receive {

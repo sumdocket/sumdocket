@@ -102,6 +102,7 @@ func pack(year int) Pack {
 				cite.RolloverConversion, cite.RolloverShareExchange, cite.RolloverReorganization, cite.RolloverAmalgamation,
 				cite.RolloverFMVAllocation, cite.ElectedTransfer, cite.ElectedAmountAdjusted,
 			}},
+			{10, "Spin-offs", []cite.Code{cite.SpinOffElected, cite.SpinOffNotElected}},
 			{11, "Foreign-currency securities and cash", []cite.Code{
 				cite.FXTranslated, cite.FXPrecedingDay, cite.FXROCDateLimitation, cite.FXIntegrated, cite.CashAcquired, cite.CashDisposed,
 				cite.CashActualCAD, cite.CashGain, cite.CashLoss, cite.CashRule4NotApplied, cite.CashTransfer, cite.CurrencyExclusion,

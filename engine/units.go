@@ -122,6 +122,26 @@ func (s *state) recordMoves() error {
 			if err := s.exchangeMoves(tl, base, e.Security, e.Receive); err != nil {
 				return err
 			}
+		case event.SpinOff:
+			keys := heldKeys(tl.units, func(k unitKey) bool { return k.sec == e.Security })
+			if len(keys) == 0 {
+				return cite.ErrSpinOffNoHolding.Newf("seq %d: spin-off from %s on %s, but no taxpayer holds units of it",
+					seq, e.Security, it.date)
+			}
+			for _, k := range keys {
+				in := base
+				in.tp, in.sec, in.cls, in.in, in.acquire = k.tp, e.Receive.Security, k.cls, true, true
+				var err error
+				if in.qty, err = tl.units[k].MulQuo(e.Receive.UnitsPerOld, one); err != nil {
+					return err
+				}
+				nk := unitKey{k.tp, in.sec, k.cls}
+				tl.units[nk] = tl.units[nk].Add(in.qty)
+				s.moves = append(s.moves, in)
+			}
+			if err := distribute(tl.accounts, e.Security, e.Receive); err != nil {
+				return err
+			}
 		case event.ElectedTransfer:
 			out := base
 			out.tp, out.sec, out.cls, out.qty, out.exchanged = s.ctx.accountOwner[e.Account], e.Security, s.classOf[seq], e.Units, true
@@ -230,6 +250,20 @@ func exchangeAccounts(accounts map[accountKey]money.Quantity, old event.Security
 			nk := accountKey{k.tp, k.account, r.Security}
 			accounts[nk] = accounts[nk].Add(n)
 		}
+	}
+	return nil
+}
+
+// distribute adds the shares received per unit of sec to every account
+// holding sec, which keeps its units.
+func distribute(accounts map[accountKey]money.Quantity, sec event.SecurityID, r event.Received) error {
+	for _, k := range heldKeys(accounts, func(k accountKey) bool { return k.sec == sec }) {
+		n, err := accounts[k].MulQuo(r.UnitsPerOld, one)
+		if err != nil {
+			return err
+		}
+		nk := accountKey{k.tp, k.account, r.Security}
+		accounts[nk] = accounts[nk].Add(n)
 	}
 	return nil
 }

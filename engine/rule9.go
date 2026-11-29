@@ -49,6 +49,8 @@ func corporateSecurities(e event.Event) []event.SecurityID {
 			secs = append(secs, r.Security)
 		}
 		return secs
+	case event.SpinOff:
+		return []event.SecurityID{e.Security, e.Receive.Security}
 	}
 	return nil
 }

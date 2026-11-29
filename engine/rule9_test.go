@@ -288,9 +288,9 @@ func TestRoute86ForeignBoot(t *testing.T) {
 // rather than ignoring the event.
 func TestCorporateActionsNotYetAppliedAreRefused(t *testing.T) {
 	in := defs + newSecurities + trade("buy", "2025-02-03", "100", "1000") +
-		`{"kind":"spin_off","security":"S1","date":"2025-07-01","currency":"CAD","receive":{"security":"S2","units_per_old":"1","fmv_per_unit":"1"},"original_fmv_per_unit":"9","attest":"x"}
+		`{"kind":"reorganization","route":"taxable","security":"S1","date":"2025-06-02","currency":"CAD","receive":[{"security":"S2","units_per_old":"1","fmv_per_unit":"20"}],"attest":"x"}
 `
-	computeErr(t, "spin-off", in, cite.ErrUnsupportedEvent)
+	computeErr(t, "taxable exchange", in, cite.ErrUnsupportedEvent)
 }
 
 // transfer85 is a journal where T1 holds 100 S1 at acb and transfers them
