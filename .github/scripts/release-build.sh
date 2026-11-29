@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds a release from a tagged checkout: six archives, SHA256SUMS and the
-# release notes, in the output directory (docs/plan/release.md §3,
-# docs/releasing.md). Run from the repository root:
+# release notes, in the output directory (docs/releasing.md). The release
+# workflow runs it after tagging the commit locally; run it by hand from the
+# repository root of a tagged checkout:
 #
 #   .github/scripts/release-build.sh vX.Y.Z dist
 #
@@ -16,9 +17,8 @@ module=github.com/sumdocket/sumdocket
 
 fail() { echo "release-build: $*" >&2; exit 1; }
 
-[[ $tag =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[0-9]+)?$ ]] || fail "tag $tag is not vX.Y.Z or vX.Y.Z-rc.N"
-version=${BASH_REMATCH[1]}
-prerelease=${BASH_REMATCH[2]}
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || fail "tag $tag is not vX.Y.Z or vX.Y.Z-rc.N"
+version=${tag#v}
 
 want=go$(awk '$1 == "go" { print $2 }' go.mod)
 have=$(GOTOOLCHAIN=local go env GOVERSION)
@@ -68,13 +68,9 @@ done
 ) >"$work/SHA256SUMS"
 mv "$work/SHA256SUMS" "$stage/SHA256SUMS"
 
-# Release notes: the version's CHANGELOG section. A pre-release may use the
-# [Unreleased] section until the version's own section exists.
-section() { awk -v h="## [$1]" 'index($0, h) == 1 { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md; }
-notes=$(section "$version")
-if [[ -z ${notes//[[:space:]]/} && -n $prerelease ]]; then
-	notes=$(section Unreleased)
-fi
+# Release notes: the version's CHANGELOG section, which is what triggers a
+# release in the first place.
+notes=$(awk -v h="## [$version]" 'index($0, h) == 1 { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md)
 [[ -n ${notes//[[:space:]]/} ]] || fail "CHANGELOG.md has no [$version] section"
 {
 	echo "$notes"

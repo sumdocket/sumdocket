@@ -1,7 +1,12 @@
 # Release mechanics
 
 Status: **approved with flags** (owner review in chat, 2026-11-29); the flags are folded
-in below. How Sumdocket versions, builds, verifies and publishes releases, and what gates
+in below. **Amended the same day (owner decision): releases are changelog-driven.** A
+merge to master that adds a new version heading to `CHANGELOG.md` tags, builds, attests
+and publishes the release automatically; no tag is pushed by hand and no draft is
+reviewed first. The workflow tags only after every check passes. `docs/releasing.md` has
+the current steps; the sections below are kept as approved, with this amendment
+overriding §3's tag trigger and draft step. How Sumdocket versions, builds, verifies and publishes releases, and what gates
 the first one.
 
 ## 1. Versioning
