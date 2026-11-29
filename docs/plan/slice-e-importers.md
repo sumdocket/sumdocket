@@ -418,7 +418,35 @@ plain-text table, so the reviewed source is text). Provenance labels as before.
   why flagging beats guessing.)
 - **Leans stated, to confirm when the decisions are written:** Q4 (b), a `source` field on
   events; Q6, REI → `buy` + flag; Q9, drop T5 to v0.2; Q11, skip and count registered rows.
-- **Still open:** Q2, Q3a, Q5a, Q7, Q8, Q10, Q12.
+- **Researched recommendations, awaiting one approval (2026-11-29):**
+  - **Q2: approve as proposed.** Evidence: the export-derived Questrade sample stores
+    every amount as text and only `Account #` as an integer (§1.3); finmgr reads dates as
+    strings (§1.3a). Converting a binary double would be a guess, so a numeric amount cell
+    flags the row.
+  - **Q3a: trade date = "executed at" in the latest Wealthsimple layout,** else
+    `effective_date`; the report notes rows where they differ. Evidence: ombg PR #51,
+    checked against a real export, says "executed at" is the effective date or one day
+    later (§1.3a). The ~5-day settlement-gap flag from Q3 applies on top.
+  - **Q5a: yes, the same rule on the sell side, same code and caveat.** Proceeds = actual
+    CAD received when the broker converts as part of the sale. Support is the same class
+    as Q5 (author guidance, not CRA): adjustedcostbase.ca replies of 5 Oct 2015 (a sale's
+    conversion fee can be included "as a reduction in the proceeds") and 21 Mar 2016 ("use
+    the actual exchange rate used for the conversion when an actual conversion occurs").
+    T4037 (2025) translates proceeds at the rate "in effect at the time of the sale" and
+    says CRA generally accepts other rates meeting the Folio's criteria. The same author's
+    12 Mar 2017 reply advises against spread rates **when no conversion occurs**, which
+    matches Case B. Pending tax-specialist confirmation, like Q5.
+  - **Q7: keep 0034's refusal; the mapper flags.** No evidence of the case in either
+    broker (§2.6), so nothing to build from.
+  - **Q8: approve §3.** It is a direct reading of 05 rule 6 ("a consolidated broker T3
+    total cannot establish allocation") and Part 7 C ("flag unallocatable amounts").
+  - **Q10: yes, show T3 box 21 apart from dispositions, as line 17600 in the 2025 rule
+    pack** (2026 nil and refused, as with 13199/13200). Evidence: T4037 (2025) says slip
+    amounts are reported "on lines 17400 and 17600"; Schedule 3 assigns 17400 to T5,
+    T5013 and T4PS slips and 17600 to T3 slips (5000-S3, line text). Never added to ACB
+    (05 Part 7 C). With T5 dropped (Q9), only 17600 is needed.
+  - **Q12: approve buy/sell/skip only.** Richer kinds need pairing and description
+    parsing that a column map cannot express (§2.5).
 
 **Q5a (new). The sell side of Case A.** A US-listed security sold in a CAD account
 reports CAD proceeds net of the broker's spread. The research covered purchases. Apply
