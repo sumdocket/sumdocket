@@ -6,6 +6,7 @@ import (
 
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/fx"
 	"github.com/sumdocket/sumdocket/ledger"
 	"github.com/sumdocket/sumdocket/money"
 )
@@ -21,6 +22,12 @@ import (
 //   - 85.1(1) and 85.1(5): deemed disposed of at ACB, so no gain; the
 //     shares received cost that ACB (85.1(1)(a)).
 //   - 87(4): likewise, the shares of the new corporation cost the ACB.
+//   - 86(1): the boot costs its FMV (86(1)(a)); the shares cost the ACB less
+//     the boot, not below zero (86(1)(b)); proceeds are their cost plus the
+//     boot (86(1)(c)), so the gain is the boot in excess of the ACB.
+//
+// Foreign boot is translated on the effective date and acquires foreign
+// cash, as a foreign return of capital does (decisions 0033, 0034).
 //
 // With two or more classes received, the cost is split by their relative
 // FMV immediately after the exchange, or by the issuer's percentages.
@@ -45,6 +52,8 @@ func routeCode(r event.Route) cite.Code {
 		return cite.RolloverConversion
 	case event.Route87:
 		return cite.RolloverAmalgamation
+	case event.Route86:
+		return cite.RolloverReorganization
 	default: // 85.1, 85.1(5)
 		return cite.RolloverShareExchange
 	}
@@ -115,14 +124,35 @@ func (s *state) reorganization(it item, r event.Reorganization) error {
 	for _, k := range s.poolsOf(r.Security) {
 		p := s.pools[k]
 		units, acb := p.Units, p.ACB
+		var boot money.Amount
+		var tr *fx.Translation
+		if r.BootPerOld != nil {
+			foreign := r.BootPerOld.Mul(units)
+			boot = foreign
+			var err error
+			if tr, err = s.translate(it, r.Currency, r.Date, &boot); err != nil {
+				return err
+			}
+			if tr != nil {
+				if err := s.acquireCash(it, k.taxpayer, r.Currency, foreign, boot, tr, ""); err != nil {
+					return err
+				}
+			}
+		}
+		cost := acb.Sub(boot) // 86(1)(b)
+		if cost.Sign() < 0 {
+			cost = money.Amount{}
+		}
 		p.Units, p.ACB = money.Quantity{}, money.Amount{}
 		row := ledger.Row{
 			Seq: it.entry.Seq, Date: it.date, Event: string(event.KindReorganization),
-			UnitsOut: units, ACBDelta: money.Amount{}.Sub(acb), Status: ledger.Final,
-			Reasons: slices.Clone(codes), Note: r.Attest,
+			UnitsOut: units, ACBDelta: money.Amount{}.Sub(acb), FX: tr, Status: ledger.Final,
+			Reasons: append(slices.Clone(codes), fxReasons(tr)...), Note: r.Attest,
 		}
 		if r.Route != event.Route51 { // 51(1)(c): not a disposition
-			row.Disposition = &ledger.Disposition{Proceeds: acb, ACBAllocated: acb}
+			proceeds := cost.Add(boot) // 86(1)(c); ACB itself on the other routes
+			gain := proceeds.Sub(acb)
+			row.Disposition = &ledger.Disposition{Proceeds: proceeds, ACBAllocated: acb, GainLoss: gain, Allowed: gain}
 		}
 		s.appendRow(p, row)
 		for i, rc := range r.Receive {
@@ -130,7 +160,7 @@ func (s *state) reorganization(it item, r event.Reorganization) error {
 			if err != nil {
 				return err
 			}
-			cost, err := share(acb, w[i], total)
+			part, err := share(cost, w[i], total)
 			if err != nil {
 				return err
 			}
@@ -138,10 +168,10 @@ func (s *state) reorganization(it item, r event.Reorganization) error {
 				s.provisional[poolKey{k.taxpayer, rc.Security}] = true
 			}
 			np := s.pool(k.taxpayer, rc.Security)
-			np.Units, np.ACB = np.Units.Add(n), np.ACB.Add(cost)
+			np.Units, np.ACB = np.Units.Add(n), np.ACB.Add(part)
 			s.appendRow(np, ledger.Row{
 				Seq: it.entry.Seq, Date: it.date, Event: string(event.KindReorganization),
-				UnitsIn: n, ACBDelta: cost, UnitsAfter: np.Units, ACBAfter: np.ACB, Status: ledger.Final,
+				UnitsIn: n, ACBDelta: part, UnitsAfter: np.Units, ACBAfter: np.ACB, Status: ledger.Final,
 				Reasons: append(slices.Clone(codes), cite.PoolAdd),
 			})
 		}

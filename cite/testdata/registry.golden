@@ -117,8 +117,14 @@ R09.ROLLOVER.CONVERSION
 R09.ROLLOVER.FMV_ALLOCATION
   Cost of the shares received split among their classes by relative FMV immediately after the exchange (or the issuer's allocation percentages).
   - [statute] ITA 51(1)(c)-(d) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-51.html>
+  - [statute] ITA 86(1)(a)-(c) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-86.html>
   - [statute] ITA 87(4) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-87.html>
   - decision: docs/decisions/0046-corporate-action-events.md
+R09.ROLLOVER.REORGANIZATION
+  Reorganization of capital: the shares received cost the old ACB less the non-share consideration (not below zero); proceeds are that cost plus the non-share consideration, so a gain arises only where it exceeds the ACB.
+  - [statute] ITA 86(1)(a)-(c) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-86.html>
+  - decision: docs/decisions/0046-corporate-action-events.md
+  - decision: docs/decisions/0047-rollover-routes.md
 R09.ROLLOVER.SHARE_EXCHANGE
   Share-for-share exchange: the old shares are deemed disposed of at their ACB (no gain) and the shares received cost that ACB.
   - [statute] ITA 85.1(1)(a), 85.1(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.1.html>

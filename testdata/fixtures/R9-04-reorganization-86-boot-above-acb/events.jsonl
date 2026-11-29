@@ -1,0 +1,8 @@
+{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"S1","issuer":"Example Corp","class":"class A common","ticker":"EXA.A","currency":"CAD"}
+{"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"define_security","id":"S2","issuer":"Example Corp","class":"new common","ticker":"EXA","currency":"CAD"}
+{"kind":"classify","security":"S2","classification":"capital"}
+{"kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-03","quantity":"100","cost":"150","commission":"0","currency":"CAD"}
+{"kind":"reorganization","route":"86","security":"S1","date":"2025-06-02","currency":"CAD","receive":[{"security":"S2","units_per_old":"1"}],"boot_per_old":"2","attest":"Arrangement circular of 2025-04-22, section 5.1: all class A shares exchanged for new common shares and $2 cash each; section 86 applies; no benefit to a related person"}

@@ -118,6 +118,15 @@ func (s *state) trackHoldings(it item) error {
 			}
 		}
 	case event.Reorganization:
+		// Foreign boot goes to each account by the units it held, as for a
+		// return of capital (decision 0038).
+		if e.BootPerOld != nil && e.Currency != event.CAD && !s.ctx.isBusiness(e.Security) {
+			for k, q := range h.units {
+				if k.sec == e.Security && !q.IsZero() {
+					h.moveCash(it, cashAccountKey{k.tp, k.account, e.Currency}, e.BootPerOld.Mul(q))
+				}
+			}
+		}
 		return exchangeAccounts(h.units, e.Security, e.Receive)
 	case event.ReturnOfCapital:
 		// The cash goes to each account by the units it held on the record

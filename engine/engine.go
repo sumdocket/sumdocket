@@ -227,7 +227,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 func notYetApplied(e event.Event) error {
 	switch e := e.(type) {
 	case event.Reorganization:
-		if e.Route == event.Route86 || e.Route == event.RouteTaxable {
+		if e.Route == event.RouteTaxable {
 			return cite.ErrUnsupportedEvent.Newf("reorganization route %s is not applied by the engine yet", e.Route)
 		}
 	case event.ElectedTransfer, event.SpinOff, event.SpinOffElection, event.RolloverElectionOut:

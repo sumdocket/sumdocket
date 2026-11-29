@@ -25,6 +25,7 @@ const (
 	urlACBFX   = "https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-with-foreign-currency-transactions/"
 	urlITA51   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-51.html"
 	urlITA851  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.1.html"
+	urlITA86   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-86.html"
 	urlITA87   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-87.html"
 	urlFolio   = "https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html"
 )
@@ -62,51 +63,52 @@ const (
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
 const (
-	ClassCapital          Code = "R01.CLASS.CAPITAL"
-	ClassBusinessExcluded Code = "R01.CLASS.BUSINESS_EXCLUDED"
-	ACBAcquisitionCost    Code = "R02.ACB.ACQUISITION_COST"
-	GainDisposition       Code = "R02.GAIN.DISPOSITION"
-	PoolAdd               Code = "R03.POOL.ADD"
-	PoolAllocate          Code = "R03.POOL.ALLOCATE"
-	IdentityTickerChange  Code = "R03.IDENTITY.TICKER_CHANGE"
-	SLDenied              Code = "R04.SL.DENIED"
-	SLACBAdd              Code = "R04.SL.ACB_ADD"
-	SLPartial             Code = "R04.SL.PARTIAL"
-	SLRegisteredPermanent Code = "R04.SL.REGISTERED_PERMANENT"
-	SLProvisional         Code = "R04.SL.PROVISIONAL"
-	ROCReduce             Code = "R06.ROC.REDUCE"
-	ROCExcessGain         Code = "R06.ROC.EXCESS_GAIN"
-	ROCNegativeIncrease   Code = "R06.ROC.NEGATIVE_INCREASE"
-	SlipBox42Matches      Code = "R06.SLIP.BOX42_MATCHES"
-	SlipBox42Mismatch     Code = "R06.SLIP.BOX42_MISMATCH"
-	SlipUnallocatable     Code = "R06.SLIP.UNALLOCATABLE"
-	DistReinvested        Code = "R07.DIST.REINVESTED"
-	ACBOpeningAttested    Code = "R02.ACB.OPENING_ATTESTED"
-	SplitUnits            Code = "R08.SPLIT.UNITS_REPLACED"
-	RolloverConversion    Code = "R09.ROLLOVER.CONVERSION"
-	RolloverShareExchange Code = "R09.ROLLOVER.SHARE_EXCHANGE"
-	RolloverAmalgamation  Code = "R09.ROLLOVER.AMALGAMATION"
-	RolloverFMVAllocation Code = "R09.ROLLOVER.FMV_ALLOCATION"
-	FractionDisposed      Code = "R08.FRACTION.CASH_IN_LIEU"
-	FXTranslated          Code = "R11.FX.TRANSLATED"
-	FXPrecedingDay        Code = "R11.FX.PRECEDING_DAY"
-	FXROCDateLimitation   Code = "R11.FX.ROC_DATE_LIMITATION"
-	FXIntegrated          Code = "R11.FX.INTEGRATED_CONVERSION"
-	CashAcquired          Code = "R11.CASH.ACQUIRED"
-	CashDisposed          Code = "R11.CASH.DISPOSED"
-	CashActualCAD         Code = "R11.CASH.ACTUAL_CAD"
-	CashGain              Code = "R11.CASH.GAIN"
-	CashLoss              Code = "R11.CASH.LOSS"
-	CashRule4NotApplied   Code = "R11.CASH.RULE4_NOT_APPLIED"
-	CashTransfer          Code = "R11.CASH.TRANSFER"
-	CurrencyExclusion     Code = "R11.EXCLUSION.APPLIED"
-	T1135Required         Code = "R13.T1135.REQUIRED"
-	T1135NotRequired      Code = "R13.T1135.NOT_REQUIRED"
-	T1135PartBRequired    Code = "R13.T1135.PART_B_REQUIRED"
-	InclusionRate         Code = "R12.INCLUSION.RATE"
-	LossCarryover         Code = "R19.LOSS.CARRYOVER"
-	ReportDispositions    Code = "R20.REPORT.DISPOSITIONS"
-	ReportT3Gains         Code = "R20.REPORT.T3_CAPITAL_GAINS"
+	ClassCapital           Code = "R01.CLASS.CAPITAL"
+	ClassBusinessExcluded  Code = "R01.CLASS.BUSINESS_EXCLUDED"
+	ACBAcquisitionCost     Code = "R02.ACB.ACQUISITION_COST"
+	GainDisposition        Code = "R02.GAIN.DISPOSITION"
+	PoolAdd                Code = "R03.POOL.ADD"
+	PoolAllocate           Code = "R03.POOL.ALLOCATE"
+	IdentityTickerChange   Code = "R03.IDENTITY.TICKER_CHANGE"
+	SLDenied               Code = "R04.SL.DENIED"
+	SLACBAdd               Code = "R04.SL.ACB_ADD"
+	SLPartial              Code = "R04.SL.PARTIAL"
+	SLRegisteredPermanent  Code = "R04.SL.REGISTERED_PERMANENT"
+	SLProvisional          Code = "R04.SL.PROVISIONAL"
+	ROCReduce              Code = "R06.ROC.REDUCE"
+	ROCExcessGain          Code = "R06.ROC.EXCESS_GAIN"
+	ROCNegativeIncrease    Code = "R06.ROC.NEGATIVE_INCREASE"
+	SlipBox42Matches       Code = "R06.SLIP.BOX42_MATCHES"
+	SlipBox42Mismatch      Code = "R06.SLIP.BOX42_MISMATCH"
+	SlipUnallocatable      Code = "R06.SLIP.UNALLOCATABLE"
+	DistReinvested         Code = "R07.DIST.REINVESTED"
+	ACBOpeningAttested     Code = "R02.ACB.OPENING_ATTESTED"
+	SplitUnits             Code = "R08.SPLIT.UNITS_REPLACED"
+	RolloverConversion     Code = "R09.ROLLOVER.CONVERSION"
+	RolloverShareExchange  Code = "R09.ROLLOVER.SHARE_EXCHANGE"
+	RolloverAmalgamation   Code = "R09.ROLLOVER.AMALGAMATION"
+	RolloverReorganization Code = "R09.ROLLOVER.REORGANIZATION"
+	RolloverFMVAllocation  Code = "R09.ROLLOVER.FMV_ALLOCATION"
+	FractionDisposed       Code = "R08.FRACTION.CASH_IN_LIEU"
+	FXTranslated           Code = "R11.FX.TRANSLATED"
+	FXPrecedingDay         Code = "R11.FX.PRECEDING_DAY"
+	FXROCDateLimitation    Code = "R11.FX.ROC_DATE_LIMITATION"
+	FXIntegrated           Code = "R11.FX.INTEGRATED_CONVERSION"
+	CashAcquired           Code = "R11.CASH.ACQUIRED"
+	CashDisposed           Code = "R11.CASH.DISPOSED"
+	CashActualCAD          Code = "R11.CASH.ACTUAL_CAD"
+	CashGain               Code = "R11.CASH.GAIN"
+	CashLoss               Code = "R11.CASH.LOSS"
+	CashRule4NotApplied    Code = "R11.CASH.RULE4_NOT_APPLIED"
+	CashTransfer           Code = "R11.CASH.TRANSFER"
+	CurrencyExclusion      Code = "R11.EXCLUSION.APPLIED"
+	T1135Required          Code = "R13.T1135.REQUIRED"
+	T1135NotRequired       Code = "R13.T1135.NOT_REQUIRED"
+	T1135PartBRequired     Code = "R13.T1135.PART_B_REQUIRED"
+	InclusionRate          Code = "R12.INCLUSION.RATE"
+	LossCarryover          Code = "R19.LOSS.CARRYOVER"
+	ReportDispositions     Code = "R20.REPORT.DISPOSITIONS"
+	ReportT3Gains          Code = "R20.REPORT.T3_CAPITAL_GAINS"
 )
 
 var (
@@ -146,6 +148,7 @@ var (
 	citeITA51     = Citation{"ITA 51(1)(c)-(d)", urlITA51, Statute}
 	citeITA851    = Citation{"ITA 85.1(1)(a), 85.1(2)", urlITA851, Statute}
 	citeITA8515   = Citation{"ITA 85.1(5)-(6)", urlITA851, Statute}
+	citeITA861    = Citation{"ITA 86(1)(a)-(c)", urlITA86, Statute}
 	citeITA874    = Citation{"ITA 87(4)", urlITA87, Statute}
 	citeT1135QA   = Citation{"CRA Questions and answers about Form T1135", urlT1135QA, Administrative}
 )
@@ -291,9 +294,15 @@ var reasons = func() map[Code]Reason {
 			Decisions: []string{dec0046, dec0047},
 		},
 		{
+			Code:      RolloverReorganization,
+			Summary:   "Reorganization of capital: the shares received cost the old ACB less the non-share consideration (not below zero); proceeds are that cost plus the non-share consideration, so a gain arises only where it exceeds the ACB.",
+			Citations: []Citation{citeITA861},
+			Decisions: []string{dec0046, dec0047},
+		},
+		{
 			Code:      RolloverFMVAllocation,
 			Summary:   "Cost of the shares received split among their classes by relative FMV immediately after the exchange (or the issuer's allocation percentages).",
-			Citations: []Citation{citeITA51, citeITA874},
+			Citations: []Citation{citeITA51, citeITA861, citeITA874},
 			Decisions: []string{dec0046},
 		},
 		{

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/sumdocket/sumdocket/cite"
@@ -222,10 +223,72 @@ func TestReceivedSharesAreAcquisitions(t *testing.T) {
 	wantPool(t, s2, "10", "300") // $100 rolled over plus the $200 denied loss
 }
 
+func boot86(acb, receive, boot string) string {
+	return defs + newSecurities + trade("buy", "2025-02-03", "100", acb) +
+		`{"kind":"reorganization","route":"86","security":"S1","date":"2025-06-02","currency":"CAD","receive":` + receive +
+		`,"boot_per_old":"` + boot + `","attest":"circular"}` + "\n"
+}
+
+// 05-ex 9C and ITA 86(1): the boot is taken off the ACB first; the new
+// shares cost what remains (never below zero); proceeds are their cost
+// plus the boot, so a gain arises only when the boot exceeds the ACB.
+func TestRoute86Reorganization(t *testing.T) {
+	cases := []struct {
+		name, acb, receive, boot string
+		costs                    map[event.SecurityID]string
+		proceeds, gain           string
+	}{
+		{"05-ex 9C", "1000", `[{"security":"S2","units_per_old":"1"}]`, "2", map[event.SecurityID]string{"S2": "800"}, "1000", "0"},
+		{"boot above ACB", "150", `[{"security":"S2","units_per_old":"1"}]`, "2", map[event.SecurityID]string{"S2": "0"}, "200", "50"},
+		{"two classes", "1000", `[{"security":"S2","units_per_old":"1","fmv_per_unit":"6"},{"security":"S3","units_per_old":"1","fmv_per_unit":"2"}]`, "2",
+			map[event.SecurityID]string{"S2": "600", "S3": "200"}, "1000", "0"},
+	}
+	for _, c := range cases {
+		res := computeOK(t, boot86(c.acb, c.receive, c.boot))
+		for sec, cost := range c.costs {
+			wantPool(t, poolOf(t, res, "T1", sec), "100", cost)
+		}
+		old := lastRow(poolOf(t, res, "T1", "S1"))
+		d := old.Disposition
+		if d == nil || d.Proceeds.Exact() != c.proceeds || d.ACBAllocated.Exact() != c.acb || d.GainLoss.Exact() != c.gain || d.Allowed.Exact() != c.gain {
+			t.Errorf("%s: disposition = %+v", c.name, d)
+		}
+		if old.Reasons[1] != cite.RolloverReorganization {
+			t.Errorf("%s: reasons = %v", c.name, old.Reasons)
+		}
+	}
+}
+
+// Foreign boot is translated on the effective date and acquires foreign
+// cash; FMVs are only ratios and need no rate.
+func TestRoute86ForeignBoot(t *testing.T) {
+	in := defs + newSecurities + trade("buy", "2025-02-03", "100", "1000") +
+		`{"kind":"reorganization","route":"86","security":"S1","date":"2025-06-02","currency":"USD","receive":[{"security":"S2","units_per_old":"1","fmv_per_unit":"6"},{"security":"S3","units_per_old":"1","fmv_per_unit":"2"}],"boot_per_old":"1","attest":"circular"}
+`
+	s, res, err := compute(load(t, in), dt(t, "2025-12-31"), usdRates(t, "2025-06-02=1.4"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPool(t, poolOf(t, res, "T1", "S2"), "100", "645") // (1000 - 140) x 3/4
+	wantPool(t, poolOf(t, res, "T1", "S3"), "100", "215")
+	old := lastRow(poolOf(t, res, "T1", "S1"))
+	if old.FX == nil || old.Disposition.Proceeds.Exact() != "1000" || !slices.Contains(old.Reasons, cite.FXTranslated) {
+		t.Errorf("old row = %+v", old)
+	}
+	cash := cashPool(t, res, "USD")
+	if cash.Units.Exact() != "100" || cash.ACB.Exact() != "140" {
+		t.Errorf("USD cash = %s / %s, want 100 / 140", cash.Units, cash.ACB)
+	}
+	if got := s.held.cash[cashAccountKey{"T1", "A1", "USD"}]; got.Exact() != "100" {
+		t.Errorf("USD held in A1 = %s, want 100", got)
+	}
+}
+
 // Until the engine applies a corporate-action kind it refuses the journal
 // rather than ignoring the event.
 func TestCorporateActionsNotYetAppliedAreRefused(t *testing.T) {
 	in := defs + newSecurities + trade("buy", "2025-02-03", "100", "1000") +
-		reorgLine("86", `[{"security":"S2","units_per_old":"1"}]`)
-	computeErr(t, "route 86", in, cite.ErrUnsupportedEvent)
+		`{"kind":"spin_off","security":"S1","date":"2025-07-01","currency":"CAD","receive":{"security":"S2","units_per_old":"1","fmv_per_unit":"1"},"original_fmv_per_unit":"9","attest":"x"}
+`
+	computeErr(t, "spin-off", in, cite.ErrUnsupportedEvent)
 }
