@@ -1,0 +1,56 @@
+name: Release
+
+# Pushing a version tag builds a draft release (docs/plan/release.md §3,
+# docs/releasing.md). The maintainer reviews the draft and publishes it.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write          # create the draft release
+      id-token: write          # sign the attestations
+      attestations: write      # store them
+      artifact-metadata: write # record the attested artifacts
+    env:
+      TAG: ${{ github.ref_name }}
+      GOTOOLCHAIN: local # never switch away from the pinned toolchain
+    steps:
+      # Full history and tags: go build stamps the version from the local tag.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Exactly the version on go.mod's go line, so builds are reproducible.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check the tag
+        run: |
+          [[ $(git cat-file -t "refs/tags/$TAG") == tag ]] || { echo "$TAG is not an annotated tag"; exit 1; }
+          git merge-base --is-ancestor HEAD origin/master || { echo "$TAG is not on master"; exit 1; }
+      - name: Test
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Build
+        run: .github/scripts/release-build.sh "$TAG" dist
+      - name: Attest
+        uses: actions/attest@v4
+        with:
+          subject-path: 'dist/sumdocket_*'
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=()
+          [[ $TAG == *-rc.* ]] && pre=(--prerelease)
+          gh release create "$TAG" --draft --verify-tag "${pre[@]}" \
+            --title "$TAG" --notes-file dist/notes.md \
+            dist/sumdocket_* dist/SHA256SUMS
