@@ -59,3 +59,10 @@ The first release, planned as v0.1.0.
   86.1 eligibility (attested, not checked), loss-producing section 85 transfers
   (refused), substituted property in superficial-loss windows (refused), and the 2026
   Schedule 3 lines (waiting for CRA's 2026 guide).
+
+## [0.1.0-rc.2] - 2026-11-29
+
+Release candidate for v0.1.0, to check the release workflow end to end: six archives,
+`SHA256SUMS`, attestations, and the version embedded in each binary. It contains
+everything listed under [Unreleased] above. (`v0.1.0-rc.1` was tagged by hand and its
+build stopped at the version check, so it has no release.)
