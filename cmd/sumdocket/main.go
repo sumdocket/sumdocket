@@ -9,6 +9,7 @@
 //	sumdocket rates fetch [-out FILE]           download Bank of Canada exchange rates
 //	sumdocket import -format questrade|wealthsimple|mapped [-schema FILE] -map FILE -out FILE <export>
 //	                                            propose events from a broker export, for review
+//	sumdocket version                           print the version, commit and rule packs
 //
 // It never reads the clock: the as-of date is always given explicitly
 // (decision 0004). Only "rates fetch" uses the network (decision 0039).
@@ -43,7 +44,8 @@ const usage = `usage:
   sumdocket ledger -as-of YYYY-MM-DD [-rates FILE]... <db>
   sumdocket year -as-of YYYY-MM-DD -taxpayer ID -year YYYY [-rates FILE]... [-schedule3] <db>
   sumdocket rates fetch [-out FILE]
-  sumdocket import -format questrade|wealthsimple|mapped [-schema FILE] -map FILE -out FILE <export>`
+  sumdocket import -format questrade|wealthsimple|mapped [-schema FILE] -map FILE -out FILE <export>
+  sumdocket version`
 
 // errUsage marks errors that should print the usage text and exit 2.
 var errUsage = errors.New("invalid arguments")
@@ -69,6 +71,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = ratesCmd(args[1:], stdout)
 	case args[0] == "import":
 		err = importCmd(args[1:], stdout)
+	case args[0] == "version":
+		err = versionCmd(args[1:], stdout)
 	default:
 		err = fmt.Errorf("%w: unknown command %q", errUsage, args[0])
 	}
