@@ -2,6 +2,7 @@ package eventfile
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -323,4 +324,45 @@ func readFileF(f *testing.F, name string) []byte {
 		f.Fatal(err)
 	}
 	return b
+}
+
+// Mutating any key of a corporate-action line is either refused or still
+// decodes to a valid event: dropping a required key, replacing a value by
+// null, a number or an empty string never slips through as something else.
+func TestCorporateActionMutations(t *testing.T) {
+	lines := strings.Split(strings.TrimSpace(string(readFile(t, "all_kinds.jsonl"))), "\n")
+	optional := map[string]bool{"boot_per_old": true, "boot": true}
+	for _, line := range lines[25:] {
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(line), &obj); err != nil {
+			t.Fatal(err)
+		}
+		for key := range obj {
+			if key == "kind" {
+				continue
+			}
+			for name, val := range map[string]string{"dropped": "", "null": "null", "number": "1.5", "empty": `""`, "object": `{}`, "array": `[]`} {
+				mutated := map[string]json.RawMessage{}
+				for k, v := range obj {
+					mutated[k] = v
+				}
+				if name == "dropped" {
+					delete(mutated, key)
+				} else {
+					mutated[key] = json.RawMessage(val)
+				}
+				b, _ := json.Marshal(mutated)
+				_, err := ReadAll(bytes.NewReader(b))
+				if name == "dropped" && optional[key] {
+					if err != nil {
+						t.Errorf("%s without optional %s: %v", obj["kind"], key, err)
+					}
+					continue
+				}
+				if !cite.IsCode(err, cite.ErrInvalidEvent) {
+					t.Errorf("%s with %s %s: err = %v, want %s", obj["kind"], key, name, err, cite.ErrInvalidEvent)
+				}
+			}
+		}
+	}
 }

@@ -1,8 +1,19 @@
 # Sumdocket v0.1 slice C — Corporate reorganizations: Task Breakdown
 
-Status: **approved with amendments** (PR #9 review, 2026-11-29). The answers and the
-review's amendments are in §7.0; they are recorded as decisions 0046 onward before any
-code. Where this plan and a decision record disagree, the record wins.
+Status: **implemented** (tasks C1–C9 on PR #9), after approval with amendments (PR #9
+review, 2026-11-29). The answers and the review's amendments are in §7.0 and decisions
+0046–0049. Where this plan and a decision record disagree, the record wins. Differences
+found while building, all recorded in the decisions:
+
+- `elected_transfer` names the account only (its owner is the taxpayer) and is entered in
+  CAD (0048 point 5).
+- A loss sale whose window contains a reacquisition later replaced by a corporate action
+  is refused (`E.R04.SUBSTITUTED_PROPERTY`): rule 4 tests the substituted property, which
+  is not traced (0047 point 4). One declaration serves every taxpayer with a loss on a
+  taxable exchange.
+- FMVs, when given, must be greater than zero. R9-07 uses an ACB of $400 so that the boot
+  floor, not (c.1), sets the amount. Fixtures R9-18 (taxable exchange) and R9-19
+  (election-out) were added.
 
 Scope (decision 0019; 04 §4 and §12; v0.1-remainder §2): 05 rule 9 (the five rollover
 routes: ITA 51, 85.1, 86, 87, 85) and rule 10 (foreign spin-offs, ITA 86.1). This is the

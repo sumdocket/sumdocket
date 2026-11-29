@@ -15,7 +15,7 @@ Every number traced. Every rule cited. Nothing guessed.
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-lightgrey)
 ![Data](https://img.shields.io/badge/your%20data-local%20only-2ea44f)
 
-**Status: pre-release.** Rules 1–4, return of capital, reinvested distributions, splits, the loss ledger, the year summary and the 2025 Schedule 3 export are implemented and tested. Foreign currency, rollovers and broker importers are next. Not ready for real filings yet.
+**Status: pre-release.** Rules 1–4, return of capital, reinvested distributions, splits, corporate rollovers and spin-offs, foreign currency, the T1135 flag, T3 slips, the loss ledger, the year summary, the 2025 Schedule 3 export and the broker importers are implemented and tested. Not ready for real filings yet.
 
 </div>
 
@@ -82,7 +82,9 @@ Each row lists the sources its reason codes cite; the full registry, with links,
 | Foreign security traded in CAD (broker conversion): the CAD paid or received, pending tax-specialist confirmation | ITA 261(1); CRA Folio S5-F4-C1 paras 1.4-1.6; CRA T4037; AdjustedCostBase.ca (commentary) | ✅ slice E |
 | T3 slips: box 42 checked against return-of-capital events, box 21 on its own Schedule 3 line | ITA 53(2)(h)(i.1); CRA "Tax treatment of mutual funds"; ITA 40(1), 230; CRA T4037 | ✅ slice E |
 | Broker importers (Questrade, Wealthsimple, any CSV via a schema) | - (they propose events; the rules above compute) | ✅ slice E |
-| Corporate rollovers & spin-offs | ITA 51, 85, 85.1, 86, 86.1, 87 | 📅 slice C |
+| Conversions, share exchanges, reorganizations and amalgamations at ACB, split by relative FMV; taxable exchanges; the 85.1 election-out | ITA 51(1), 85.1(1)–(2), (5)–(6), 86(1), 87(4), 40(1); CRA T4037 | ✅ slice C |
+| Transfers to a corporation under an 85(1) election: the elected amount within its limits, costs under (f)–(h); losses refused | ITA 85(1)(a)–(c.1), (e.3), (f)–(h) | ✅ slice C |
+| Foreign spin-offs: 86.1 with the taxpayer's election, otherwise FMV cost and a dividend in kind | ITA 86.1(1)–(3), 52(2) | ✅ slice C |
 
 ## 🚀 Quick start
 
