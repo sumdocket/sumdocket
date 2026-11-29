@@ -237,7 +237,7 @@ func TestOutOfScopeKindRejected(t *testing.T) {
 
 type fakeEvent struct{ event.Sourced }
 
-func (fakeEvent) Kind() event.Kind { return "spin_off" }
+func (fakeEvent) Kind() event.Kind { return "option_buy" }
 func (fakeEvent) Validate() error  { return nil }
 
 func TestEntriesAreCopies(t *testing.T) {

@@ -23,3 +23,9 @@
 {"kind":"foreign_cash_transfer","from_account":"A1","to_account":"A2","date":"2025-05-01","currency":"USD","amount":"500"}
 {"kind":"opening_foreign_cash","account":"A2","date":"2024-12-31","currency":"USD","amount":"2000","acb":"2650","attestation":"2024 statements; CAD cost recomputed from conversion confirmations"}
 {"kind":"t3_slip","taxpayer":"T1","year":2025,"issuer":"Example Income Trust","security":"S1","box_42":"-1.5","box_21":"40"}
+{"kind":"reorganization","route":"86","security":"S1","date":"2025-06-02","currency":"CAD","receive":[{"security":"S2","units_per_old":"1","fmv_per_unit":"40"},{"security":"S3","units_per_old":"0.5","fmv_per_unit":"20"}],"boot_per_old":"2","attest":"Information circular of 2025-04-15, section 4.2"}
+{"kind":"reorganization","route":"87","security":"S1","date":"2025-06-03","currency":"CAD","receive":[{"security":"S2","units_per_old":"1","allocation_percent":"62.5"},{"security":"S3","units_per_old":"1","allocation_percent":"37.5"}],"attest":"Amalgamation notice: 62.5% / 37.5% ACB allocation"}
+{"kind":"elected_transfer","account":"A1","security":"S1","date":"2025-06-02","units":"100","currency":"CAD","fmv":"1600","elected_amount":"1000","receive":[{"security":"S9","units":"100","fmv":"1300","type":"common"}],"boot":"300","attest":"T2057 filed jointly 2025-09-30"}
+{"kind":"spin_off","security":"S1","date":"2025-07-01","currency":"USD","receive":{"security":"S4","units_per_old":"0.25","fmv_per_unit":"30"},"original_fmv_per_unit":"120","attest":"Form 8937 and the 86.1 information filing"}
+{"kind":"spin_off_election","taxpayer":"T1","spin_off":29,"year":2025}
+{"kind":"rollover_election_out","taxpayer":"T1","reorganization":26}

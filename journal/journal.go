@@ -50,6 +50,14 @@ type Journal struct {
 	securities map[event.SecurityID]event.Seq
 	spouse     map[event.TaxpayerID]event.TaxpayerID
 	declared   map[event.Seq]event.Seq // sale seq -> declaration seq
+	elections  map[election]event.Seq  // one election per taxpayer per event
+}
+
+// election identifies a taxpayer's election on a corporate action.
+type election struct {
+	kind   event.Kind
+	target event.Seq
+	tp     event.TaxpayerID
 }
 
 // New returns an empty journal.
@@ -63,6 +71,7 @@ func New() *Journal {
 		securities: map[event.SecurityID]event.Seq{},
 		spouse:     map[event.TaxpayerID]event.TaxpayerID{},
 		declared:   map[event.Seq]event.Seq{},
+		elections:  map[election]event.Seq{},
 	}
 }
 
@@ -201,6 +210,48 @@ func (j *Journal) check(e event.Event) ([]event.Seq, error) {
 				e.FromAccount, a, e.ToAccount, b)
 		}
 		return append(from, to...), nil
+	case event.Reorganization:
+		secs := []event.SecurityID{e.Security}
+		for _, r := range e.Receive {
+			secs = append(secs, r.Security)
+		}
+		return j.securityRefs(secs)
+	case event.SpinOff:
+		return j.securityRefs([]event.SecurityID{e.Security, e.Receive.Security})
+	case event.ElectedTransfer:
+		refs, err := j.accountRef(e.Account)
+		if err != nil {
+			return nil, err
+		}
+		secs := []event.SecurityID{e.Security}
+		for _, r := range e.Receive {
+			secs = append(secs, r.Security)
+		}
+		s, err := j.securityRefs(secs)
+		return append(refs, s...), err
+	case event.SpinOffElection:
+		target, err := j.electionRefs(e.Kind(), e.Taxpayer, e.SpinOff)
+		if err != nil {
+			return nil, err
+		}
+		so, ok := j.entries[target[1]-1].Event.(event.SpinOff)
+		if !ok {
+			return nil, cite.ErrBadReference.Newf("spin_off_election: seq %d is not a spin_off", e.SpinOff)
+		}
+		if e.Year < so.Date.Year() {
+			return nil, cite.ErrInvalidEvent.Newf("spin_off_election: year %d is before the spin-off (%s); the election is filed with that year's return or a later one", e.Year, so.Date)
+		}
+		return target, nil
+	case event.RolloverElectionOut:
+		target, err := j.electionRefs(e.Kind(), e.Taxpayer, e.Reorganization)
+		if err != nil {
+			return nil, err
+		}
+		r, ok := j.entries[target[1]-1].Event.(event.Reorganization)
+		if !ok || (r.Route != event.Route851 && r.Route != event.Route8515) {
+			return nil, cite.ErrBadReference.Newf("rollover_election_out: seq %d is not a reorganization under route 85.1 or 85.1(5)", e.Reorganization)
+		}
+		return target, nil
 	case event.RegisteredRepurchaseDeclaration:
 		target, ok := j.Get(e.Sale)
 		if !ok || j.reversed[e.Sale] {
@@ -239,6 +290,35 @@ func (j *Journal) security(id event.SecurityID) (event.Seq, error) {
 		return 0, cite.ErrUnknownSecurity.Newf("security %s not defined earlier in the journal", id)
 	}
 	return s, nil
+}
+
+func (j *Journal) securityRefs(ids []event.SecurityID) ([]event.Seq, error) {
+	var refs []event.Seq
+	for _, id := range ids {
+		s, err := j.security(id)
+		if err != nil {
+			return nil, err
+		}
+		refs = append(refs, s)
+	}
+	return refs, nil
+}
+
+// electionRefs checks that taxpayer tp is defined, target is an active
+// event, and tp has no active election of kind k on it. It returns the
+// taxpayer's and the target's seqs.
+func (j *Journal) electionRefs(k event.Kind, tp event.TaxpayerID, target event.Seq) ([]event.Seq, error) {
+	t, ok := j.taxpayers[tp]
+	if !ok {
+		return nil, cite.ErrBadReference.Newf("%s: taxpayer %s not defined earlier in the journal", k, tp)
+	}
+	if _, ok := j.Get(target); !ok || j.reversed[target] {
+		return nil, cite.ErrBadReference.Newf("%s: seq %d does not exist or is reversed", k, target)
+	}
+	if s, dup := j.elections[election{k, target, tp}]; dup {
+		return nil, cite.ErrInvalidEvent.Newf("%s: taxpayer %s already made this election on seq %d (seq %d); reverse it first", k, tp, target, s)
+	}
+	return []event.Seq{t, target}, nil
 }
 
 func (j *Journal) tradeRefs(acct event.AccountID, sec event.SecurityID) ([]event.Seq, error) {
@@ -287,6 +367,10 @@ func (j *Journal) apply(seq event.Seq, e event.Event, refs []event.Seq) {
 		j.securities[e.ID] = seq
 	case event.RegisteredRepurchaseDeclaration:
 		j.declared[e.Sale] = seq
+	case event.SpinOffElection:
+		j.elections[election{e.Kind(), e.SpinOff, e.Taxpayer}] = seq
+	case event.RolloverElectionOut:
+		j.elections[election{e.Kind(), e.Reorganization, e.Taxpayer}] = seq
 	case event.Reversal:
 		j.unapply(e.Target)
 	}
@@ -313,6 +397,10 @@ func (j *Journal) unapply(target event.Seq) {
 		delete(j.securities, e.ID)
 	case event.RegisteredRepurchaseDeclaration:
 		delete(j.declared, e.Sale)
+	case event.SpinOffElection:
+		delete(j.elections, election{e.Kind(), e.SpinOff, e.Taxpayer})
+	case event.RolloverElectionOut:
+		delete(j.elections, election{e.Kind(), e.Reorganization, e.Taxpayer})
 	}
 }
 

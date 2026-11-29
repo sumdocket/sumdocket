@@ -182,6 +182,9 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		rocApplied:  map[rocKey]money.Amount{},
 	}
 	for _, e := range sorted {
+		if err := notYetApplied(e.Event); err != nil {
+			return nil, err
+		}
 		if t, ok := tradeOf(e.Event); ok {
 			s.traded[t.Security] = true
 		}
@@ -213,6 +216,17 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// notYetApplied refuses the slice C kinds the engine does not apply yet,
+// so a journal using them gets no result rather than one that silently
+// ignores them.
+func notYetApplied(e event.Event) error {
+	switch e.(type) {
+	case event.Reorganization, event.ElectedTransfer, event.SpinOff, event.SpinOffElection, event.RolloverElectionOut:
+		return cite.ErrUnsupportedEvent.Newf("event kind %q is not applied by the engine yet", e.Kind())
+	}
+	return nil
 }
 
 func isOpening(e event.Event) bool {

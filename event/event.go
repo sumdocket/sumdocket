@@ -46,6 +46,11 @@ const (
 	KindForeignCashTransfer             Kind = "foreign_cash_transfer"
 	KindOpeningForeignCash              Kind = "opening_foreign_cash"
 	KindT3Slip                          Kind = "t3_slip"
+	KindReorganization                  Kind = "reorganization"
+	KindElectedTransfer                 Kind = "elected_transfer"
+	KindSpinOff                         Kind = "spin_off"
+	KindSpinOffElection                 Kind = "spin_off_election"
+	KindRolloverElectionOut             Kind = "rollover_election_out"
 )
 
 var kinds = []Kind{
@@ -54,6 +59,7 @@ var kinds = []Kind{
 	KindReturnOfCapital, KindReinvestedDistribution, KindSplit, KindFractionalCash,
 	KindOpeningPool, KindOpeningLossBalance, KindFXConversion, KindForeignCashReceipt,
 	KindForeignCashPayment, KindForeignCashTransfer, KindOpeningForeignCash, KindT3Slip,
+	KindReorganization, KindElectedTransfer, KindSpinOff, KindSpinOffElection, KindRolloverElectionOut,
 }
 
 // Kinds returns the supported event kinds in canonical order.
@@ -178,6 +184,21 @@ func WithSource(e Event, s Source) Event {
 		e.Source = s
 		return e
 	case T3Slip:
+		e.Source = s
+		return e
+	case Reorganization:
+		e.Source = s
+		return e
+	case ElectedTransfer:
+		e.Source = s
+		return e
+	case SpinOff:
+		e.Source = s
+		return e
+	case SpinOffElection:
+		e.Source = s
+		return e
+	case RolloverElectionOut:
 		e.Source = s
 		return e
 	default:
