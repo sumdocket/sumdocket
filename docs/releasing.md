@@ -12,7 +12,7 @@ For each version `vX.Y.Z`, the GitHub release has:
   `darwin` and `windows` on `amd64` and `arm64`, each holding the binary, `LICENSE` and
   `README.md`;
 - `SHA256SUMS`, the SHA-256 of every archive, headed by the Go toolchain that built them;
-- a build provenance attestation for every archive;
+- a build provenance attestation for every archive and for `SHA256SUMS`;
 - the release notes: that version's section of [CHANGELOG.md](../CHANGELOG.md).
 
 The same version can be installed from source with

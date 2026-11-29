@@ -46,7 +46,7 @@ for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 wi
 		go build -trimpath -o "$dir/$bin" ./cmd/sumdocket
 
 	info=$(go version -m "$dir/$bin")
-	grep -qxP "\tmod\t$module\t\Q$tag\E\t*" <<<"$info" || fail "$name reports a version other than $tag:"$'\n'"$info"
+	grep -qxP "\tmod\t\Q$module\E\t\Q$tag\E\t*" <<<"$info" || fail "$name reports a version other than $tag:"$'\n'"$info"
 	grep -qxP '\tbuild\tvcs.modified=false' <<<"$info" || fail "$name was built from a modified tree"
 
 	cp LICENSE README.md "$dir/"
