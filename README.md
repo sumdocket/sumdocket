@@ -146,8 +146,9 @@ Issues and pull requests are welcome. Engine changes need exact arithmetic, a ci
 for every number, a refusal rather than a guess, and a golden fixture for every rule.
 
 Every commit must be signed off under the [Developer Certificate of
-Origin](https://developercertificate.org/), certifying that you have the right to
-submit it: use `git commit -s`.
+Origin](https://developercertificate.org/) (`git commit -s`), and first-time contributors
+sign the [Contributor License Agreement](CLA.md) once. Details are in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
