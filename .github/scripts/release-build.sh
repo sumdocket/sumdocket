@@ -14,6 +14,9 @@ set -euo pipefail
 tag=${1:?usage: release-build.sh vX.Y.Z OUTDIR}
 out=${2:?usage: release-build.sh vX.Y.Z OUTDIR}
 module=github.com/sumdocket/sumdocket
+# zip stores file times in local time; pin it so a rebuild matches from any
+# timezone.
+export TZ=UTC
 
 fail() { echo "release-build: $*" >&2; exit 1; }
 
