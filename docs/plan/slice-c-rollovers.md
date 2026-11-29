@@ -1,8 +1,8 @@
 # Sumdocket v0.1 slice C — Corporate reorganizations: Task Breakdown
 
-Status: **draft for review.** Nothing in §5 is built until the questions in §7 are
-answered and recorded as decisions (0046 onward). Every question carries a researched
-recommendation, so "approve all" is a complete answer.
+Status: **approved with amendments** (PR #9 review, 2026-11-29). The answers and the
+review's amendments are in §7.0; they are recorded as decisions 0046 onward before any
+code. Where this plan and a decision record disagree, the record wins.
 
 Scope (decision 0019; 04 §4 and §12; v0.1-remainder §2): 05 rule 9 (the five rollover
 routes: ITA 51, 85.1, 86, 87, 85) and rule 10 (foreign spin-offs, ITA 86.1). This is the
@@ -33,8 +33,32 @@ choice, §7 asks.
 | **85.1(5) foreign share-for-share** (rule 9B) | Same pattern between **non-Canadian** corporations, with 85.1(6)'s conditions (arm's length, no control, shares-only consideration). 05: "a US tax-free label is insufficient." | Same as 85.1(1), including the election-out. |
 | **86 capital reorganization** (rule 9C) | In a reorganization of capital, the holder disposes of **all** shares of a class it owns and receives property that **includes** other shares of the **same** corporation (86(1)). Not where 85(1)/(2) applies (86(3)). | Non-share consideration ("boot") costs its FMV (86(1)(a)). New shares cost (old ACB − boot FMV), allocated by relative FMV among new classes (86(1)(b)); never below zero. Proceeds = cost of new shares + boot (86(1)(c)), so a gain arises only when boot exceeds ACB. |
 | **87(4) amalgamation** (rule 9D) | Shares of a predecessor held as capital property; **only** shares of the new corporation received (87(4)). | Disposed of at ACB; new shares' total cost = old ACB, allocated by relative FMV of the new classes. |
-| **85 elected transfer** (rule 9E) | Eligible property (a capital-property share qualifies, 85(1.1)(a)) transferred to a taxable Canadian corporation for consideration **including** its shares, with a **joint** election in prescribed form, filed by the deadline in 85(6). 05: "Do not assume the issuer filed the shareholder's election." | Proceeds = elected amount (85(1)(a)), clamped: not below boot FMV (b); not above the property's FMV (c); not below the lesser of FMV and cost amount (c.1). Boot costs the lesser of its FMV and a pro-rata share of the property's FMV (f); preferred shares the lesser of their FMV and a pro-rata share of (proceeds − boot) (g); common shares the rest, pro rata (h). |
+| **85 elected transfer** (rule 9E) | Eligible property (a capital-property share qualifies, 85(1.1)(a)) transferred to a taxable Canadian corporation for consideration **including** its shares, with a **joint** election in prescribed form, filed by the deadline in 85(6). 05: "Do not assume the issuer filed the shareholder's election." | Proceeds = elected amount (85(1)(a)), adjusted in the statute's order (§1.1). Boot costs the lesser of its FMV and a pro-rata share of the property's FMV (f); preferred shares the lesser of their FMV and a pro-rata share of (proceeds − boot) (g); common shares the rest, pro rata (h). |
 | **86.1 foreign spin-off** (rule 10) | Distribution on **all** the holder's common shares, solely of common shares the distributor owned; both corporations US-resident (or a prescribed treaty country) and never Canadian-resident; widely held and traded; tax-free to US holders; the distributor filed information with CRA within six months; **and the taxpayer files a written election with the return** (86.1(2)). | Not income (86.1(1)). Original shares' cost reduced by A × B/C (A = their cost, B = spin-off FMV, C = original + spin-off FMV, both immediately after); spin-off shares cost the amount of the reduction (86.1(3)). |
+
+### 1.1 Route 85: the order of the elected-amount rules
+
+85(1)(b) is expressly "subject to paragraph (c)", and 85(1)(e.3) resolves (c.1) against
+(b) by taking the greater. So, for capital property:
+
+1. **Ceiling (c):** an elected amount above the property's FMV becomes that FMV.
+2. **Floor (c.1):** an elected amount below the lesser of FMV and cost amount becomes that
+   lesser amount.
+3. **Boot floor (b):** an elected amount below the boot's FMV becomes the boot's FMV,
+   **subject to (c)**: it never exceeds the property's FMV.
+4. **(e.3):** when (c.1) and (b) both apply, the elected amount is the greater of the two.
+
+The engine applies them in that order and shows every adjustment on the row (fixtures
+R9-15, R9-16).
+
+### 1.2 FMV timing
+
+Each FMV input is taken at the moment its section names: received shares' FMV
+"immediately after" the exchange (51(1)(d), 86(1)(b), 87(4)), the spin-off and original
+shares' FMV "immediately after the distribution" (86.1(3)), and, for route 85, the
+transferred property's and the boot's FMV "at the time of the disposition" while
+preferred and common shares' FMV is "immediately after the disposition" (85(1)(c),
+(f)–(h)). The event-file spec documents this for every FMV field.
 
 Benefit rules: 51(2), 86(2), 87(4) and 85(1)(e.2) change the result when part of the
 value is "a benefit that the taxpayer desired to have conferred on a person related to
@@ -181,6 +205,9 @@ Each task: tests first, gofmt, lint, CI green on all three OSes, self-review, on
 | R9-09 | synth (85(1)(g)–(h)) | Preferred and common received | Preferred at lesser of FMV and pro-rata share; common gets the rest |
 | R9-10 | synth | Two taxpayers and two accounts hold the old security | Each pool rolled; units per account (T1135) |
 | R9-11..14 | synth | Missing FMV with two classes; boot on 85.1; empty `attest`; undefined new security | Refused, each with its code |
+| R9-15 | synth (85(1)(c.1), (b), (e.3)) | ACB and cost amount $500, FMV $1,600, elected $400, boot $700 | (c.1) gives $500, (b) gives $700, (e.3) takes **$700**; gain **$200**; both adjustments shown |
+| R9-16 | synth (85(1)(b) subject to (c)) | FMV $1,600, elected $1,000, boot $2,000 | Boot floor capped by the ceiling: **$1,600** |
+| R9-17 | synth (Q11 amendment) | FMV $800 below ACB $1,000, elected $800 | Refused: a loss-producing 85 election (known limitation) |
 | R10-01 | 05-ex 10 | Old ACB $1,000; FMVs after: parent $800, spun $200; elected | **$800 / $200**; no income |
 | R10-02 | synth | Same, no election | Per Q8 |
 | R10-03 | synth | USD FMVs | Ratio only: same split; no translation needed |
@@ -188,6 +215,34 @@ Each task: tests first, gofmt, lint, CI green on all three OSes, self-review, on
 ---
 
 ## 7. Questions
+
+### 7.0 Answers (PR #9 review, "approve all with these edits")
+
+All twelve recommendations are approved, with these amendments and additions:
+
+- **Q3:** the FMV requirements are statutory (87(4)(b), 86(1)(b), 86.1(3)); the event
+  input spec states each FMV's timing (§1.2).
+- **Q4:** shares-only consideration is the statute's condition for 51, 85.1 and 87(4),
+  not only policy.
+- **Q6:** an election-out means 85.1 does not apply at all: an ordinary disposition at
+  the FMV of the shares received.
+- **Q8:** confirmed. 86.1(1)(b) keeps eligible distributions out of 52(2), so without
+  the election the spin-off shares cost their FMV under 52(2). **Scope note:** slice C
+  implements only 52(2) for a non-elected or ineligible spin-off; 52(3) stock dividends
+  and the corporate-class reinvested distributions that 0020 point 7 left out remain out
+  of scope.
+- **Q11 (amended):** route 85 can realize a loss. With FMV below ACB the (c.1) floor pins
+  the elected amount at FMV, and the engine cannot see the transferee to run the
+  40(2)(g) affiliated-person analysis that would usually deny it. **v0.1 refuses a
+  loss-producing 85 election** with its own code, recorded as a known limitation (R9-17).
+- **Q12:** 51 is shares-only in v0.1. **Future scope, recorded:** 87(6) (bonds and
+  debentures on amalgamation, at ACB where maturity amounts match) and debt under 51.
+- **Clamp order for route 85** pinned in §1.1, with fixtures R9-15 and R9-16.
+- **85(1)(f)–(h)** quoted verbatim on PR #9 from the consolidation current to
+  2026-11-12. The consolidation has no paragraph (f.1).
+- **53(2)(g.1)** adjustments (51(1)(d.1)–(d.2), 86(4)) are **out of scope for v0.1**:
+  they arise in flow-through contexts. An event cannot carry them, so no input can need
+  them silently.
 
 1. **Route 85 in v0.1.** It is a joint election with the corporation, which portfolio
    investors rarely make. Doc 04 lists it in v0.1. **Recommend: include it** as the
