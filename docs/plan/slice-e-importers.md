@@ -334,6 +334,32 @@ Each task: tests first, gofmt, lint, CI green on all three OSes, self-review, on
 - **E9. End-to-end.** Each importer's fixture runs import → load → year, and the result is
   compared to a hand-written events file for the same activity.
 
+**As built** (all on PR #7):
+
+- **E1a** before the importers: `R11.FX.INTEGRATED_CONVERSION`, fixture R11-21, and a new
+  citation kind `secondary` for non-government commentary.
+- **E2** provenance is an embedded `event.Sourced` in every kind; `Origin()` is part of
+  the `Event` interface, so the compiler guarantees every kind carries it. The source is
+  written last in the canonical form and enters the hash chain.
+- **E3** reader in `importer/xlsx`; test workbooks are built from plain-text tables by
+  `importer/internal/xlsxtest`.
+- **E4/E5/E6** share `importer.RowError`, `Flagf`, `Settle`, `Propose`,
+  `CheckSettlement` and the fixture runner in `importer/internal/golden`. REI is proposed
+  as a buy with a review note (0041 updated to say so). A zero commission is never flagged
+  for its currency. Wealthsimple `Tax/NRT` in CAD is flagged, as 0042's "anything else"
+  row says; a follow-up could skip it, since it has no ACB or cash-pool effect.
+- **Robustness:** each importer has a deterministic mutation test (1,000–2,000 corrupted
+  exports per fixture) that runs in CI; it found a `csv.FieldPos` call before an error
+  check. Go's fuzz engine stalls on this target in our environment (every input returns
+  in about a millisecond; the stall is inside the engine), so the fuzz functions stay as
+  seed tests and the mutation tests do the exploring.
+- **E7** summary section `t3` with `box_42_checks`; codes `R06.SLIP.BOX42_MATCHES`,
+  `R06.SLIP.BOX42_MISMATCH`, `R06.SLIP.UNALLOCATABLE`, `R20.REPORT.T3_CAPITAL_GAINS`;
+  fixtures R6-07..09 (named in the R6 series rather than SL-01..03).
+- **E8/E9** `sumdocket import` writes `<out>` and `<out without extension>.review.txt`,
+  never replacing a file; the end-to-end test runs import → load → ledger. The format
+  sources are in `importer/testdata/README.md`.
+
 ---
 
 ## 6. Fixtures
