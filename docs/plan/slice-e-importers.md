@@ -1,7 +1,8 @@
 # Sumdocket v0.1 slice E — Importers and slip entry: Task Breakdown
 
-Status: **draft for review.** Nothing in §5 is built until the questions in §7 are
-answered and recorded as decisions (0040 onward).
+Status: **draft for review**, revised 2026-11-29 after checking the Drive broker samples
+(§1.3). Nothing in §5 is built until the questions in §7 are answered and recorded as
+decisions (0040 onward).
 
 Scope (decision 0019; 04 §7; v0.1-remainder §2): a Questrade importer, a Wealthsimple
 importer, a generic column mapper with schemas the user can save, and T3/T5 slip entry.
@@ -39,13 +40,10 @@ broker help pages, and anonymized user exports. What each gave us:
 | One `Currency` per row; acb reads `Commission` in that same currency. | acb `questrade.rs` | open source |
 | Account type values include `Individual TFSA`, `Individual RRSP`, `Individual margin`. | acb test sheets | open source |
 
-**What we do not have:** a real Questrade file. acb's sheets are synthetic and store every
-cell as text. A real export may store numbers as numeric cells, and an `.xlsx` numeric cell
-holds a binary double written out as text (e.g. `596.61000000000001`). That matters for
-exact arithmetic (Q2). We also cannot tell from the evidence whether `Transaction Date` is
-the trade date: Questrade's API returns `tradeDate` and `transactionDate` as **separate**
-fields (Questrade API docs, `accounts/:id/activities`), and acb simply treats the export's
-`Transaction Date` as the trade date (Q3).
+acb's sheets are synthetic. Two doubts they left open, whether numbers arrive as exact
+text and whether `Transaction Date` is the trade date (Questrade's API returns
+`tradeDate` and `transactionDate` as separate fields), are settled by the export-derived
+sample in §1.3.
 
 ### 1.2 Wealthsimple
 
@@ -64,7 +62,46 @@ fields (Questrade API docs, `accounts/:id/activities`), and acb simply treats th
 (dividends, ROC, DRIP, FX conversion, withholding), and the underlying-symbol column name
 in the latest variant. Q1 asks for anonymized exports.
 
-### 1.3 What we take from tsiemens/acb
+### 1.3 Samples checked (Drive: "Q1 Broker Export Samples", 2026-11-29)
+
+The owner's provenance doc lists public sample files. I downloaded each to a scratch
+directory **outside the repo** and inspected it. Per that doc's hard rule, no original
+file, row or value goes into the repo; only the format facts below do.
+
+**Questrade `Activities.xlsx`** (wukenny/questrade_acb_calculator; export-derived,
+account number anonymized, edited in Excel; **no licence**, so a private reference only;
+sha256 `a5432de8…3830d`). 49 data rows, all in one RRSP account.
+
+| Finding | Effect on the plan |
+|---|---|
+| Same 14 columns as §1.1, same order. | Header check confirmed. |
+| **Every amount, quantity, price and date is a text cell** (shared string), in shapes like `-1234.56`, `10.00000`, `12.34567890` (illustrative values, not the file's). Only `Account #` is a numeric cell (an integer). No value has more than 8 decimals. | Q2 mostly resolved: the importer reads the stated decimal text exactly. A numeric cell in an amount column is still flagged (Q2 narrowed). |
+| On all 30 trades, `Settlement Date` is exactly **2 business days after** `Transaction Date` (all from 2020–2021, the T+2 era). | Q3 resolved by evidence: `Transaction Date` is the trade date. |
+| On all 30 trades, signed `Gross Amount` + `Commission` = `Net Amount` exactly. Commission is negative on both buys and sells; quantity is negative on sells; gross is negative on buys. | §2.2 cross-check uses signed values. |
+| `Gross Amount` is **rounded to cents**, so it differs from quantity × price where the price has more places (illustration: 3 × 10.005 = 30.015 would be stated as −30.02). | Confirms §2.2: take the stated gross, never the product. |
+| Actions seen: `Buy`, `Sell` (title case), `DIV`, `CON`, `BRW`, and **blank**. Blank-action rows have `Activity Type` = `Dividends` and descriptions like "… DIST ON n SHS REC mm/dd/yy PAY mm/dd/yy". | Action match is case-insensitive. Blank action + `Dividends` gets its own row in §2.3. |
+| `DIV` rows carry an internal symbol (a letter and six digits), not the ticker; the `Transaction Date` equals the `PAY` date in the description. | USD receipts use that date, which is the payment date 0033 requires. |
+| USD buys and sells with **no `FXT` rows** (the USD came from a USD contribution). | FXT pairing is not forced; a USD trade without one just draws on the USD pool (0034). |
+| No `REI`, `DIS`, `LIQ`, `CIL` or `FXT` rows. | Those mappings still rest on acb's evidence only (§1.1). |
+
+**Wealthsimple `activities-tfsa.csv`, `activities-chequing.csv`** (davidhayesbc/finance;
+explicitly anonymized test fixtures, Apache-2.0; format reference, not broker bytes).
+
+| Finding | Effect on the plan |
+|---|---|
+| Header is the **original** variant, byte for byte. No BOM, no `As of` footer (may have been stripped). | Variant 1 confirmed from data. |
+| `activity_type` / `activity_sub_type` pairs seen: `Trade`/`BUY`, `MoneyMovement`/`EFT`, `MoneyMovement`/`TRANSFER`, `BonusPayment`/`REFER`, `BonusPayment`/`GIVEAWAY`, `AdministrativePayment`/`TRANSFER_FEE_REIMBURSEMENT`, `Interest`/blank, `Dividend`/blank. | §2.4 gains a skip list for the cash-only pairs. |
+| Non-trade rows have blank `settlement_date`, `unit_price` and `commission`. | Blank is valid only on rows that are skipped. |
+| Fractional quantities (`3.0542`); `net_cash_amount` (−100) is not quantity × `unit_price` (99.99). | Confirms §2.2: cost from `net_cash_amount`. |
+| On trades, `settlement_date` = `transaction_date`. Could be anonymization. | Cannot confirm which is the trade date; Q3 stays open **for Wealthsimple only**. |
+| The `Dividend` row has no symbol. | A Wealthsimple dividend cannot be tied to a security from this layout; flagged until real data shows otherwise. |
+
+The doc also cites a second header variant, `effective_date,effective_time,settlement_date,
+…,activity_sub_type,description,direction,…`, from parser constants in
+zimuliu/WealthSimpleCSV2QIF (GPL-3.0; facts only, no code copied). That matches the
+"latest" variant in §1.2, minus `account_name`. Both are accepted by exact header match.
+
+### 1.4 What we take from tsiemens/acb
 
 Column names, action codes and the REI/FXT behaviours above are **facts about Questrade's
 format**, which we cite. We copy no code and no test files: our fixtures are written fresh
@@ -117,8 +154,9 @@ that, and Wealthsimple prices already do. So importers take **totals** the broke
 never products:
 
 - **Questrade:** cost or proceeds = |`Gross Amount`|; commission = |`Commission`|. The
-  row is flagged unless |`Net Amount`| = |`Gross Amount`| ± |`Commission`| exactly (sign
-  by side).
+  row is flagged unless signed `Gross Amount` + `Commission` = `Net Amount` exactly, and
+  the signs match the side (buy: gross ≤ 0, quantity > 0; sell: gross ≥ 0,
+  quantity < 0; commission ≤ 0). All 30 sample trades pass this check (§1.3).
 - **Wealthsimple:** cost = |`net_cash_amount`| − `commission` on a buy; proceeds =
   `net_cash_amount` + `commission` on a sell.
 - Any value with more than 8 decimals, or not a plain decimal, flags the row; nothing is
@@ -128,12 +166,13 @@ never products:
 
 | Action | Proposed event | Notes |
 |---|---|---|
-| `BUY` | `buy` | trade date per Q3 |
+| `BUY` | `buy` | trade date = `Transaction Date` (§1.3); action match is case-insensitive |
 | `SELL` | `sell` | |
 | `REI` | `buy`, commission 0 (0020 point 4) | symbol via map file (internal symbol listed there); flagged if a trust reinvested distribution is possible, see Q6 |
 | `FXT` pair | `fx_conversion` (0027) | the two rows must share date and account and have opposite signs; a lone row is flagged |
 | `DIV`, `CIL` in USD | `foreign_cash_receipt` (0034) | cash dividends have no ACB effect, but USD received is acquired foreign cash |
 | `DIV` in CAD | skipped | no ACB effect |
+| blank action, `Activity Type` = `Dividends` | same as `DIV` | trust cash distributions (§1.3). A ROC component is never read from the row; it comes from issuer data as a per-unit `return_of_capital` (05 rule 6, 0020). Q13 |
 | `CIL` | flagged | cash in lieu is a disposition of a fraction (05 rule 8); needs the `split` it belongs to |
 | `DIS`, `LIQ` | flagged | a "stock distribution" can be a split, a stock dividend (ITA 52(3)) or a spin-off (05 rules 8–10); a liquidation can be a sale or a wind-up. acb guesses buy/sell; we do not. |
 | `DEP`, `CON`, `EFT`, `INT`, `FCH`, … (acb's ignore list) | skipped | listed by count |
@@ -147,7 +186,9 @@ registered accounts out; the engine refuses TFSA/RRSP/RRIF).
 | `activity_type` / `activity_sub_type` | Proposed event |
 |---|---|
 | `Trade` / `BUY` | `buy` |
-| `Trade` / `SELL` | `sell` |
+| `Trade` / `SELL` | `sell` (from the vendor notes; no sample row) |
+| `MoneyMovement`/`EFT`, `MoneyMovement`/`TRANSFER`, `BonusPayment`/*, `AdministrativePayment`/*, `Interest`/blank | skipped (CAD cash; no ACB effect), listed by count. Same rows in USD are flagged: foreign cash needs `foreign_cash_receipt` and the vocabulary is unconfirmed. |
+| `Dividend` | flagged (no symbol in the sample; §1.3) |
 | everything else | flagged until a real export shows the vocabulary (Q1) |
 
 Trade currency is the row's `currency`. For a US-listed security in a CAD account that
@@ -280,9 +321,14 @@ plain-text table, so the reviewed source is text). Provenance labels as before.
 | IQ-06 | Questrade: TFSA account mapped registered | skipped, counted |
 | IQ-07 | Questrade: Net ≠ Gross ± Commission | flagged |
 | IQ-08 | Questrade: 9-decimal value | flagged, not rounded |
-| IQ-09 | Questrade: USD DIV | `foreign_cash_receipt` |
+| IQ-09 | Questrade: USD DIV | `foreign_cash_receipt` on the payment date |
+| IQ-10 | Questrade: blank action with `Dividends`, CAD and USD | CAD skipped; USD `foreign_cash_receipt` |
+| IQ-11 | Questrade: amount stored as a numeric cell | flagged |
+| IQ-12 | Questrade: title-case `Buy`/`Sell` and USD trade with no FXT | mapped; USD drawn from pool |
 | IW-01..03 | Wealthsimple: each header variant, one buy and one sell | same events from all three |
 | IW-04 | Wealthsimple: `As of` footer and BOM | ignored cleanly |
+| IW-06 | Wealthsimple: the cash-only pairs of §1.3, CAD and one USD | CAD skipped and counted; USD flagged |
+| IW-07 | Wealthsimple: `Dividend` with no symbol | flagged |
 | IW-05 | Wealthsimple: US-listed buy in CAD | CAD `buy` (only if Q5 approves) |
 | IM-01 | Mapper: valid schema | events |
 | IM-02 | Mapper: unknown action value, bad date | flags with row numbers |
@@ -295,21 +341,20 @@ plain-text table, so the reviewed source is text). Provenance labels as before.
 
 ## 7. Questions
 
-1. **Real exports.** The plan cannot finish the Wealthsimple vocabulary, or check
-   Questrade numeric cells, without real files. Can you provide anonymized exports
-   (numbers and names changed, layout untouched): one Questrade `.xlsx` and one
-   Wealthsimple CSV covering buys, sells, a DRIP, a cash dividend in USD, a ROC
-   distribution and an FX conversion? Until then E5 builds only the trade rows, and E4
-   assumes cells may be numeric (Q2).
-2. **Numeric cells.** If a Questrade cell stores `596.61000000000001`, should the importer
-   (a) flag the row (strict; the user fixes the value), or (b) take the shortest decimal
-   that round-trips to the same double (`596.61`), recording in the review report that
-   it did? (b) is what Excel shows the user; it is a parsing rule, not tax behaviour, but
-   it does change a stated number, so I am asking.
-3. **Questrade `Transaction Date`.** Treat it as the trade date (what acb does), or flag
-   every trade until a real export shows a row whose settlement date proves the
-   relationship (e.g. T+1 for equities after May 2024)? I propose: treat it as the trade
-   date, and the review report states that assumption once.
+1. **Remaining gaps after the Drive samples (§1.3).** Still unseen in any sample:
+   Questrade `REI`, `DIS`, `LIQ`, `CIL`, `FXT`, and any non-registered account; a
+   Wealthsimple `SELL`, a USD row, a DRIP, a ROC distribution and an FX conversion. Is
+   building those mappings from acb's evidence and vendor notes acceptable (each flagged
+   as such in the code comments and fixtures), or should E4/E5 stop at what the samples
+   show until an export with those rows is available?
+2. **Numeric cells (narrowed).** The Questrade sample stores every amount as exact text;
+   only `Account #` is numeric. I propose: integers in `Account #` are accepted; a numeric
+   cell in any amount, quantity or price column flags the row rather than being converted
+   from a binary double. Approve?
+3. **Trade date.** Questrade: resolved, `Transaction Date` is the trade date (all 30
+   sample trades settle T+2 after it). Wealthsimple: the sample has equal dates on
+   trades, so it cannot tell. Use `transaction_date` (or `effective_date` / `effective_at`)
+   as the trade date, which is what every vendor note in §1.2 implies?
 4. **Provenance.** Where should "row 17 of Activities_2025.xlsx (sha256 …)" live:
    (a) only in the review report, or (b) in an optional `source` field on each event,
    which then enters the hash chain and the journal? (b) makes every number traceable to
@@ -338,3 +383,6 @@ plain-text table, so the reviewed source is text). Provenance labels as before.
 11. **Registered rows.** Skip and count rows in accounts mapped `registered` (my
     proposal), or refuse the whole import so the user splits the export first?
 12. **Generic mapper scope.** Only `buy`, `sell`, `skip` in v0.1 (§2.5)?
+13. **Questrade distribution rows.** Blank-action rows with `Activity Type` = `Dividends`
+    are trust cash distributions. Treat them like `DIV` (CAD skipped and counted, USD
+    becomes a `foreign_cash_receipt`), with any ROC entered separately from issuer data?
