@@ -53,9 +53,9 @@ type Note struct {
 type rowState int
 
 const (
-	mapped rowState = iota + 1
-	skipped
-	flagged
+	rowMapped rowState = iota + 1
+	rowSkipped
+	rowFlagged
 )
 
 // Proposal collects the outcome of one import.
@@ -95,26 +95,26 @@ func (p *Proposal) settle(row int, s rowState) {
 // (the other half of a pair, say) are settled as mapped by the same event.
 func (p *Proposal) Map(e event.Event, row int, more ...int) {
 	for _, r := range append([]int{row}, more...) {
-		p.settle(r, mapped)
+		p.settle(r, rowMapped)
 	}
 	p.Events = append(p.Events, event.WithSource(e, event.Source{File: p.File.Name, SHA256: p.File.SHA256, Row: row}))
 }
 
 // Skip settles row as skipped under code.
 func (p *Proposal) Skip(row int, code string) {
-	p.settle(row, skipped)
+	p.settle(row, rowSkipped)
 	p.Skipped[code]++
 }
 
 // Flag settles row as needing a decision.
 func (p *Proposal) Flag(row int, format string, args ...any) {
-	p.settle(row, flagged)
+	p.settle(row, rowFlagged)
 	p.Flags = append(p.Flags, Note{row, fmt.Sprintf(format, args...)})
 }
 
 // Note adds a review note to a mapped row.
 func (p *Proposal) Note(row int, format string, args ...any) {
-	if p.rows[row] != mapped {
+	if p.rows[row] != rowMapped {
 		panic(fmt.Sprintf("importer: note on row %d, which is not mapped", row))
 	}
 	p.Notes = append(p.Notes, Note{row, fmt.Sprintf(format, args...)})
@@ -201,6 +201,21 @@ func (p *Proposal) Security(m *Map, row int, symbol string) (event.SecurityID, b
 	return "", false
 }
 
+// Counts returns how many rows were mapped, skipped and flagged.
+func (p *Proposal) Counts() (mapped, skipped, flagged int) {
+	for _, v := range p.rows {
+		switch v {
+		case rowMapped:
+			mapped++
+		case rowSkipped:
+			skipped++
+		case rowFlagged:
+			flagged++
+		}
+	}
+	return mapped, skipped, flagged
+}
+
 // WriteEvents writes the proposed events in the event-file format that
 // load reads.
 func (p *Proposal) WriteEvents(w io.Writer) error {
@@ -210,18 +225,9 @@ func (p *Proposal) WriteEvents(w io.Writer) error {
 // WriteReport writes the plain-text review report.
 func (p *Proposal) WriteReport(w io.Writer) error {
 	var b strings.Builder
-	count := func(s rowState) int {
-		n := 0
-		for _, v := range p.rows {
-			if v == s {
-				n++
-			}
-		}
-		return n
-	}
+	m, s, f := p.Counts()
 	fmt.Fprintf(&b, "Import of %s (sha256 %s)\n", p.File.Name, p.File.SHA256)
-	fmt.Fprintf(&b, "Rows: %d mapped to %d proposed events, %d skipped, %d flagged.\n",
-		count(mapped), len(p.Events), count(skipped), count(flagged))
+	fmt.Fprintf(&b, "Rows: %d mapped to %d proposed events, %d skipped, %d flagged.\n", m, len(p.Events), s, f)
 	notes := func(title string, ns []Note) {
 		if len(ns) == 0 {
 			return
