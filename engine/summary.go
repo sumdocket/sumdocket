@@ -107,6 +107,11 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 		}
 	}
 
+	for _, d := range s.dividends[tp] {
+		if d.Date.Year() == year {
+			sum.DividendsInKind = append(sum.DividendsInKind, d)
+		}
+	}
 	sum.T3 = s.t3Summary(tp, year)
 	if t3 := sum.T3; t3 != nil && pack.Schedule3 != nil && s.hasBox21(tp, year) {
 		sum.Schedule3 = append(sum.Schedule3, ledger.Schedule3Line{Line: pack.Schedule3.T3CapitalGains,

@@ -2,6 +2,7 @@ package eventfile
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,8 +26,8 @@ func TestReadAllKinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(evs) != 25 {
-		t.Fatalf("got %d events, want 25", len(evs))
+	if len(evs) != 31 {
+		t.Fatalf("got %d events, want 31", len(evs))
 	}
 	seen := map[event.Kind]bool{}
 	for _, e := range evs {
@@ -81,6 +82,60 @@ func TestReadAllKinds(t *testing.T) {
 	if o := evs[23].(event.OpeningForeignCash); o.ACB.Exact() != "2650" || o.Attestation == "" {
 		t.Errorf("opening_foreign_cash decoded wrong: %+v", o)
 	}
+	if r := evs[25].(event.Reorganization); r.Route != event.Route86 || len(r.Receive) != 2 ||
+		r.Receive[1].UnitsPerOld.Exact() != "0.5" || r.Receive[1].FMVPerUnit.Exact() != "20" ||
+		r.Receive[0].Percent != nil || r.BootPerOld.Exact() != "2" {
+		t.Errorf("reorganization decoded wrong: %+v", r)
+	}
+	if r := evs[26].(event.Reorganization); r.Receive[0].Percent.Exact() != "62.5" || r.Receive[0].FMVPerUnit != nil || r.BootPerOld != nil {
+		t.Errorf("reorganization with percentages decoded wrong: %+v", r)
+	}
+	if x := evs[27].(event.ElectedTransfer); x.ElectedAmount.Exact() != "1000" || x.FMV.Exact() != "1600" ||
+		x.Receive[0].Type != event.ShareCommon || x.Receive[0].FMV.Exact() != "1300" || x.Boot.Exact() != "300" {
+		t.Errorf("elected_transfer decoded wrong: %+v", x)
+	}
+	if so := evs[28].(event.SpinOff); so.Receive.Security != "S4" || so.OriginalFMVPerUnit.Exact() != "120" {
+		t.Errorf("spin_off decoded wrong: %+v", so)
+	}
+	if el := evs[29].(event.SpinOffElection); el.SpinOff != 29 || el.Year != 2025 {
+		t.Errorf("spin_off_election decoded wrong: %+v", el)
+	}
+	if out := evs[30].(event.RolloverElectionOut); out.Reorganization != 26 {
+		t.Errorf("rollover_election_out decoded wrong: %+v", out)
+	}
+}
+
+// Nested receive objects are as strict as the line itself.
+func TestStrictNestedReceive(t *testing.T) {
+	reorg := func(receive string) string {
+		return `{"kind":"reorganization","route":"85.1","security":"S1","date":"2025-06-02","currency":"CAD","receive":` + receive + `,"attest":"x"}`
+	}
+	spin := func(receive string) string {
+		return `{"kind":"spin_off","security":"S1","date":"2025-07-01","currency":"USD","receive":` + receive + `,"original_fmv_per_unit":"1","attest":"x"}`
+	}
+	cases := map[string]string{
+		"receive not an array":    reorg(`{"security":"S2","units_per_old":"1"}`),
+		"receive empty":           reorg(`[]`),
+		"receive item not object": reorg(`["S2"]`),
+		"receive unknown key":     reorg(`[{"security":"S2","units_per_old":"1","ratio":"1"}]`),
+		"receive duplicate key":   reorg(`[{"security":"S2","security":"S3","units_per_old":"1"}]`),
+		"receive missing units":   reorg(`[{"security":"S2"}]`),
+		"receive null":            reorg(`null`),
+		"receive number units":    reorg(`[{"security":"S2","units_per_old":1}]`),
+		"receive too precise":     reorg(`[{"security":"S2","units_per_old":"0.123456789"}]`),
+		"spin-off receive array":  spin(`[{"security":"S2","units_per_old":"1","fmv_per_unit":"1"}]`),
+		"spin-off unknown key":    spin(`{"security":"S2","units_per_old":"1","fmv_per_unit":"1","type":"common"}`),
+		"transfer bad item":       `{"kind":"elected_transfer","account":"A1","security":"S1","date":"2025-06-02","units":"1","currency":"CAD","fmv":"1","elected_amount":"1","receive":[{"security":"S9","units":"1","fmv":"1"}],"attest":"x"}`,
+	}
+	for name, line := range cases {
+		_, err := ReadAll(strings.NewReader(line))
+		if !cite.IsCode(err, cite.ErrInvalidEvent) {
+			t.Errorf("%s: err = %v, want %s", name, err, cite.ErrInvalidEvent)
+		}
+		if err != nil && strings.Contains(name, "receive") && !strings.Contains(err.Error(), "receive") {
+			t.Errorf("%s: error does not name the receive key: %v", name, err)
+		}
+	}
 }
 
 // The sample is already canonical: read -> write is byte-identical.
@@ -131,7 +186,7 @@ func TestStrictParsing(t *testing.T) {
 		"empty object":          {`{}`, cite.ErrInvalidEvent},
 		"missing kind":          {`{"id":"T1"}`, cite.ErrInvalidEvent},
 		"kind not string":       {`{"kind":1}`, cite.ErrInvalidEvent},
-		"unsupported kind":      {`{"kind":"spin_off"}`, cite.ErrUnsupportedEvent},
+		"unsupported kind":      {`{"kind":"option_buy"}`, cite.ErrUnsupportedEvent},
 		"missing commission":    {strings.Replace(buy(``), `,"commission":"0"`, ``, 1), cite.ErrInvalidEvent},
 		"amount as number":      {strings.Replace(buy(``), `"cost":"1"`, `"cost":1`, 1), cite.ErrInvalidEvent},
 		"amount with exponent":  {strings.Replace(buy(``), `"cost":"1"`, `"cost":"1e3"`, 1), cite.ErrInvalidEvent},
@@ -269,4 +324,45 @@ func readFileF(f *testing.F, name string) []byte {
 		f.Fatal(err)
 	}
 	return b
+}
+
+// Mutating any key of a corporate-action line is either refused or still
+// decodes to a valid event: dropping a required key, replacing a value by
+// null, a number or an empty string never slips through as something else.
+func TestCorporateActionMutations(t *testing.T) {
+	lines := strings.Split(strings.TrimSpace(string(readFile(t, "all_kinds.jsonl"))), "\n")
+	optional := map[string]bool{"boot_per_old": true, "boot": true}
+	for _, line := range lines[25:] {
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(line), &obj); err != nil {
+			t.Fatal(err)
+		}
+		for key := range obj {
+			if key == "kind" {
+				continue
+			}
+			for name, val := range map[string]string{"dropped": "", "null": "null", "number": "1.5", "empty": `""`, "object": `{}`, "array": `[]`} {
+				mutated := map[string]json.RawMessage{}
+				for k, v := range obj {
+					mutated[k] = v
+				}
+				if name == "dropped" {
+					delete(mutated, key)
+				} else {
+					mutated[key] = json.RawMessage(val)
+				}
+				b, _ := json.Marshal(mutated)
+				_, err := ReadAll(bytes.NewReader(b))
+				if name == "dropped" && optional[key] {
+					if err != nil {
+						t.Errorf("%s without optional %s: %v", obj["kind"], key, err)
+					}
+					continue
+				}
+				if !cite.IsCode(err, cite.ErrInvalidEvent) {
+					t.Errorf("%s with %s %s: err = %v, want %s", obj["kind"], key, name, err, cite.ErrInvalidEvent)
+				}
+			}
+		}
+	}
 }

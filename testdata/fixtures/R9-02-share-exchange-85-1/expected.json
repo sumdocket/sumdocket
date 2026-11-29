@@ -1,0 +1,82 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "TGT",
+      "units": "0",
+      "acb": "0",
+      "rows": [
+        {
+          "seq": 7,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 8,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "0",
+          "units_out": "100",
+          "acb_delta": "-1000",
+          "units_after": "0",
+          "acb_after": "0",
+          "disposition": {
+            "proceeds": "1000",
+            "outlays": "0",
+            "acb_allocated": "1000",
+            "gain_loss": "0",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "0"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.SHARE_EXCHANGE"
+          ],
+          "note": "Take-over bid circular of 2025-04-10, section 7: shares-only exchange, section 85.1 applies; no gain or loss included in income"
+        }
+      ]
+    },
+    {
+      "taxpayer": "T1",
+      "security": "S2",
+      "ticker": "BUY",
+      "units": "100",
+      "acb": "1000",
+      "rows": [
+        {
+          "seq": 8,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.SHARE_EXCHANGE",
+            "R03.POOL.ADD"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

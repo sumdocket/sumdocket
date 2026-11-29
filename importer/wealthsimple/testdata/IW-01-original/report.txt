@@ -3,7 +3,7 @@ Rows: 5 mapped to 5 proposed events, 5 skipped, 2 flagged.
 
 Flagged rows (nothing was proposed for them; decide each one):
   row 10: MoneyMovement/TRANSFER in USD may be a deposit, a withdrawal or a move between your own accounts: enter it by hand (decision 0042)
-  row 11: CorporateAction/SUBDIVISION: enter the corporate action by hand (decision 0042)
+  row 11: CorporateAction/SUBDIVISION: enter the corporate action by hand as a split, reorganization, elected_transfer or spin_off event (decisions 0042, 0046)
 
 Notes on proposed events (review before load):
   row 7: documented, not verified against a real export (from tickerscribe.com and ombg/portfolio-tracker)

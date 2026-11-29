@@ -107,7 +107,7 @@ func (s *state) sell(it item, sl event.Sell) error {
 			fxReasons(tr), s.integratedReasons(it, sl.Currency, sl.Security)),
 	}
 	if gain.Sign() < 0 {
-		if err := s.superficialLoss(it, sl, &row); err != nil {
+		if err := s.superficialLoss(it, tp, sl.Security, sl.Quantity, &row); err != nil {
 			return err
 		}
 	}

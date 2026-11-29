@@ -48,7 +48,7 @@ var header = []string{
 // skips are actions with no ACB effect (decision 0041 point 5), with the
 // code the report counts them under.
 var skips = map[string]string{
-	"NAC": "NAC (name change; may need a ticker_change event, decision 0006)",
+	"NAC": "NAC (name change; may need a ticker_change event, or a reorganization if the security itself changed; decisions 0006, 0046)",
 	"BRW": "BRW (journal between account sides; may need a foreign_cash_transfer, decision 0034)",
 }
 
@@ -239,7 +239,7 @@ func (r *run) dispatch(num int, c cells, action string) error {
 	case action == "DIS" && strings.Contains(description, "STK SPLIT"):
 		return importer.Flagf("DIS described as a stock split: enter it as a split event (decision 0041)")
 	case action == "DIS":
-		return importer.Flagf("DIS (stock distribution) may be a split, a stock dividend or a spin-off: enter the right event by hand (decision 0041)")
+		return importer.Flagf("DIS (stock distribution) may be a split, a stock dividend or a spin-off: enter a split, spin_off or reorganization event by hand (decisions 0041, 0046)")
 	case action == "CIL":
 		return importer.Flagf("CIL (cash in lieu) belongs with its split: enter a fractional_cash event with that split (decisions 0021, 0041)")
 	case action == "LIQ" || action == "RDM" || action == "RED":

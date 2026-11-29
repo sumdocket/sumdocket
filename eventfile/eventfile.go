@@ -264,6 +264,94 @@ func (o *object) source() event.Source {
 	return src
 }
 
+// optionalAmount returns an amount, or nil when the key is omitted.
+func (o *object) optionalAmount(key string) *money.Amount {
+	if _, ok := o.raw[key]; !ok {
+		return nil
+	}
+	a := o.amount(key)
+	return &a
+}
+
+// nested decodes the JSON object v found at label, reads it with read, and
+// refuses unknown keys, recording any error on o with the label.
+func (o *object) nested(label string, v json.RawMessage, read func(*object)) {
+	if o.err != nil {
+		return
+	}
+	if len(v) == 0 || v[0] != '{' {
+		o.fail(cite.ErrInvalidEvent.Newf("%s must be a JSON object", label))
+		return
+	}
+	in, err := decodeObject(v)
+	if err != nil {
+		o.fail(cite.ErrInvalidEvent.Newf("%s: %s", label, detail(err)))
+		return
+	}
+	read(in)
+	if in.err != nil {
+		o.fail(cite.ErrInvalidEvent.Newf("%s: %s", label, detail(in.err)))
+		return
+	}
+	for k := range in.raw {
+		if !in.used[k] {
+			o.fail(cite.ErrInvalidEvent.Newf("%s: unknown key %q", label, k))
+			return
+		}
+	}
+}
+
+// object reads the required JSON object at key with read.
+func (o *object) object(key string, read func(*object)) {
+	v, ok := o.raw[key]
+	if o.err != nil {
+		return
+	}
+	if !ok {
+		o.fail(cite.ErrInvalidEvent.Newf("missing required key %q", key))
+		return
+	}
+	o.used[key] = true
+	o.nested(fmt.Sprintf("key %q", key), v, read)
+}
+
+// list reads the required, non-empty JSON array of objects at key, calling
+// read for each item in order.
+func (o *object) list(key string, read func(*object)) {
+	v, ok := o.raw[key]
+	if o.err != nil {
+		return
+	}
+	if !ok {
+		o.fail(cite.ErrInvalidEvent.Newf("missing required key %q", key))
+		return
+	}
+	o.used[key] = true
+	var items []json.RawMessage
+	if len(v) == 0 || v[0] != '[' || json.Unmarshal(v, &items) != nil {
+		o.fail(cite.ErrInvalidEvent.Newf("key %q must be a JSON array of objects", key))
+		return
+	}
+	if len(items) == 0 {
+		o.fail(cite.ErrInvalidEvent.Newf("key %q must not be empty", key))
+		return
+	}
+	for i, it := range items {
+		o.nested(fmt.Sprintf("key %q item %d", key, i+1), it, read)
+	}
+}
+
+// received reads one {security, units_per_old, fmv_per_unit?,
+// allocation_percent?} object.
+func received(in *object) event.Received {
+	return event.Received{
+		Security:    event.SecurityID(in.str("security", true)),
+		UnitsPerOld: in.quantity("units_per_old"),
+		FMVPerUnit:  in.optionalAmount("fmv_per_unit"),
+		Percent:     in.optionalAmount("allocation_percent"),
+	}
+}
+
 // detail returns an engine error's detail without its code.
 func detail(err error) string {
 	var ce *cite.Error
@@ -449,6 +537,59 @@ func decodeKind(k event.Kind, o *object) event.Event {
 			Box42:    o.optionalSigned("box_42"),
 			Box21:    o.optionalSigned("box_21"),
 		}
+	case event.KindReorganization:
+		e := event.Reorganization{
+			Route:    event.Route(o.str("route", true)),
+			Security: event.SecurityID(o.str("security", true)),
+			Date:     o.date("date"),
+			Currency: o.str("currency", true),
+		}
+		o.list("receive", func(in *object) { e.Receive = append(e.Receive, received(in)) })
+		e.BootPerOld = o.optionalAmount("boot_per_old")
+		e.Attest = o.str("attest", true)
+		return e
+	case event.KindElectedTransfer:
+		e := event.ElectedTransfer{
+			Account:       event.AccountID(o.str("account", true)),
+			Security:      event.SecurityID(o.str("security", true)),
+			Date:          o.date("date"),
+			Units:         o.quantity("units"),
+			Currency:      o.str("currency", true),
+			FMV:           o.amount("fmv"),
+			ElectedAmount: o.amount("elected_amount"),
+		}
+		o.list("receive", func(in *object) {
+			e.Receive = append(e.Receive, event.TransferReceived{
+				Security: event.SecurityID(in.str("security", true)),
+				Units:    in.quantity("units"),
+				FMV:      in.amount("fmv"),
+				Type:     event.ShareType(in.str("type", true)),
+			})
+		})
+		e.Boot = o.optionalAmount("boot")
+		e.Attest = o.str("attest", true)
+		return e
+	case event.KindSpinOff:
+		e := event.SpinOff{
+			Security: event.SecurityID(o.str("security", true)),
+			Date:     o.date("date"),
+			Currency: o.str("currency", true),
+		}
+		o.object("receive", func(in *object) { e.Receive = received(in) })
+		e.OriginalFMVPerUnit = o.amount("original_fmv_per_unit")
+		e.Attest = o.str("attest", true)
+		return e
+	case event.KindSpinOffElection:
+		return event.SpinOffElection{
+			Taxpayer: event.TaxpayerID(o.str("taxpayer", true)),
+			SpinOff:  event.Seq(o.positive("spin_off")),
+			Year:     int(o.positive("year")),
+		}
+	case event.KindRolloverElectionOut:
+		return event.RolloverElectionOut{
+			Taxpayer:       event.TaxpayerID(o.str("taxpayer", true)),
+			Reorganization: event.Seq(o.positive("reorganization")),
+		}
 	default: // event.KindOpeningForeignCash
 		return event.OpeningForeignCash{
 			Account:     event.AccountID(o.str("account", true)),
@@ -464,7 +605,7 @@ func decodeKind(k event.Kind, o *object) event.Event {
 // kv is one key/value pair of the canonical output, in order.
 type kv struct {
 	key string
-	val any // string, int64 for integers, *bool, or *money.Amount
+	val any // string, int64 for integers, *bool, *money.Amount, []kv (an object) or [][]kv (an array of objects)
 	opt bool
 }
 
@@ -547,9 +688,41 @@ func pairs(e event.Event) ([]kv, error) {
 	case event.T3Slip:
 		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"year", int64(e.Year), false}, {"issuer", e.Issuer, false},
 			{"security", string(e.Security), true}, {"box_42", e.Box42, true}, {"box_21", e.Box21, true}}, nil
+	case event.Reorganization:
+		var items [][]kv
+		for _, r := range e.Receive {
+			items = append(items, receivedPairs(r))
+		}
+		return []kv{{"route", string(e.Route), false}, {"security", string(e.Security), false},
+			{"date", e.Date.String(), false}, {"currency", e.Currency, false}, {"receive", items, false},
+			{"boot_per_old", e.BootPerOld, true}, {"attest", e.Attest, false}}, nil
+	case event.ElectedTransfer:
+		var items [][]kv
+		for _, r := range e.Receive {
+			items = append(items, []kv{{"security", string(r.Security), false}, {"units", r.Units.Exact(), false},
+				{"fmv", r.FMV.Exact(), false}, {"type", string(r.Type), false}})
+		}
+		return []kv{{"account", string(e.Account), false}, {"security", string(e.Security), false},
+			{"date", e.Date.String(), false}, {"units", e.Units.Exact(), false}, {"currency", e.Currency, false},
+			{"fmv", e.FMV.Exact(), false}, {"elected_amount", e.ElectedAmount.Exact(), false},
+			{"receive", items, false}, {"boot", e.Boot, true}, {"attest", e.Attest, false}}, nil
+	case event.SpinOff:
+		return []kv{{"security", string(e.Security), false}, {"date", e.Date.String(), false},
+			{"currency", e.Currency, false}, {"receive", receivedPairs(e.Receive), false},
+			{"original_fmv_per_unit", e.OriginalFMVPerUnit.Exact(), false}, {"attest", e.Attest, false}}, nil
+	case event.SpinOffElection:
+		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"spin_off", int64(e.SpinOff), false},
+			{"year", int64(e.Year), false}}, nil
+	case event.RolloverElectionOut:
+		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"reorganization", int64(e.Reorganization), false}}, nil
 	default:
 		return nil, fmt.Errorf("eventfile: cannot encode event kind %q", e.Kind())
 	}
+}
+
+func receivedPairs(r event.Received) []kv {
+	return []kv{{"security", string(r.Security), false}, {"units_per_old", r.UnitsPerOld.Exact(), false},
+		{"fmv_per_unit", r.FMVPerUnit, true}, {"allocation_percent", r.Percent, true}}
 }
 
 func cashPairs(c event.ForeignCash) []kv {
@@ -570,30 +743,7 @@ func Encode(e event.Event) ([]byte, error) {
 	var b bytes.Buffer
 	b.WriteString(`{"kind":`)
 	writeString(&b, string(e.Kind()))
-	for _, p := range ps {
-		if s, isStr := p.val.(string); isStr && p.opt && s == "" {
-			continue
-		}
-		if b, isBool := p.val.(*bool); isBool && b == nil {
-			continue
-		}
-		if a, isAmount := p.val.(*money.Amount); isAmount && a == nil {
-			continue
-		}
-		b.WriteByte(',')
-		writeString(&b, p.key)
-		b.WriteByte(':')
-		switch v := p.val.(type) {
-		case string:
-			writeString(&b, v)
-		case int64:
-			b.WriteString(strconv.FormatInt(v, 10))
-		case *bool:
-			b.WriteString(strconv.FormatBool(*v))
-		case *money.Amount:
-			writeString(&b, v.Exact())
-		}
-	}
+	writePairs(&b, ps)
 	if src := e.Origin(); !src.IsZero() {
 		b.WriteString(`,"source":{"file":`)
 		writeString(&b, src.File)
@@ -605,6 +755,55 @@ func Encode(e event.Event) ([]byte, error) {
 	}
 	b.WriteByte('}')
 	return b.Bytes(), nil
+}
+
+// writePairs writes ps as ",key:value" members, skipping absent optional
+// values.
+func writePairs(b *bytes.Buffer, ps []kv) {
+	for _, p := range ps {
+		if s, isStr := p.val.(string); isStr && p.opt && s == "" {
+			continue
+		}
+		if v, isBool := p.val.(*bool); isBool && v == nil {
+			continue
+		}
+		if a, isAmount := p.val.(*money.Amount); isAmount && a == nil {
+			continue
+		}
+		b.WriteByte(',')
+		writeString(b, p.key)
+		b.WriteByte(':')
+		switch v := p.val.(type) {
+		case string:
+			writeString(b, v)
+		case int64:
+			b.WriteString(strconv.FormatInt(v, 10))
+		case *bool:
+			b.WriteString(strconv.FormatBool(*v))
+		case *money.Amount:
+			writeString(b, v.Exact())
+		case []kv:
+			writeObject(b, v)
+		case [][]kv:
+			b.WriteByte('[')
+			for i, o := range v {
+				if i > 0 {
+					b.WriteByte(',')
+				}
+				writeObject(b, o)
+			}
+			b.WriteByte(']')
+		}
+	}
+}
+
+// writeObject writes ps as a JSON object.
+func writeObject(b *bytes.Buffer, ps []kv) {
+	var in bytes.Buffer
+	writePairs(&in, ps)
+	b.WriteByte('{')
+	b.Write(in.Bytes()[1:]) // drop the leading comma; an object always has a required key
+	b.WriteByte('}')
 }
 
 func writeString(b *bytes.Buffer, s string) {

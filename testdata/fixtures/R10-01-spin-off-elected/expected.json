@@ -1,0 +1,73 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "PAR",
+      "units": "100",
+      "acb": "800",
+      "rows": [
+        {
+          "seq": 7,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 8,
+          "date": "2025-07-01",
+          "event": "spin_off",
+          "units_in": "0",
+          "units_out": "0",
+          "acb_delta": "-200",
+          "units_after": "100",
+          "acb_after": "800",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R10.SPINOFF.ELECTED"
+          ],
+          "note": "Parent Inc Form 8937 of 2025-07-15 and its 86.1 information filed with the CRA"
+        }
+      ]
+    },
+    {
+      "taxpayer": "T1",
+      "security": "S2",
+      "ticker": "SPN",
+      "units": "25",
+      "acb": "200",
+      "rows": [
+        {
+          "seq": 8,
+          "date": "2025-07-01",
+          "event": "spin_off",
+          "units_in": "25",
+          "units_out": "0",
+          "acb_delta": "200",
+          "units_after": "25",
+          "acb_after": "200",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R10.SPINOFF.ELECTED",
+            "R03.POOL.ADD"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

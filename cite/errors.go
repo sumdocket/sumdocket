@@ -25,6 +25,12 @@ const (
 	ErrNoFraction            ErrorCode = "E.R08.NO_FRACTION"
 	ErrMultipleAccounts      ErrorCode = "E.R08.MULTIPLE_ACCOUNTS"
 	ErrSplitNoHolding        ErrorCode = "E.R08.NO_HOLDING"
+	ErrReorgNoHolding        ErrorCode = "E.R09.NO_HOLDING"
+	ErrReorgClassification   ErrorCode = "E.R09.CLASSIFICATION_MISMATCH"
+	ErrLossElection          ErrorCode = "E.R09.LOSS_ELECTION"
+	ErrSpinOffNoHolding      ErrorCode = "E.R10.NO_HOLDING"
+	ErrFMVRequired           ErrorCode = "E.R09.FMV_REQUIRED"
+	ErrSubstitutedProperty   ErrorCode = "E.R04.SUBSTITUTED_PROPERTY"
 	ErrRatesFileInvalid      ErrorCode = "E.R11.RATES_FILE_INVALID"
 	ErrRateNotCovered        ErrorCode = "E.R11.RATE_NOT_COVERED"
 	ErrSeriesMissing         ErrorCode = "E.R11.SERIES_MISSING"
@@ -57,6 +63,12 @@ var errorCodes = []ErrorCode{
 	ErrNoFraction,
 	ErrMultipleAccounts,
 	ErrSplitNoHolding,
+	ErrReorgNoHolding,
+	ErrReorgClassification,
+	ErrLossElection,
+	ErrSpinOffNoHolding,
+	ErrFMVRequired,
+	ErrSubstitutedProperty,
 	ErrRatesFileInvalid,
 	ErrRateNotCovered,
 	ErrSeriesMissing,

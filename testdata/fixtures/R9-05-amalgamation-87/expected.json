@@ -1,0 +1,110 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "OLD",
+      "units": "0",
+      "acb": "0",
+      "rows": [
+        {
+          "seq": 9,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1200",
+          "units_after": "100",
+          "acb_after": "1200",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 10,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "0",
+          "units_out": "100",
+          "acb_delta": "-1200",
+          "units_after": "0",
+          "acb_after": "0",
+          "disposition": {
+            "proceeds": "1200",
+            "outlays": "0",
+            "acb_allocated": "1200",
+            "gain_loss": "0",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "0"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.AMALGAMATION",
+            "R09.ROLLOVER.FMV_ALLOCATION"
+          ],
+          "note": "Amalgamation agreement of 2025-03-20, section 2.4: shares only, section 87(4) applies"
+        }
+      ]
+    },
+    {
+      "taxpayer": "T1",
+      "security": "S2",
+      "ticker": "AMA.A",
+      "units": "100",
+      "acb": "900",
+      "rows": [
+        {
+          "seq": 10,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "900",
+          "units_after": "100",
+          "acb_after": "900",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.AMALGAMATION",
+            "R09.ROLLOVER.FMV_ALLOCATION",
+            "R03.POOL.ADD"
+          ]
+        }
+      ]
+    },
+    {
+      "taxpayer": "T1",
+      "security": "S3",
+      "ticker": "AMA.B",
+      "units": "100",
+      "acb": "300",
+      "rows": [
+        {
+          "seq": 10,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "300",
+          "units_after": "100",
+          "acb_after": "300",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.AMALGAMATION",
+            "R09.ROLLOVER.FMV_ALLOCATION",
+            "R03.POOL.ADD"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

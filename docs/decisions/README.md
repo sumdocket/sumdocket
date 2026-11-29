@@ -67,6 +67,10 @@ day). No open points remain.
 | [0043](0043-integrated-conversion.md) | Foreign security traded in CAD: actual CAD amount; pending tax-specialist confirmation | E-Q5, Q5a | 05 rule 11 | engine choice (author guidance) |
 | [0044](0044-generic-column-mapper.md) | Generic column mapper: schema file, buy/sell/skip only, commission currency flagged | E-Q7, Q12 | — | engine choice |
 | [0045](0045-slip-entry.md) | T3 slip recorded without ACB effect; box 42 check flags; box 21 on line 17600 (2025); T5 to v0.2 | E-Q8, Q9, Q10 | 05 rules 6, 20, Part 7 C | engine choice |
+| [0046](0046-corporate-action-events.md) | Corporate actions: security-wide per-unit events, per-taxpayer elections, attest, FMV timing, allocation percentages | C-Q2, Q3, Q4, Q9, Q10, Q12 | 05 rules 9, 10, Part 7 A, E | engine choice |
+| [0047](0047-rollover-routes.md) | Routes 51, 85.1, 86, 87 and taxable exchanges; 85.1 election-out; rule 4 on taxable losses | C-Q5, Q6, Q7, Q11 | 05 rules 2, 4, 9, 20 | statute + engine choice |
+| [0048](0048-elected-transfer.md) | Route 85: elected amount in statutory order, 85(1)(f)-(h) costs, loss-producing elections refused | C-Q1, Q11 | 05 rule 9E | statute + engine choice (refusal) |
+| [0049](0049-spin-offs.md) | Spin-offs: 86.1 with the election; 52(2) cost and a dividend in kind without it | C-Q8, Q9 | 05 rule 10 | statute |
 
 Decisions are changed by adding a new record that supersedes an old one; superseded
 records stay in place with a pointer to their replacement.

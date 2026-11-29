@@ -1,0 +1,82 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXA.A",
+      "units": "0",
+      "acb": "0",
+      "rows": [
+        {
+          "seq": 7,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 8,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "0",
+          "units_out": "100",
+          "acb_delta": "-1000",
+          "units_after": "0",
+          "acb_after": "0",
+          "disposition": {
+            "proceeds": "1000",
+            "outlays": "0",
+            "acb_allocated": "1000",
+            "gain_loss": "0",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "0"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.REORGANIZATION"
+          ],
+          "note": "Arrangement circular of 2025-04-22, section 5.1: all class A shares exchanged for new common shares and $2 cash each; section 86 applies; no benefit to a related person"
+        }
+      ]
+    },
+    {
+      "taxpayer": "T1",
+      "security": "S2",
+      "ticker": "EXA",
+      "units": "100",
+      "acb": "800",
+      "rows": [
+        {
+          "seq": 8,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "800",
+          "units_after": "100",
+          "acb_after": "800",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.REORGANIZATION",
+            "R03.POOL.ADD"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

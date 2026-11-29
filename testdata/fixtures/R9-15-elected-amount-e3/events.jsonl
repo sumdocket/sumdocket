@@ -1,0 +1,10 @@
+{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"S1","issuer":"Example Corp","class":"common","ticker":"EXA","currency":"CAD"}
+{"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"define_security","id":"S2","issuer":"Holdco Ltd","class":"common","ticker":"HOLD","currency":"CAD"}
+{"kind":"classify","security":"S2","classification":"capital"}
+{"kind":"define_security","id":"S3","issuer":"Holdco Ltd","class":"preferred","ticker":"HOLD.PR","currency":"CAD"}
+{"kind":"classify","security":"S3","classification":"capital"}
+{"kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-03","quantity":"100","cost":"500","commission":"0","currency":"CAD"}
+{"kind":"elected_transfer","account":"A1","security":"S1","date":"2025-06-02","units":"100","currency":"CAD","fmv":"1600","elected_amount":"400","receive":[{"security":"S2","units":"100","fmv":"900","type":"common"}],"boot":"700","attest":"Form T2057 filed jointly with Holdco on 2025-09-30"}

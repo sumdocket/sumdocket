@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
+	"github.com/sumdocket/sumdocket/event"
 	"github.com/sumdocket/sumdocket/eventfile"
 	"github.com/sumdocket/sumdocket/fx"
 	"github.com/sumdocket/sumdocket/journal"
@@ -21,7 +23,9 @@ import (
 // four input bytes; slice B adds returns of capital (either sign),
 // reinvested distributions and 2:1 splits; slice D adds a USD-priced
 // security S2 bought and sold in USD, paid from and into each spouse's
-// opening USD cash, and USD-to-CAD conversions. Dates move forward 0-19
+// opening USD cash, and USD-to-CAD conversions; slice C turns some ticker
+// changes into reorganizations of S1 into S3 (every route) and spin-offs of
+// S4 from S1, elected by T1 on some. Dates move forward 0-19
 // days per event from 2025-01-01, so generation order is processing order.
 // Each sell is capped at what its account's owner holds, and a return of
 // capital is only emitted while someone holds units; journals therefore
@@ -39,10 +43,14 @@ func randomJournal(t *testing.T, data []byte) []journal.Entry {
 {"kind":"classify","security":"S1","classification":"capital"}
 {"kind":"define_security","id":"S2","issuer":"Y","class":"common","currency":"USD","specified_foreign_property":true}
 {"kind":"classify","security":"S2","classification":"capital"}
+{"kind":"define_security","id":"S3","issuer":"Z","class":"common","currency":"CAD"}
+{"kind":"classify","security":"S3","classification":"capital"}
+{"kind":"define_security","id":"S4","issuer":"W","class":"common","currency":"CAD"}
+{"kind":"classify","security":"S4","classification":"capital"}
 {"kind":"opening_foreign_cash","account":"A1","date":"2024-12-31","currency":"USD","amount":"1000000","acb":"1350000","attestation":"fuzz"}
 {"kind":"opening_foreign_cash","account":"A2","date":"2024-12-31","currency":"USD","amount":"1000000","acb":"1320000","attestation":"fuzz"}
 `)
-	lines := 10
+	lines := 14
 	// emit writes one event line and returns its journal sequence number.
 	emit := func(format string, args ...any) int {
 		fmt.Fprintf(&b, format+"\n", args...)
@@ -74,7 +82,32 @@ func randomJournal(t *testing.T, data []byte) []journal.Entry {
 				acct, day, day, qty, amount)
 			emit(`{"kind":"registered_repurchase_declaration","sale":%d,"quantity":"%d"}`, sale, data[i+3]%3/2)
 		case 3:
-			emit(`{"kind":"ticker_change","security":"S1","date":"%s","new_ticker":"T%d"}`, day, data[i+2])
+			switch {
+			case data[i+2]%4 == 0 && held[1]+held[2] > 0:
+				routes := []string{"51", "85.1", "86", "87", "taxable"}
+				route := routes[int(data[i+3])%len(routes)]
+				boot := ""
+				if route == "86" || route == "taxable" {
+					boot = fmt.Sprintf(`,"boot_per_old":"%d"`, 1+int(data[i+3])%7)
+				}
+				seq := emit(`{"kind":"reorganization","route":"%s","security":"S1","date":"%s","currency":"CAD","receive":[{"security":"S3","units_per_old":"1","fmv_per_unit":"%d"}]%s,"attest":"fuzz"}`,
+					route, day, 1+int(data[i+2])%40, boot)
+				if route == "taxable" || route == "85.1" {
+					emit(`{"kind":"registered_repurchase_declaration","sale":%d,"quantity":"0"}`, seq)
+				}
+				if route == "85.1" && data[i+3]%2 == 0 {
+					emit(`{"kind":"rollover_election_out","taxpayer":"T2","reorganization":%d}`, seq)
+				}
+				held[1], held[2] = 0, 0
+			case data[i+2]%4 == 1 && held[1]+held[2] > 0:
+				seq := emit(`{"kind":"spin_off","security":"S1","date":"%s","currency":"CAD","receive":{"security":"S4","units_per_old":"0.5","fmv_per_unit":"%d"},"original_fmv_per_unit":"%d","attest":"fuzz"}`,
+					day, 1+int(data[i+3])%9, 1+int(data[i+2])%30)
+				if data[i+3]%2 == 0 {
+					emit(`{"kind":"spin_off_election","taxpayer":"T1","spin_off":%d,"year":%d}`, seq, day.Year())
+				}
+			default:
+				emit(`{"kind":"ticker_change","security":"S1","date":"%s","new_ticker":"T%d"}`, day, data[i+2])
+			}
 		case 4:
 			if held[1]+held[2] == 0 {
 				continue
@@ -166,12 +199,44 @@ func checkInvariants(t *testing.T, res *ledger.Result) {
 			permanent = permanent.Add(d.PermanentlyDenied)
 		}
 	}
+	checkRollovers(t, res)
 	// Every denied dollar is either added to replacement ACB or permanently
 	// denied, exactly once (decisions 0003, 0009).
 	if !denied.Equal(added.Add(permanent)) {
 		t.Errorf("denied %s != added %s + permanently denied %s", denied, added, permanent)
 	}
 	checkCash(t, res)
+}
+
+// checkRollovers verifies that a rollover at ACB and an elected spin-off
+// move ACB between a taxpayer's pools without creating or losing any
+// (decisions 0047, 0049).
+func checkRollovers(t *testing.T, res *ledger.Result) {
+	t.Helper()
+	type key struct {
+		seq event.Seq
+		tp  event.TaxpayerID
+	}
+	moved := map[key]money.Amount{}
+	for _, p := range res.Pools {
+		for _, r := range p.Rows {
+			for _, c := range r.Reasons {
+				switch c {
+				case cite.RolloverConversion, cite.RolloverShareExchange, cite.RolloverAmalgamation, cite.SpinOffElected:
+					k := key{r.Seq, p.Taxpayer}
+					moved[k] = moved[k].Add(r.ACBDelta)
+				}
+			}
+			if d := r.Disposition; d != nil && slices.Contains(r.Reasons, cite.RolloverShareExchange) && !d.GainLoss.IsZero() {
+				t.Errorf("seq %d: a share exchange at ACB has gain %s", r.Seq, d.GainLoss)
+			}
+		}
+	}
+	for k, sum := range moved {
+		if !sum.IsZero() {
+			t.Errorf("seq %d, %s: rollover changed total ACB by %s", k.seq, k.tp, sum)
+		}
+	}
 }
 
 // checkCash verifies the foreign cash pools: no ACB without units, no rule 4
@@ -238,7 +303,8 @@ func FuzzCompute(f *testing.F) {
 	f.Add([]byte{0, 0, 10, 100, 1, 1, 10, 50, 0, 3, 10, 90})
 	f.Add([]byte{0, 0, 19, 255, 1, 2, 5, 3, 0, 9, 5, 2, 1, 20, 4, 1, 2, 30, 1, 1})
 	f.Add(bytes.Repeat([]byte{0, 5, 7, 11, 1, 6, 3, 2}, 10))
-	f.Add([]byte{7, 0, 10, 100, 8, 2, 5, 50, 9, 3, 3, 4, 7, 1, 4, 200, 8, 4, 10, 10, 9, 5, 6, 7}) // USD buys, sells, conversions
+	f.Add([]byte{7, 0, 10, 100, 8, 2, 5, 50, 9, 3, 3, 4, 7, 1, 4, 200, 8, 4, 10, 10, 9, 5, 6, 7})            // USD buys, sells, conversions
+	f.Add([]byte{0, 0, 10, 100, 1, 1, 12, 50, 3, 2, 1, 2, 0, 3, 8, 90, 3, 4, 4, 0, 0, 5, 9, 40, 3, 1, 0, 3}) // spin-off, reorganizations
 	f.Fuzz(func(t *testing.T, data []byte) {
 		entries := randomJournal(t, data)
 		rates := fuzzRates(t)

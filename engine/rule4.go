@@ -44,6 +44,7 @@ type window struct {
 	acquired     money.Quantity                      // capital units acquired in the window
 	acquisitions []event.Seq                         // the acquiring events
 	last         int                                 // processing position of the last qualifying fact
+	exchanged    event.Seq                           // a corporate action in the window that replaced the group's units, or 0
 }
 
 // scan walks the group's movements in security sec up to the window's end.
@@ -73,6 +74,9 @@ func (s *state) scan(sale item, sec event.SecurityID, group []event.TaxpayerID, 
 			}
 			units[m.tp] = left
 		}
+		if m.exchanged && inWindow(m.date) && w.exchanged == 0 {
+			w.exchanged = m.seq
+		}
 		if m.cls == event.Capital && m.acquire && inWindow(m.date) {
 			w.acquired = w.acquired.Add(m.qty)
 			w.acquisitions = append(w.acquisitions, m.seq)
@@ -88,16 +92,16 @@ func (s *state) scan(sale item, sec event.SecurityID, group []event.TaxpayerID, 
 	return w, nil
 }
 
-// superficialLoss applies rule 4 to a capital sale at a loss, updating its
-// row and scheduling the ACB additions.
-func (s *state) superficialLoss(it item, sl event.Sell, row *ledger.Row) error {
+// superficialLoss applies rule 4 to taxpayer seller's disposition of qty
+// units of sec at a loss (a sale, or a taxable exchange; decision 0047),
+// updating its row and scheduling the ACB additions.
+func (s *state) superficialLoss(it item, seller event.TaxpayerID, sec event.SecurityID, qty money.Quantity, row *ledger.Row) error {
 	seq := it.entry.Seq
 	decl, ok := s.ctx.declarations[seq]
 	if !ok {
 		return cite.ErrDeclarationMissing.Newf(
 			"seq %d is a loss sale with no registered_repurchase_declaration (decision 0009)", seq)
 	}
-	seller := s.ctx.accountOwner[sl.Account]
 	group := []event.TaxpayerID{seller}
 	if spouse, ok := s.ctx.spouse[seller]; ok {
 		group = append(group, spouse)
@@ -105,18 +109,23 @@ func (s *state) superficialLoss(it item, sl event.Sell, row *ledger.Row) error {
 	days := it.pack.SuperficialLossWindowDays
 	end := it.date.AddDays(days)
 	provisional := end.After(s.asOf)
-	w, err := s.scan(it, sl.Security, group, it.date.AddDays(-days), end)
+	w, err := s.scan(it, sec, group, it.date.AddDays(-days), end)
 	if err != nil {
 		return err
 	}
 
 	// Registered-plan units count as acquired and held (decision 0009).
 	acquired := w.acquired.Add(decl.Quantity)
+	if w.exchanged != 0 && !acquired.IsZero() {
+		return cite.ErrSubstitutedProperty.Newf(
+			"loss sale seq %d: identical property acquired in its window was replaced by the corporate action at seq %d before the window ended; rule 4 then tests the substituted property, which the engine does not model (decision 0047)",
+			seq, w.exchanged)
+	}
 	heldAtEnd := decl.Quantity
 	for _, tp := range group {
 		heldAtEnd = heldAtEnd.Add(w.held[tp])
 	}
-	reacquired := money.MinQuantity(sl.Quantity, acquired, heldAtEnd)
+	reacquired := money.MinQuantity(qty, acquired, heldAtEnd)
 
 	if !reacquired.IsZero() {
 		for _, a := range w.acquisitions {
@@ -127,14 +136,14 @@ func (s *state) superficialLoss(it item, sl event.Sell, row *ledger.Row) error {
 			s.claimed[a] = seq
 		}
 		loss := money.Amount{}.Sub(row.Disposition.GainLoss)
-		denied, err := loss.MulQuo(reacquired, sl.Quantity)
+		denied, err := loss.MulQuo(reacquired, qty)
 		if err != nil {
 			return err
 		}
 		row.Disposition.Denied = denied
 		row.Disposition.Allowed = row.Disposition.GainLoss.Add(denied)
 		row.Reasons = append(row.Reasons, cite.SLDenied)
-		if reacquired.Cmp(sl.Quantity) < 0 {
+		if reacquired.Cmp(qty) < 0 {
 			row.Reasons = append(row.Reasons, cite.SLPartial)
 		}
 		// Split the denial by units held at the window's end (decision 0003).
@@ -148,7 +157,7 @@ func (s *state) superficialLoss(it item, sl event.Sell, row *ledger.Row) error {
 				return err
 			}
 			s.pending[after] = append(s.pending[after], addition{
-				pool: poolKey{tp, sl.Security}, sale: seq, amount: share, provisional: provisional,
+				pool: poolKey{tp, sec}, sale: seq, amount: share, provisional: provisional,
 			})
 		}
 		if !decl.Quantity.IsZero() {

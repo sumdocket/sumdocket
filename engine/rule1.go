@@ -39,6 +39,14 @@ func (s *state) checkClassifications() error {
 // Opening positions and cash in lieu have no override.
 func (s *state) classifyAll() error {
 	for _, it := range s.items {
+		if secs := corporateSecurities(it.entry.Event); secs != nil {
+			cls, err := s.checkCorporateClass(it, secs[0], secs[1:])
+			if err != nil {
+				return err
+			}
+			s.classOf[it.entry.Seq] = cls
+			continue
+		}
 		t, ok := tradeOf(it.entry.Event)
 		switch e := it.entry.Event.(type) {
 		case event.FractionalCash:
@@ -61,6 +69,35 @@ func (s *state) classifyAll() error {
 		s.classOf[it.entry.Seq] = cls
 	}
 	return nil
+}
+
+// checkCorporateClass requires the security given up and every security
+// received to be classified, and alike (decision 0046 point 8): units keep
+// their classification through a corporate action. It returns that
+// classification.
+func (s *state) checkCorporateClass(it item, old event.SecurityID, receive []event.SecurityID) (event.Classification, error) {
+	class := func(sec event.SecurityID) (event.Classification, error) {
+		list := s.ctx.classifications[sec]
+		if len(list) == 0 {
+			return "", cite.ErrMissingClassification.Newf("seq %d: security %s has no classification", it.entry.Seq, sec)
+		}
+		return list[0].Classification, nil // all entries agree (checkClassifications)
+	}
+	want, err := class(old)
+	if err != nil {
+		return "", err
+	}
+	for _, r := range receive {
+		got, err := class(r)
+		if err != nil {
+			return "", err
+		}
+		if got != want {
+			return "", cite.ErrReorgClassification.Newf("seq %d: %s is classified %s but %s, received for it, is %s (decision 0046)",
+				it.entry.Seq, old, want, r, got)
+		}
+	}
+	return want, nil
 }
 
 // capital reports whether a trade belongs in the capital ledger. A

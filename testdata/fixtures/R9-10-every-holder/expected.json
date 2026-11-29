@@ -1,0 +1,189 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "TGT",
+      "units": "0",
+      "acb": "0",
+      "rows": [
+        {
+          "seq": 10,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 11,
+          "date": "2025-02-04",
+          "event": "buy",
+          "units_in": "50",
+          "units_out": "0",
+          "acb_delta": "800",
+          "units_after": "150",
+          "acb_after": "1800",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 14,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "0",
+          "units_out": "150",
+          "acb_delta": "-1800",
+          "units_after": "0",
+          "acb_after": "0",
+          "disposition": {
+            "proceeds": "1800",
+            "outlays": "0",
+            "acb_allocated": "1800",
+            "gain_loss": "0",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "0"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.SHARE_EXCHANGE"
+          ],
+          "note": "Take-over bid circular of 2025-04-10: 1.5 buyer shares per target share, section 85.1 applies"
+        }
+      ]
+    },
+    {
+      "taxpayer": "T1",
+      "security": "S2",
+      "ticker": "BUY",
+      "units": "225",
+      "acb": "1800",
+      "rows": [
+        {
+          "seq": 14,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "225",
+          "units_out": "0",
+          "acb_delta": "1800",
+          "units_after": "225",
+          "acb_after": "1800",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.SHARE_EXCHANGE",
+            "R03.POOL.ADD"
+          ]
+        }
+      ]
+    },
+    {
+      "taxpayer": "T2",
+      "security": "S1",
+      "ticker": "TGT",
+      "units": "0",
+      "acb": "0",
+      "rows": [
+        {
+          "seq": 12,
+          "date": "2025-02-04",
+          "event": "buy",
+          "units_in": "10",
+          "units_out": "0",
+          "acb_delta": "90",
+          "units_after": "10",
+          "acb_after": "90",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 14,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "0",
+          "units_out": "10",
+          "acb_delta": "-90",
+          "units_after": "0",
+          "acb_after": "0",
+          "disposition": {
+            "proceeds": "90",
+            "outlays": "0",
+            "acb_allocated": "90",
+            "gain_loss": "0",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "0"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.SHARE_EXCHANGE"
+          ],
+          "note": "Take-over bid circular of 2025-04-10: 1.5 buyer shares per target share, section 85.1 applies"
+        }
+      ]
+    },
+    {
+      "taxpayer": "T2",
+      "security": "S2",
+      "ticker": "BUY",
+      "units": "20",
+      "acb": "190",
+      "rows": [
+        {
+          "seq": 13,
+          "date": "2025-02-05",
+          "event": "buy",
+          "units_in": "5",
+          "units_out": "0",
+          "acb_delta": "100",
+          "units_after": "5",
+          "acb_after": "100",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 14,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "15",
+          "units_out": "0",
+          "acb_delta": "90",
+          "units_after": "20",
+          "acb_after": "190",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.SHARE_EXCHANGE",
+            "R03.POOL.ADD"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

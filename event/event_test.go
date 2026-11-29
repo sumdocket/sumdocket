@@ -96,6 +96,7 @@ func TestKinds(t *testing.T) {
 		KindReturnOfCapital, KindReinvestedDistribution, KindSplit, KindFractionalCash,
 		KindOpeningPool, KindOpeningLossBalance, KindFXConversion, KindForeignCashReceipt,
 		KindForeignCashPayment, KindForeignCashTransfer, KindOpeningForeignCash, KindT3Slip,
+		KindReorganization, KindElectedTransfer, KindSpinOff, KindSpinOffElection, KindRolloverElectionOut,
 	}
 	got := Kinds()
 	if len(got) != len(want) {
@@ -218,7 +219,7 @@ func TestOutOfScopeKindsRejectedByName(t *testing.T) {
 	deferred := []string{
 		"drip", "consolidation",
 		"rollover_51", "rollover_85_1", "rollover_86", "rollover_87", "rollover_85",
-		"spin_off", "option_buy", "option_write", "option_exercise", "option_expiry",
+		"option_buy", "option_write", "option_exercise", "option_expiry",
 		"option_assignment", "worthless_shares_election",
 		"gift", "spousal_rollover", "death", "emigration", "reserve",
 		"employee_shares", "flow_through_shares", "partnership_interest", "segregated_fund",
