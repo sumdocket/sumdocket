@@ -95,7 +95,7 @@ func pack(year int) Pack {
 			{7, "Phantom/reinvested distributions and DRIPs", []cite.Code{cite.DistReinvested}},
 			{8, "Splits and consolidations", []cite.Code{cite.SplitUnits, cite.FractionDisposed}},
 			{11, "Foreign-currency securities and cash", []cite.Code{
-				cite.FXTranslated, cite.FXPrecedingDay, cite.FXROCDateLimitation, cite.CashAcquired, cite.CashDisposed,
+				cite.FXTranslated, cite.FXPrecedingDay, cite.FXROCDateLimitation, cite.FXIntegrated, cite.CashAcquired, cite.CashDisposed,
 				cite.CashActualCAD, cite.CashGain, cite.CashLoss, cite.CashRule4NotApplied, cite.CashTransfer, cite.CurrencyExclusion,
 			}},
 			{12, "Inclusion rate", []cite.Code{cite.InclusionRate}},

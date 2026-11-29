@@ -28,7 +28,7 @@ func TestEveryReasonCodeHasCitation(t *testing.T) {
 				t.Errorf("%s: citation %q has non-https URL %q", r.Code, c.Authority, c.URL)
 			}
 			switch c.Kind {
-			case Statute, Administrative, Guide:
+			case Statute, Administrative, Guide, Secondary:
 			default:
 				t.Errorf("%s: citation %q has unknown kind %q", r.Code, c.Authority, c.Kind)
 			}

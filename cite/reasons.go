@@ -21,6 +21,8 @@ const (
 	urlITA261  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html"
 	urlITA2333 = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-233.3.html"
 	urlT1135QA = "https://www.canada.ca/en/revenue-agency/services/tax/international-non-residents/information-been-moved/foreign-reporting/questions-answers-about-form-t1135.html"
+	urlACBCash = "https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-for-foreign-currency-cash/"
+	urlACBFX   = "https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-with-foreign-currency-transactions/"
 	urlFolio   = "https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html"
 )
 
@@ -49,6 +51,7 @@ const (
 	dec0036 = "docs/decisions/0036-schedule-3-currency.md"
 	dec0030 = "docs/decisions/0030-t1135-flag.md"
 	dec0038 = "docs/decisions/0038-t1135-inputs-and-scope.md"
+	dec0043 = "docs/decisions/0043-integrated-conversion.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -75,6 +78,7 @@ const (
 	FXTranslated          Code = "R11.FX.TRANSLATED"
 	FXPrecedingDay        Code = "R11.FX.PRECEDING_DAY"
 	FXROCDateLimitation   Code = "R11.FX.ROC_DATE_LIMITATION"
+	FXIntegrated          Code = "R11.FX.INTEGRATED_CONVERSION"
 	CashAcquired          Code = "R11.CASH.ACQUIRED"
 	CashDisposed          Code = "R11.CASH.DISPOSED"
 	CashActualCAD         Code = "R11.CASH.ACTUAL_CAD"
@@ -121,6 +125,10 @@ var (
 	citeITA39_2   = Citation{"ITA 39(2)", urlITA39, Statute}
 	citeITA39_11  = Citation{"ITA 39(1.1)", urlITA39, Statute}
 	citeITA2333   = Citation{`ITA 233.3(1) "specified foreign property", 233.3(3)`, urlITA2333, Statute}
+	citeITA261_1  = Citation{`ITA 261(1) "relevant spot rate" (a rate "acceptable to the Minister")`, urlITA261, Statute}
+	citeFolioAlt  = Citation{"CRA Folio S5-F4-C1 paras 1.4-1.6 (alternative rates)", urlFolio, Administrative}
+	citeACBCash   = Citation{"AdjustedCostBase.ca, author reply of 2 Apr 2024 (commentary, not CRA)", urlACBCash, Secondary}
+	citeACBFX     = Citation{"AdjustedCostBase.ca, author replies of 5 Oct 2015, 21 Mar 2016, 22 Jan 2018 (commentary, not CRA)", urlACBFX, Secondary}
 	citeT1135QA   = Citation{"CRA Questions and answers about Form T1135", urlT1135QA, Administrative}
 )
 
@@ -250,6 +258,15 @@ var reasons = func() map[Code]Reason {
 			Summary:   "Known limitation: no authority fixes the date for translating a return of capital; the payment date is used by analogy with dividends.",
 			Citations: []Citation{citeFolioDay},
 			Decisions: []string{dec0033},
+		},
+		{
+			Code: FXIntegrated,
+			Summary: "Security priced in a foreign currency, traded in Canadian dollars: the CAD actually paid or received, " +
+				"including the broker's conversion spread and fees once, is the cost or proceeds; no exchange rate is applied. " +
+				"Direct support is non-CRA commentary; official sources are consistent but silent on an embedded spread. " +
+				"Pending confirmation by a Canadian tax specialist.",
+			Citations: []Citation{citeITA261_1, citeFolioAlt, citeT4037, citeACBCash, citeACBFX},
+			Decisions: []string{dec0043},
 		},
 		{
 			Code:      CashAcquired,

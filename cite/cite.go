@@ -25,6 +25,9 @@ const (
 	Administrative Kind = "administrative"
 	// Guide is a current CRA guide or web page.
 	Guide Kind = "guide"
+	// Secondary is commentary by a non-government author. It is never an
+	// authority on its own; a reason citing it says so in its summary.
+	Secondary Kind = "secondary"
 )
 
 // Citation points to one authority.

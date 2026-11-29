@@ -130,6 +130,14 @@ R11.EXCLUSION.APPLIED
   - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
   - decision: docs/decisions/0029-currency-200-exclusion.md
   - decision: docs/decisions/0036-schedule-3-currency.md
+R11.FX.INTEGRATED_CONVERSION
+  Security priced in a foreign currency, traded in Canadian dollars: the CAD actually paid or received, including the broker's conversion spread and fees once, is the cost or proceeds; no exchange rate is applied. Direct support is non-CRA commentary; official sources are consistent but silent on an embedded spread. Pending confirmation by a Canadian tax specialist.
+  - [statute] ITA 261(1) "relevant spot rate" (a rate "acceptable to the Minister") <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+  - [administrative] CRA Folio S5-F4-C1 paras 1.4-1.6 (alternative rates) <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - [secondary] AdjustedCostBase.ca, author reply of 2 Apr 2024 (commentary, not CRA) <https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-for-foreign-currency-cash/>
+  - [secondary] AdjustedCostBase.ca, author replies of 5 Oct 2015, 21 Mar 2016, 22 Jan 2018 (commentary, not CRA) <https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-with-foreign-currency-transactions/>
+  - decision: docs/decisions/0043-integrated-conversion.md
 R11.FX.PRECEDING_DAY
   No Bank of Canada rate was published on the amount's date; the rate of the closest preceding quoted day is used.
   - [administrative] CRA Folio S5-F4-C1 para 1.4 <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>
