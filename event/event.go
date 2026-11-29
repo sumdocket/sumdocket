@@ -196,6 +196,9 @@ type (
 
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
 
+// CheckID checks a user-chosen identifier, naming it field in the error.
+func CheckID(field, id string) error { return checkID(field, id) }
+
 func checkID(field, id string) error {
 	if id == "" {
 		return cite.ErrInvalidEvent.Newf("%s is required", field)
