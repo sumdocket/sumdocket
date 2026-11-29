@@ -49,7 +49,8 @@ tagged commit, and has not changed since.
 sumdocket version
 ```
 
-It prints the version, the full commit, the Go toolchain, and the rule packs the binary
+It prints the version, the full commit with its time (and a marker if the tree had
+uncommitted changes), the Go toolchain and platform, and the rule packs the binary
 carries. A release binary reports exactly `vX.Y.Z` with no uncommitted changes; the
 release workflow refuses to publish one that does not.
 
