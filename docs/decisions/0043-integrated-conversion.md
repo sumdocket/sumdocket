@@ -43,8 +43,8 @@
   classified). No on-point CRA technical interpretation was found.
 - Case B disposal timing: archived IT-95R para 13 (a disposal occurs "at the time funds
   in a foreign currency are used to make a purchase or a payment").
-- Doc 05 does not yet carry this rule; the owner is adding it. Until then this record is
-  the citation.
+- Doc 05 carries this rule as Rule 11a, "Broker-integrated currency conversion (actual
+  CAD outlay)", added 2026-11-29. This record remains the detailed citation.
 
 URLs: <https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-for-foreign-currency-cash/>;
 <https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-with-foreign-currency-transactions/>;
