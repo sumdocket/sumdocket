@@ -220,8 +220,8 @@ registered accounts out; the engine refuses TFSA/RRSP/RRIF).
 
 Trade currency is the row's `currency`. For a US-listed security in a CAD account that
 means a **CAD** buy of a security whose `define_security` currency is USD. The engine
-already accepts that (trade currency is per event), but whether it is correct tax
-treatment is Q5.
+already accepts that (trade currency is per event). Q5 (§7.0) settles the treatment:
+the CAD paid is the ACB (Case A), with `R11.FX.INTEGRATED_CONVERSION` attached.
 
 ### 2.5 Generic column mapper
 
@@ -325,6 +325,9 @@ Each task: tests first, gofmt, lint, CI green on all three OSes, self-review, on
   registered skip, amount cross-check. Fuzz the parser.
 - **E5. Wealthsimple.** Three header variants, BOM, `As of` footer, §2.4 table. Fuzz.
 - **E6. Generic mapper.** Schema reader with line-numbered errors; buy/sell/skip only.
+- **E1a. Integrated-conversion citation.** `R11.FX.INTEGRATED_CONVERSION` in the
+  registry and golden, emitted by the engine per Q5 / Q5a; fixture R11-21. Lands before
+  E5 so the Wealthsimple importer's output is cited from the start.
 - **E7. Slip event and box 42 check.** Event, validation, year-summary flag, citation.
 - **E8. CLI and docs.** `import` command; README section; `importer/testdata/README.md`
   with every source in §1.
@@ -356,7 +359,8 @@ plain-text table, so the reviewed source is text). Provenance labels as before.
 | IW-04 | Wealthsimple: `As of` footer and BOM | ignored cleanly |
 | IW-06 | Wealthsimple: the cash-only pairs of §1.3, CAD and one USD | CAD skipped and counted; USD flagged |
 | IW-07 | Wealthsimple: `Dividend` with no symbol | flagged |
-| IW-05 | Wealthsimple: US-listed buy in CAD | CAD `buy` (only if Q5 approves) |
+| IW-05 | Wealthsimple: US-listed buy in CAD | CAD `buy`; ACB = CAD paid; `R11.FX.INTEGRATED_CONVERSION` |
+| R11-21 | Engine: CAD buy and CAD sell of a USD security, no rates file needed | ACB and proceeds as stated in CAD; the reason code on both rows; no USD pool activity |
 | IM-01 | Mapper: valid schema | events |
 | IM-02 | Mapper: unknown action value, bad date | flags with row numbers |
 | IM-03 | Mapper: commission currency differs | flagged citing 0034 |
@@ -377,11 +381,36 @@ plain-text table, so the reviewed source is text). Provenance labels as before.
 - **Q3: yes.** Wealthsimple `transaction_date` is the trade date, as Questrade's
   `Transaction Date` is. Both importers flag a row whose settlement date is before the
   trade date, or more than about 5 days after it. See Q3a for the latest layout.
-- **Q5: provisional yes.** ACB is the total CAD actually paid, including the broker's FX
-  spread and fees, not the USD price at the BoC rate. Citation research (ITA 261, Folio
-  S5-F4-C1, T4037, adjustedcostbase.ca) is under way, to be locked as a doc 05 rule with
-  quotes and URLs. Until then the decision is recorded **provisional** and rows using it
-  carry that note.
+- **Q5: resolved (citations verified by the owner), with a recorded caveat.**
+  - **Case A, integrated conversion** (the broker converts CAD to USD as part of the
+    trade, or the account is CAD): ACB = the actual CAD paid, including the FX spread and
+    fees, counted once. No BoC translation; nothing goes through a USD cash pool.
+  - **Case B, USD already in the account:** two legs, as already built (0024, 0033,
+    0034). The security's ACB is the USD cost at the trade-date rate; spending the USD is
+    a disposal of USD cash against its own CAD ACB, so earlier conversion costs land in the
+    currency gain or loss (subject to the $200 net exclusion, 0029), not in the shares.
+    Authority for the disposal timing: archived IT-95R para 13.
+  - **Authority and its limits, to be written into the decision verbatim:**
+    - Direct support for Case A is **author guidance, not CRA**: adjustedcostbase.ca
+      replies of 2 Apr 2024 ("you can simply use the CAD$ amount as the purchase price")
+      and 22 Jan 2018 ("Your ACB of the USD$ would reflect the 1.5% conversion fee").
+    - Official sources are consistent but **silent on an embedded retail spread**: ITA
+      261(1) ("another rate of exchange that is acceptable to the Minister"); Folio
+      S5-F4-C1 paras 1.4–1.6 (conditions for alternative rates); T4037 (commissions and
+      legal fees are part of ACB; FX spread never classified). No on-point CRA technical
+      interpretation was found.
+    - adjustedcostbase.ca's older annual-average-rate allowance is **outdated** (CRA
+      removed that wording) and is **not** implemented.
+    - The spread-allocation policy is recorded as **pending confirmation by a Canadian tax
+      specialist**. It is not silently assumed: every row that relies on it carries a
+      reason code saying so (below).
+  - **Engine effect.** Case A is already expressible: a `buy` in CAD of a security whose
+    `define_security` currency is USD. What is missing is the citation. A new reason code,
+    proposed `R11.FX.INTEGRATED_CONVERSION`, goes on any buy or sell whose trade currency
+    is CAD for a non-CAD security. Its golden text cites the sources above and states the
+    pending-confirmation caveat. This fills the purchase side; the proceeds side is Q5a.
+  - **Doc 05:** the owner adds the rule there; this repo cites the decision record until
+    05 carries it.
 - **Q13: by `Activity Type`, never by the blank action alone.** Blank action +
   `Dividends` is treated as a dividend, and the report notes the blank action. Blank
   action + anything else is flagged. (The sample's rows are RRSP, so the registered rule
@@ -389,7 +418,13 @@ plain-text table, so the reviewed source is text). Provenance labels as before.
   why flagging beats guessing.)
 - **Leans stated, to confirm when the decisions are written:** Q4 (b), a `source` field on
   events; Q6, REI → `buy` + flag; Q9, drop T5 to v0.2; Q11, skip and count registered rows.
-- **Still open:** Q2, Q3a, Q7, Q8, Q10, Q12.
+- **Still open:** Q2, Q3a, Q5a, Q7, Q8, Q10, Q12.
+
+**Q5a (new). The sell side of Case A.** A US-listed security sold in a CAD account
+reports CAD proceeds net of the broker's spread. The research covered purchases. Apply
+the same rule to proceeds (proceeds = actual CAD received, spread reducing them once, same
+reason code and caveat)? Wealthsimple applies its conversion fee to both buys and sells
+(sparxtrading.com review), so the case will occur. I will not assume it.
 
 **Q3a (new). Latest Wealthsimple layout.** §1.3a: in that layout the description's
 "executed at" date can be one day **after** `effective_date`. If `effective_date` is used
