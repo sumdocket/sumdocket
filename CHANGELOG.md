@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to Sumdocket are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 1.0, a minor version
+may change the event-file format; such changes are always listed under **Breaking**,
+because a journal written for an older format stops loading until it is updated.
+
+How releases are made and verified: [docs/releasing.md](docs/releasing.md).
+
+## [Unreleased]
+
+The first release, planned as v0.1.0.
+
+### Added
+
+- **Event journal:** a strict JSON Lines event file
+  ([format](docs/event-file-format.md)), stored in a local SQLite journal with a SHA-256
+  hash chain; corrections are reversal events, never edits.
+- **Engine:** exact rational arithmetic; every ledger row carries reason codes that
+  resolve to Income Tax Act sections, CRA guidance and the engine's decision records;
+  missing or ambiguous facts stop the calculation with an error.
+- **Rules:** classification as capital or business; ACB and gains with each commission
+  counted once; identical-property pooling across taxable accounts per owner;
+  superficial losses, including a spouse's purchases and repurchases in a registered
+  plan, which the user declares (registered accounts themselves are not tracked); return
+  of capital, reinvested distributions and DRIPs; splits, consolidations and cash in
+  lieu; per-year inclusion rate; net-capital-loss balances, reported but not applied (you
+  choose how to apply them on your return).
+- **Rule packs** for tax years 2025 and 2026. For 2026 the year summary is available;
+  only the Schedule 3 export is refused until CRA publishes the 2026 line mapping.
+- **Refusals with stable error codes:** each refusal names an `E.*` code (for example
+  `E.R04.DECLARATION_MISSING`, `E.R09.FMV_REQUIRED`) instead of producing a plausible
+  wrong number.
+- **Foreign currency:** each amount at the Bank of Canada rate for its own date, foreign
+  cash as property with its own ACB, the $200 net exclusion, and broker-integrated
+  conversions at the actual CAD amount (pending a tax specialist's confirmation,
+  decision 0043).
+- **Corporate actions:** conversions (ITA 51), share exchanges (85.1), reorganizations of
+  capital (86), amalgamations (87), section 85 transfers, taxable exchanges, the 85.1
+  election-out, and foreign spin-offs with or without the 86.1 election.
+- **Reports:** per-security ledger, year summary, 2025 Schedule 3 lines, the T1135 flag
+  (whether Form T1135 is required, and Part A or B, from cost amount at any time in the
+  year), T3 slip checks, and dividends in kind from non-elected spin-offs.
+- **Importers:** Questrade and Wealthsimple exports and any CSV through a schema, each
+  proposing events with their source row for review before loading.
+- **CLI:** `init`, `load`, `ledger`, `year`, `rates fetch`, `import` and `version`.
+- **Golden fixtures:** public worked examples with exact expected output for every rule
+  the engine implements.
+
+### Known limitations
+
+- **Registered accounts (TFSA, RRSP, RRIF) are out of scope for v0.1.** Defining one is
+  refused with `E.SCOPE.UNSUPPORTED_EVENT`; only a declared registered-plan repurchase
+  enters the superficial-loss test. Full registered tracking is planned for v0.3.
+- Also recorded in the [decision records](docs/decisions/): gift portions on rollovers,
+  86.1 eligibility (attested, not checked), loss-producing section 85 transfers
+  (refused), substituted property in superficial-loss windows (refused), and the 2026
+  Schedule 3 lines (waiting for CRA's 2026 guide).
