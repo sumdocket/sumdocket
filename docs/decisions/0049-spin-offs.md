@@ -1,6 +1,7 @@
 # 0049 — Spin-offs: 86.1 with the taxpayer's election; 52(2) without it
 
-- Status: accepted (PR #9 review, 2026-11-29)
+- Status: accepted. The plan was approved with amendments in the PR #9 review of
+  2026-11-29; the implementation was approved with notes in the review of the same day.
 - Plan questions: slice C Q8, Q9
 - Kind: statute
 
@@ -23,6 +24,15 @@
 4. **Election timing.** The election is filed with the return, so it is often entered
    after the distribution. Until it is, results use point 2; entering it changes them.
 5. Domestic spin-offs are not 86.1 (0046 point 10).
+6. **Eligibility is attested, not checked: known limitation.** 86.1 covers foreign
+   spin-offs only. Whether a distribution is eligible under 86.1(2)(a)–(e) (the distribution covers
+   all the taxpayer's common shares and consists solely of common shares the distributing
+   corporation owned; both corporations are US-resident, widely held and listed, and the
+   distribution is tax-free to US shareholders, or for a prescribed distribution the same
+   in a treaty country; and the corporation gives the Minister the required information
+   within six months) depends on facts about the corporations that the
+   engine cannot see. The `spin_off` event's `attest` names the issuer documents that
+   establish them; with the taxpayer's election the engine applies 86.1 on that basis.
 
 ## Authority
 

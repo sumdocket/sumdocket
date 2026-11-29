@@ -1,6 +1,7 @@
 # 0046 — Corporate actions: events, inputs and FMV timing
 
-- Status: accepted (PR #9 review, 2026-11-29)
+- Status: accepted. The plan was approved with amendments in the PR #9 review of
+  2026-11-29; the implementation was approved with notes in the review of the same day.
 - Plan questions: slice C Q2, Q3, Q4, Q9, Q10, Q12 (docs/plan/slice-c-rollovers.md)
 - Kind: engine choice (input shape), refining 0025
 

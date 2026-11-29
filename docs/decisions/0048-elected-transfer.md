@@ -1,6 +1,7 @@
 # 0048 — Route 85: the elected amount, cost allocation, losses refused
 
-- Status: accepted (PR #9 review, 2026-11-29)
+- Status: accepted. The plan was approved with amendments in the PR #9 review of
+  2026-11-29; the implementation was approved with notes in the review of the same day.
 - Plan questions: slice C Q1, Q11; review notes 1 and 2
 - Kind: statute (the formulas); engine choice (the loss refusal)
 

@@ -1,6 +1,7 @@
 # 0047 — Rollover routes 51, 85.1, 86, 87; taxable exchanges; the 85.1 election-out
 
-- Status: accepted (PR #9 review, 2026-11-29)
+- Status: accepted. The plan was approved with amendments in the PR #9 review of
+  2026-11-29; the implementation was approved with notes in the review of the same day.
 - Plan questions: slice C Q5, Q6, Q7, Q11
 - Kind: statute (the formulas); engine choice (scope and refusals)
 
@@ -24,9 +25,16 @@ For each pool holding the old security, with units U and ACB A:
    disposition at the FMV of the shares received, which then cost their FMV. The
    reorganization must then give `fmv_per_unit` for every class (`E.R09.FMV_REQUIRED`);
    other holders still roll over.
-3. **Benefit to a related person (Q5)** (51(2), 86(2), 87(4)'s gift portion) is not
-   modelled in v0.1; the `attest` confirms none.
-4. **Losses and rule 4 (Q11).** Routes 51, 85.1, 86 and 87 produce no loss by construction. A
+3. **Benefit to a related person (Q5): known limitation.** The gift-portion rules in
+   51(2), 86(2) and 87(4)(c)–(e) change the proceeds, deny the loss and reduce the cost
+   where part of the value goes to a related person. They are not modelled in v0.1; the
+   `attest` confirms none applies.
+4. **Choosing the route.** The statute ranks the routes, and the user picks the one the
+   documents establish: 51(1) does not apply to an exchange to which 85(1) or section 86
+   applies (51(4)), and 86(1) does not apply where 85(1) applies (86(3)). So a
+   conversion that is also a reorganization of capital is entered as route 86, and a
+   transfer with a joint 85(1) election as an `elected_transfer`, never as 51 or 86.
+5. **Losses and rule 4 (Q11).** Routes 51, 85.1, 86 and 87 produce no loss by construction. A
    `taxable` exchange or an election-out can: rule 4 then runs as for a sale, with the
    registered-repurchase declaration (0009) referencing the reorganization; that one
    declaration serves every taxpayer with a loss on it. A nonzero quantity means
@@ -42,7 +50,7 @@ For each pool holding the old security, with units U and ACB A:
    of the sold security and a corporate action replacing it before the window ends,
    rather than reporting the loss as allowed. Without a reacquisition nothing can be
    denied, and the exchange goes ahead.
-5. **Refusals:** no taxpayer holds the old security on the date (`E.R09.NO_HOLDING`); a received security is
+6. **Refusals:** no taxpayer holds the old security on the date (`E.R09.NO_HOLDING`); a received security is
    not defined or not classified like the old one (`E.R09.CLASSIFICATION_MISMATCH`);
    boot on 51, 85.1 or 87; missing FMVs where 0046 point 3 requires them. A business
    security is converted outside the capital ledger and listed as excluded.

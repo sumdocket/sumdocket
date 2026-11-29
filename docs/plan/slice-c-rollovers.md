@@ -162,7 +162,8 @@ The 85.1 election-out (reporting the gain instead of rolling over) is per taxpay
   that forbids it; a missing or empty `attest`; an 85 elected amount without the
   property's FMV; a spin-off FMV missing; business-classified units (excluded rows, as
   for ROC, 0005).
-- **Superficial loss:** a rollover produces no loss. A taxable exchange (Q7) can; the new
+- **Superficial loss:** a rollover produces no loss (a loss-producing 85 election is
+  refused; §7.0, Q11). A taxable exchange (Q7) can; the new
   shares are not identical property to the old (different corporation or class), so rule
   4 runs as for any sale against later acquisitions of the old security only (Q11).
 - **Year summary:** boot gains and taxable exchanges are dispositions on Schedule 3's
