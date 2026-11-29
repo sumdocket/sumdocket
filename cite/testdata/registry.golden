@@ -104,6 +104,27 @@ R08.FRACTION.CASH_IN_LIEU
 R08.SPLIT.UNITS_REPLACED
   Split or consolidation: every unit is replaced proportionally; total ACB is unchanged and nothing is acquired.
   - [administrative] CRA IT-65 Stock Splits and Consolidations (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html>
+R09.ROLLOVER.AMALGAMATION
+  Amalgamation: the old shares are deemed disposed of at their ACB (no gain) and the new corporation's shares cost that ACB.
+  - [statute] ITA 87(4) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-87.html>
+  - decision: docs/decisions/0046-corporate-action-events.md
+  - decision: docs/decisions/0047-rollover-routes.md
+R09.ROLLOVER.CONVERSION
+  Convertible property exchanged for shares of the same corporation: not a disposition; its ACB becomes the cost of the shares received.
+  - [statute] ITA 51(1)(c)-(d) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-51.html>
+  - decision: docs/decisions/0046-corporate-action-events.md
+  - decision: docs/decisions/0047-rollover-routes.md
+R09.ROLLOVER.FMV_ALLOCATION
+  Cost of the shares received split among their classes by relative FMV immediately after the exchange (or the issuer's allocation percentages).
+  - [statute] ITA 51(1)(c)-(d) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-51.html>
+  - [statute] ITA 87(4) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-87.html>
+  - decision: docs/decisions/0046-corporate-action-events.md
+R09.ROLLOVER.SHARE_EXCHANGE
+  Share-for-share exchange: the old shares are deemed disposed of at their ACB (no gain) and the shares received cost that ACB.
+  - [statute] ITA 85.1(1)(a), 85.1(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.1.html>
+  - [statute] ITA 85.1(5)-(6) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.1.html>
+  - decision: docs/decisions/0046-corporate-action-events.md
+  - decision: docs/decisions/0047-rollover-routes.md
 R11.CASH.ACQUIRED
   Foreign currency acquired; its CAD cost is averaged into the taxpayer's pool for that currency, across their accounts.
   - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>

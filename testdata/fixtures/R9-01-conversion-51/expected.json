@@ -1,0 +1,73 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXA.PR",
+      "units": "0",
+      "acb": "0",
+      "rows": [
+        {
+          "seq": 7,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "100",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD"
+          ]
+        },
+        {
+          "seq": 8,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "0",
+          "units_out": "100",
+          "acb_delta": "-1000",
+          "units_after": "0",
+          "acb_after": "0",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.CONVERSION"
+          ],
+          "note": "Example Corp notice of conversion, 2025-05-15: each preferred share converts into 0.5 common shares of the same corporation; no other consideration"
+        }
+      ]
+    },
+    {
+      "taxpayer": "T1",
+      "security": "S2",
+      "ticker": "EXA",
+      "units": "50",
+      "acb": "1000",
+      "rows": [
+        {
+          "seq": 8,
+          "date": "2025-06-02",
+          "event": "reorganization",
+          "units_in": "50",
+          "units_out": "0",
+          "acb_delta": "1000",
+          "units_after": "50",
+          "acb_after": "1000",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R09.ROLLOVER.CONVERSION",
+            "R03.POOL.ADD"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

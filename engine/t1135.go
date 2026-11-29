@@ -117,6 +117,8 @@ func (s *state) trackHoldings(it item) error {
 				h.units[k] = after
 			}
 		}
+	case event.Reorganization:
+		return exchangeAccounts(h.units, e.Security, e.Receive)
 	case event.ReturnOfCapital:
 		// The cash goes to each account by the units it held on the record
 		// date (decision 0038). A negative return of capital pays nothing.

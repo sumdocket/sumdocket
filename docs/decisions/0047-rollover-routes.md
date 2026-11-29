@@ -24,16 +24,23 @@ For each pool holding the old security, with units U and ACB A:
    disposition at the FMV of the shares received, which then cost their FMV.
 3. **Benefit to a related person (Q5)** (51(2), 86(2), 87(4)'s gift portion) is not
    modelled in v0.1; the `attest` confirms none.
-4. **Losses (Q11).** Routes 51, 85.1, 86 and 87 produce no loss by construction. A
+4. **Losses and rule 4 (Q11).** Routes 51, 85.1, 86 and 87 produce no loss by construction. A
    `taxable` exchange or an election-out can: rule 4 then runs as for a sale, with the
-   registered-repurchase declaration (0009) referencing the reorganization. Received
-   shares are a different property, not identical or substituted property for the old
-   ones; that is a known limitation where substituted-property facts would matter. Two
+   registered-repurchase declaration (0009) referencing the reorganization. Shares
+   received are acquisitions of that security in its own windows (0046 point 9). Two
    members of one declared household both realizing a loss on the same exchange is
    refused (their windows would overlap, 0018).
-5. **Refusals:** no taxpayer holds the old security on the date; a received security is
-   not defined or not classified like the old one; boot on 51, 85.1 or 87; missing FMVs
-   where 0046 point 3 requires them.
+   **Substituted property.** Rule 4's second test is ownership of the property *or the
+   substituted property* at the window's end (05 rule 4), and 53(1)(f) adds the denied
+   loss to it. The engine does not trace substituted property, so it refuses
+   (`E.R04.SUBSTITUTED_PROPERTY`) a loss sale whose window contains both a reacquisition
+   of the sold security and a corporate action replacing it before the window ends,
+   rather than reporting the loss as allowed. Without a reacquisition nothing can be
+   denied, and the exchange goes ahead.
+5. **Refusals:** no taxpayer holds the old security on the date (`E.R09.NO_HOLDING`); a received security is
+   not defined or not classified like the old one (`E.R09.CLASSIFICATION_MISMATCH`);
+   boot on 51, 85.1 or 87; missing FMVs where 0046 point 3 requires them. A business
+   security is converted outside the capital ledger and listed as excluded.
 
 ## Authority
 

@@ -90,6 +90,7 @@ func TestCorporateActionsInvalid(t *testing.T) {
 		"reorg zero units":      r(func(e *Reorganization) { e.Receive[0].UnitsPerOld = money.Quantity{} }),
 		"reorg missing FMV":     r(func(e *Reorganization) { e.Receive[1].FMVPerUnit = nil }),
 		"reorg FMV and percent": r(func(e *Reorganization) { e.Receive[0].Percent = ptr(amt(t, "50")) }),
+		"reorg zero FMV":        r(func(e *Reorganization) { e.Receive[0].FMVPerUnit = ptr(money.Amount{}) }),
 		"reorg zero boot":       r(func(e *Reorganization) { e.BootPerOld = ptr(money.Amount{}) }),
 		"reorg boot on 51":      r(func(e *Reorganization) { e.Route = Route51 }),
 		"reorg boot on 85.1":    r(func(e *Reorganization) { e.Route = Route851 }),

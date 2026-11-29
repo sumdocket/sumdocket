@@ -4,16 +4,228 @@ import (
 	"testing"
 
 	"github.com/sumdocket/sumdocket/cite"
+	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/ledger"
 )
+
+// newSecurities defines S2 and S3, classified capital (seq 5-8 after defs).
+const newSecurities = `{"kind":"define_security","id":"S2","issuer":"Y","class":"common","currency":"CAD"}
+{"kind":"classify","security":"S2","classification":"capital"}
+{"kind":"define_security","id":"S3","issuer":"Y","class":"preferred","currency":"CAD"}
+{"kind":"classify","security":"S3","classification":"capital"}
+`
+
+func reorgLine(route, receive string) string {
+	return `{"kind":"reorganization","route":"` + route + `","security":"S1","date":"2025-06-02","currency":"CAD","receive":` +
+		receive + `,"attest":"circular"}` + "\n"
+}
+
+func poolOf(t *testing.T, res *ledger.Result, tp event.TaxpayerID, sec event.SecurityID) ledger.Pool {
+	t.Helper()
+	for _, p := range res.Pools {
+		if p.Taxpayer == tp && p.Security == sec {
+			return p
+		}
+	}
+	t.Fatalf("no pool %s/%s", tp, sec)
+	return ledger.Pool{}
+}
+
+func lastRow(p ledger.Pool) ledger.Row { return p.Rows[len(p.Rows)-1] }
+
+func wantPool(t *testing.T, p ledger.Pool, units, acb string) {
+	t.Helper()
+	if p.Units.Exact() != units || p.ACB.Exact() != acb {
+		t.Errorf("pool %s/%s = %s / %s, want %s / %s", p.Taxpayer, p.Security, p.Units, p.ACB, units, acb)
+	}
+}
+
+func wantReasons(t *testing.T, row ledger.Row, want ...cite.Code) {
+	t.Helper()
+	if len(row.Reasons) != len(want) {
+		t.Errorf("seq %d reasons = %v, want %v", row.Seq, row.Reasons, want)
+		return
+	}
+	for i := range want {
+		if row.Reasons[i] != want[i] {
+			t.Errorf("seq %d reasons = %v, want %v", row.Seq, row.Reasons, want)
+			return
+		}
+	}
+}
+
+func computeOK(t *testing.T, in string) *ledger.Result {
+	t.Helper()
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+func computeErr(t *testing.T, name, in string, code cite.ErrorCode) {
+	t.Helper()
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
+	if !cite.IsCode(err, code) || res != nil {
+		t.Errorf("%s: res = %v, err = %v; want nil, %s", name, res, err, code)
+	}
+}
+
+// 05-ex 9A: a $1,000 ACB convertible holding exchanged solely for 50
+// shares carries $1,000 into them; 51(1)(c): not a disposition.
+func TestRoute51Conversion(t *testing.T) {
+	in := defs + newSecurities + trade("buy", "2025-02-03", "100", "1000") +
+		reorgLine("51", `[{"security":"S2","units_per_old":"0.5"}]`)
+	res := computeOK(t, in)
+	old, got := poolOf(t, res, "T1", "S1"), poolOf(t, res, "T1", "S2")
+	wantPool(t, old, "0", "0")
+	wantPool(t, got, "50", "1000")
+	r := lastRow(old)
+	if r.Disposition != nil || r.UnitsOut.Exact() != "100" || r.ACBDelta.Exact() != "-1000" || r.Note != "circular" {
+		t.Errorf("old row = %+v", r)
+	}
+	wantReasons(t, r, cite.ClassCapital, cite.RolloverConversion)
+	wantReasons(t, lastRow(got), cite.ClassCapital, cite.RolloverConversion, cite.PoolAdd)
+}
+
+// 05-ex 9B: $1,000 ACB exchanged for shares worth $1,600: the deemed
+// disposition at ACB is reported with no gain; the new ACB is $1,000.
+func TestRoute851ShareExchange(t *testing.T) {
+	for _, route := range []string{"85.1", "85.1(5)"} {
+		in := defs + newSecurities + trade("buy", "2025-02-03", "100", "1000") +
+			reorgLine(route, `[{"security":"S2","units_per_old":"2","fmv_per_unit":"8"}]`)
+		res := computeOK(t, in)
+		wantPool(t, poolOf(t, res, "T1", "S2"), "200", "1000")
+		d := lastRow(poolOf(t, res, "T1", "S1")).Disposition
+		if d == nil || d.Proceeds.Exact() != "1000" || d.ACBAllocated.Exact() != "1000" || !d.GainLoss.IsZero() || !d.Allowed.IsZero() {
+			t.Errorf("%s: disposition = %+v", route, d)
+		}
+		wantReasons(t, lastRow(poolOf(t, res, "T1", "S1")), cite.ClassCapital, cite.RolloverShareExchange)
+	}
+}
+
+// 05-ex 9D: old ACB $1,200; new classes worth 3:1 give $900 / $300, by
+// FMV or by the issuer's percentages.
+func TestRoute87Amalgamation(t *testing.T) {
+	for name, receive := range map[string]string{
+		"fmv":     `[{"security":"S2","units_per_old":"1","fmv_per_unit":"30"},{"security":"S3","units_per_old":"0.5","fmv_per_unit":"20"}]`,
+		"percent": `[{"security":"S2","units_per_old":"1","allocation_percent":"75"},{"security":"S3","units_per_old":"0.5","allocation_percent":"25"}]`,
+	} {
+		in := defs + newSecurities + trade("buy", "2025-02-03", "100", "1200") + reorgLine("87", receive)
+		res := computeOK(t, in)
+		wantPool(t, poolOf(t, res, "T1", "S2"), "100", "900")
+		wantPool(t, poolOf(t, res, "T1", "S3"), "50", "300")
+		wantReasons(t, lastRow(poolOf(t, res, "T1", "S1")), cite.ClassCapital, cite.RolloverAmalgamation, cite.RolloverFMVAllocation)
+		wantReasons(t, lastRow(poolOf(t, res, "T1", "S3")), cite.ClassCapital, cite.RolloverAmalgamation, cite.RolloverFMVAllocation, cite.PoolAdd)
+		if d := lastRow(poolOf(t, res, "T1", "S1")).Disposition; d == nil || d.Proceeds.Exact() != "1200" {
+			t.Errorf("%s: disposition = %+v", name, d)
+		}
+	}
+}
+
+// Every holder is rolled over; units move account by account (T1135,
+// decision 0038), and an existing pool of the new security averages in.
+func TestReorganizationEveryHolderAndAccount(t *testing.T) {
+	in := defs + newSecurities + `{"kind":"define_account","id":"A2","taxpayer":"T1","type":"taxable"}
+{"kind":"define_taxpayer","id":"T2"}
+{"kind":"define_account","id":"B1","taxpayer":"T2","type":"taxable"}
+` + trade("buy", "2025-02-03", "100", "1000") +
+		`{"kind":"buy","account":"A2","security":"S1","trade_date":"2025-02-04","settlement_date":"2025-02-04","quantity":"50","cost":"800","commission":"0","currency":"CAD"}
+{"kind":"buy","account":"B1","security":"S1","trade_date":"2025-02-04","settlement_date":"2025-02-04","quantity":"10","cost":"90","commission":"0","currency":"CAD"}
+{"kind":"buy","account":"B1","security":"S2","trade_date":"2025-02-05","settlement_date":"2025-02-05","quantity":"5","cost":"100","commission":"0","currency":"CAD"}
+` + reorgLine("85.1", `[{"security":"S2","units_per_old":"1.5"}]`)
+	s, res, err := compute(load(t, in), dt(t, "2025-12-31"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPool(t, poolOf(t, res, "T1", "S2"), "225", "1800")
+	wantPool(t, poolOf(t, res, "T2", "S2"), "20", "190")
+	for k, want := range map[accountKey]string{
+		{"T1", "A1", "S2"}: "150", {"T1", "A2", "S2"}: "75", {"T2", "B1", "S2"}: "20",
+		{"T1", "A1", "S1"}: "0", {"T2", "B1", "S1"}: "0",
+	} {
+		if got := s.held.units[k]; got.Exact() != want {
+			t.Errorf("held %v = %s, want %s", k, got, want)
+		}
+	}
+}
+
+func TestReorganizationRefusals(t *testing.T) {
+	held := defs + newSecurities + trade("buy", "2025-02-03", "100", "1000")
+	computeErr(t, "nobody holds the old security", defs+newSecurities+reorgLine("85.1", `[{"security":"S2","units_per_old":"1"}]`), cite.ErrReorgNoHolding)
+	computeErr(t, "received classified differently", held+`{"kind":"define_security","id":"S9","issuer":"Z","class":"common","currency":"CAD"}
+{"kind":"classify","security":"S9","classification":"business"}
+`+reorgLine("85.1", `[{"security":"S9","units_per_old":"1"}]`), cite.ErrReorgClassification)
+	computeErr(t, "received unclassified", held+`{"kind":"define_security","id":"S9","issuer":"Z","class":"common","currency":"CAD"}
+`+reorgLine("85.1", `[{"security":"S9","units_per_old":"1"}]`), cite.ErrMissingClassification)
+	computeErr(t, "classification conflict on the received security", held+`{"kind":"classify","security":"S2","classification":"business"}
+`+reorgLine("85.1", `[{"security":"S2","units_per_old":"1"}]`), cite.ErrClassificationChange)
+}
+
+// A business-classified security is converted outside the capital ledger.
+func TestReorganizationOfBusinessSecurity(t *testing.T) {
+	in := `{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"S1","issuer":"X","class":"common","currency":"CAD"}
+{"kind":"classify","security":"S1","classification":"business"}
+{"kind":"define_security","id":"S2","issuer":"Y","class":"common","currency":"CAD"}
+{"kind":"classify","security":"S2","classification":"business"}
+` + trade("buy", "2025-02-03", "100", "1000") + reorgLine("85.1", `[{"security":"S2","units_per_old":"1"}]`) +
+		`{"kind":"sell","account":"A1","security":"S2","trade_date":"2025-07-02","settlement_date":"2025-07-02","quantity":"100","proceeds":"1500","commission":"0","currency":"CAD"}
+`
+	res := computeOK(t, in)
+	if len(res.Pools) != 0 || len(res.Excluded) != 3 || res.Excluded[1].Event != string(event.KindReorganization) {
+		t.Errorf("pools = %v, excluded = %+v", res.Pools, res.Excluded)
+	}
+}
+
+// Rule 4 tests the substituted property at the window's end (05 rule 4),
+// which the engine does not model: a reacquisition of the sold security
+// converted inside the window is refused. Without a reacquisition the
+// window denies nothing and the exchange is fine.
+func TestReorganizationInsideSuperficialLossWindow(t *testing.T) {
+	base := defs + newSecurities + trade("buy", "2025-02-03", "100", "1000") +
+		trade("sell", "2025-05-20", "100", "600") +
+		`{"kind":"registered_repurchase_declaration","sale":10,"quantity":"0"}
+`
+	rebuy := trade("buy", "2025-05-25", "100", "650")
+	computeErr(t, "reacquired then converted", base+rebuy+reorgLine("85.1", `[{"security":"S2","units_per_old":"1"}]`), cite.ErrSubstitutedProperty)
+
+	kept := defs + newSecurities + trade("buy", "2025-02-03", "200", "2000") + trade("sell", "2025-05-20", "100", "600") +
+		`{"kind":"registered_repurchase_declaration","sale":10,"quantity":"0"}
+` + reorgLine("85.1", `[{"security":"S2","units_per_old":"1"}]`)
+	res := computeOK(t, kept) // nothing reacquired: the loss stands
+	if d := poolOf(t, res, "T1", "S1").Rows[1].Disposition; !d.Denied.IsZero() || d.Allowed.Exact() != "-400" {
+		t.Errorf("no reacquisition: disposition = %+v", d)
+	}
+	in := base + rebuy + `{"kind":"reorganization","route":"85.1","security":"S1","date":"2025-06-25","currency":"CAD","receive":[{"security":"S2","units_per_old":"1"}],"attest":"circular"}
+`
+	res = computeOK(t, in) // day 36: after the window
+	if d := poolOf(t, res, "T1", "S1").Rows[1].Disposition; d.Denied.Exact() != "400" {
+		t.Errorf("denied = %s, want 400", d.Denied)
+	}
+}
+
+// Shares received are acquisitions for rule 4 (decision 0046 point 9): a
+// loss sale of S2 followed by receiving S2 in the window is superficial.
+func TestReceivedSharesAreAcquisitions(t *testing.T) {
+	in := defs + newSecurities + trade("buy", "2025-02-03", "10", "100") +
+		`{"kind":"buy","account":"A1","security":"S2","trade_date":"2025-02-03","settlement_date":"2025-02-03","quantity":"10","cost":"500","commission":"0","currency":"CAD"}
+{"kind":"sell","account":"A1","security":"S2","trade_date":"2025-05-25","settlement_date":"2025-05-25","quantity":"10","proceeds":"300","commission":"0","currency":"CAD"}
+{"kind":"registered_repurchase_declaration","sale":11,"quantity":"0"}
+` + reorgLine("85.1", `[{"security":"S2","units_per_old":"1"}]`)
+	res := computeOK(t, in)
+	s2 := poolOf(t, res, "T1", "S2")
+	if d := s2.Rows[1].Disposition; d.Denied.Exact() != "200" {
+		t.Errorf("denied = %s, want 200", d.Denied)
+	}
+	wantPool(t, s2, "10", "300") // $100 rolled over plus the $200 denied loss
+}
 
 // Until the engine applies a corporate-action kind it refuses the journal
 // rather than ignoring the event.
 func TestCorporateActionsNotYetAppliedAreRefused(t *testing.T) {
-	in := defs + `{"kind":"define_security","id":"S2","issuer":"Y","class":"common","currency":"CAD"}
-{"kind":"reorganization","route":"85.1","security":"S1","date":"2025-06-02","currency":"CAD","receive":[{"security":"S2","units_per_old":"1"}],"attest":"circular"}
-`
-	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
-	if !cite.IsCode(err, cite.ErrUnsupportedEvent) || res != nil {
-		t.Errorf("res = %v, err = %v; want nil, %s", res, err, cite.ErrUnsupportedEvent)
-	}
+	in := defs + newSecurities + trade("buy", "2025-02-03", "100", "1000") +
+		reorgLine("86", `[{"security":"S2","units_per_old":"1"}]`)
+	computeErr(t, "route 86", in, cite.ErrUnsupportedEvent)
 }

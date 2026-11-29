@@ -23,6 +23,9 @@ const (
 	urlT1135QA = "https://www.canada.ca/en/revenue-agency/services/tax/international-non-residents/information-been-moved/foreign-reporting/questions-answers-about-form-t1135.html"
 	urlACBCash = "https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-for-foreign-currency-cash/"
 	urlACBFX   = "https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-with-foreign-currency-transactions/"
+	urlITA51   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-51.html"
+	urlITA851  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.1.html"
+	urlITA87   = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-87.html"
 	urlFolio   = "https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html"
 )
 
@@ -53,6 +56,8 @@ const (
 	dec0038 = "docs/decisions/0038-t1135-inputs-and-scope.md"
 	dec0043 = "docs/decisions/0043-integrated-conversion.md"
 	dec0045 = "docs/decisions/0045-slip-entry.md"
+	dec0046 = "docs/decisions/0046-corporate-action-events.md"
+	dec0047 = "docs/decisions/0047-rollover-routes.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -78,6 +83,10 @@ const (
 	DistReinvested        Code = "R07.DIST.REINVESTED"
 	ACBOpeningAttested    Code = "R02.ACB.OPENING_ATTESTED"
 	SplitUnits            Code = "R08.SPLIT.UNITS_REPLACED"
+	RolloverConversion    Code = "R09.ROLLOVER.CONVERSION"
+	RolloverShareExchange Code = "R09.ROLLOVER.SHARE_EXCHANGE"
+	RolloverAmalgamation  Code = "R09.ROLLOVER.AMALGAMATION"
+	RolloverFMVAllocation Code = "R09.ROLLOVER.FMV_ALLOCATION"
 	FractionDisposed      Code = "R08.FRACTION.CASH_IN_LIEU"
 	FXTranslated          Code = "R11.FX.TRANSLATED"
 	FXPrecedingDay        Code = "R11.FX.PRECEDING_DAY"
@@ -134,6 +143,10 @@ var (
 	citeFolioAlt  = Citation{"CRA Folio S5-F4-C1 paras 1.4-1.6 (alternative rates)", urlFolio, Administrative}
 	citeACBCash   = Citation{"AdjustedCostBase.ca, author reply of 2 Apr 2024 (commentary, not CRA)", urlACBCash, Secondary}
 	citeACBFX     = Citation{"AdjustedCostBase.ca, author replies of 5 Oct 2015, 21 Mar 2016, 22 Jan 2018 (commentary, not CRA)", urlACBFX, Secondary}
+	citeITA51     = Citation{"ITA 51(1)(c)-(d)", urlITA51, Statute}
+	citeITA851    = Citation{"ITA 85.1(1)(a), 85.1(2)", urlITA851, Statute}
+	citeITA8515   = Citation{"ITA 85.1(5)-(6)", urlITA851, Statute}
+	citeITA874    = Citation{"ITA 87(4)", urlITA87, Statute}
 	citeT1135QA   = Citation{"CRA Questions and answers about Form T1135", urlT1135QA, Administrative}
 )
 
@@ -258,6 +271,30 @@ var reasons = func() map[Code]Reason {
 			Code:      SplitUnits,
 			Summary:   "Split or consolidation: every unit is replaced proportionally; total ACB is unchanged and nothing is acquired.",
 			Citations: []Citation{citeIT65},
+		},
+		{
+			Code:      RolloverConversion,
+			Summary:   "Convertible property exchanged for shares of the same corporation: not a disposition; its ACB becomes the cost of the shares received.",
+			Citations: []Citation{citeITA51},
+			Decisions: []string{dec0046, dec0047},
+		},
+		{
+			Code:      RolloverShareExchange,
+			Summary:   "Share-for-share exchange: the old shares are deemed disposed of at their ACB (no gain) and the shares received cost that ACB.",
+			Citations: []Citation{citeITA851, citeITA8515},
+			Decisions: []string{dec0046, dec0047},
+		},
+		{
+			Code:      RolloverAmalgamation,
+			Summary:   "Amalgamation: the old shares are deemed disposed of at their ACB (no gain) and the new corporation's shares cost that ACB.",
+			Citations: []Citation{citeITA874},
+			Decisions: []string{dec0046, dec0047},
+		},
+		{
+			Code:      RolloverFMVAllocation,
+			Summary:   "Cost of the shares received split among their classes by relative FMV immediately after the exchange (or the issuer's allocation percentages).",
+			Citations: []Citation{citeITA51, citeITA874},
+			Decisions: []string{dec0046},
 		},
 		{
 			Code:      FractionDisposed,

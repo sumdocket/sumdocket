@@ -52,6 +52,9 @@ func (r Received) validate(old SecurityID) error {
 	if r.FMVPerUnit != nil && r.Percent != nil {
 		return cite.ErrInvalidEvent.Newf("%s has both fmv_per_unit and allocation_percent; give one", r.Security)
 	}
+	if r.FMVPerUnit != nil && r.FMVPerUnit.Sign() <= 0 {
+		return cite.ErrInvalidEvent.Newf("fmv_per_unit for %s must be greater than zero", r.Security)
+	}
 	if r.Percent != nil && r.Percent.Sign() <= 0 {
 		return cite.ErrInvalidEvent.Newf("allocation_percent for %s must be greater than zero", r.Security)
 	}

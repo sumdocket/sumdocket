@@ -44,6 +44,7 @@ type window struct {
 	acquired     money.Quantity                      // capital units acquired in the window
 	acquisitions []event.Seq                         // the acquiring events
 	last         int                                 // processing position of the last qualifying fact
+	exchanged    event.Seq                           // a corporate action in the window that replaced the group's units, or 0
 }
 
 // scan walks the group's movements in security sec up to the window's end.
@@ -72,6 +73,9 @@ func (s *state) scan(sale item, sec event.SecurityID, group []event.TaxpayerID, 
 				return w, cite.ErrInsufficientUnits.Newf("seq %d sells more %s than taxpayer %s holds", m.seq, sec, m.tp)
 			}
 			units[m.tp] = left
+		}
+		if m.exchanged && inWindow(m.date) && w.exchanged == 0 {
+			w.exchanged = m.seq
 		}
 		if m.cls == event.Capital && m.acquire && inWindow(m.date) {
 			w.acquired = w.acquired.Add(m.qty)
@@ -112,6 +116,11 @@ func (s *state) superficialLoss(it item, sl event.Sell, row *ledger.Row) error {
 
 	// Registered-plan units count as acquired and held (decision 0009).
 	acquired := w.acquired.Add(decl.Quantity)
+	if w.exchanged != 0 && !acquired.IsZero() {
+		return cite.ErrSubstitutedProperty.Newf(
+			"loss sale seq %d: identical property acquired in its window was replaced by the corporate action at seq %d before the window ended; rule 4 then tests the substituted property, which the engine does not model (decision 0047)",
+			seq, w.exchanged)
+	}
 	heldAtEnd := decl.Quantity
 	for _, tp := range group {
 		heldAtEnd = heldAtEnd.Add(w.held[tp])
