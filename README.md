@@ -33,11 +33,15 @@ have not yet been reviewed by a tax professional. Check the results before you f
 
 ## Install
 
-Once the first release is out, download the archive for your system from
+Download the archive for your system from
 [GitHub Releases](https://github.com/sumdocket/sumdocket/releases), check it against
 `SHA256SUMS` ([how to verify](docs/releasing.md#verifying-a-release)), and put
 `sumdocket` on your `PATH`. Builds are provided for Linux, macOS and Windows, on x86-64
 and ARM. No Go installation is needed.
+
+The first stable release, v0.1.0, follows a tax specialist's review. To try it now, the
+release candidate [v0.1.0-rc.2](https://github.com/sumdocket/sumdocket/releases/tag/v0.1.0-rc.2)
+has the same rules and is built and verified the same way.
 
 macOS binaries are not notarized yet. After extracting, clear the quarantine flag with
 `xattr -d com.apple.quarantine sumdocket`.
@@ -50,8 +54,8 @@ cd sumdocket
 go build ./cmd/sumdocket
 ```
 
-After the first release, `go install github.com/sumdocket/sumdocket/cmd/sumdocket@latest`
-works too. `sumdocket version` shows which version and rule packs you have.
+Or with `go install github.com/sumdocket/sumdocket/cmd/sumdocket@v0.1.0-rc.2`; after the
+first stable release, `@latest` works too. `sumdocket version` shows which version and rule packs you have.
 
 ## Quick start
 
