@@ -1,8 +1,8 @@
 # Sumdocket v0.1 slice E — Importers and slip entry: Task Breakdown
 
-Status: **draft for review**, revised 2026-11-29 after checking the Drive broker samples
-(§1.3). Nothing in §5 is built until the questions in §7 are answered and recorded as
-decisions (0040 onward).
+Status: **approved** (PR #7, 2026-11-29, "approve all"). Every question in §7 is answered
+and recorded as decisions 0040–0045; where this plan and a decision record disagree, the
+record wins. Tasks E1–E9 follow.
 
 Scope (decision 0019; 04 §7; v0.1-remainder §2): a Questrade importer, a Wealthsimple
 importer, a generic column mapper with schemas the user can save, and T3/T5 slip entry.

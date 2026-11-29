@@ -61,6 +61,12 @@ day). No open points remain.
 | [0037](0037-business-foreign-cash.md) | A business-classified trade that moves foreign cash is refused | — | 05 rules 1, 11 | engine choice (refusal) |
 | [0038](0038-t1135-inputs-and-scope.md) | T1135: when the flag appears, holdings by account, missing locations refused | D §3 | 05 rule 13 | engine choice (scope and refusals) |
 | [0039](0039-rates-fetch-command.md) | An explicit `rates fetch` command downloads Bank of Canada rates; the engine stays offline | — | 05 rule 11 | engine choice (amends 0024) |
+| [0040](0040-importer-workflow.md) | Importers propose events; map file; `source` provenance on events; registered rows skipped; unverified mappings labelled | E-Q1, Q4, Q11, Q13 | 04 §7; 05 rule 3 | engine choice |
+| [0041](0041-questrade-format.md) | Questrade export: 14 headers, exact text cells, Transaction Date is the trade date, signed amount check, action table | E-Q2, Q3, Q6, Q13 | 05 rules 2, 11, Part 7 F | engine choice (format) |
+| [0042](0042-wealthsimple-format.md) | Wealthsimple export: three header layouts, trade date incl. "executed at", activity table | E-Q1, Q3, Q3a | 05 rules 2, 11, Part 7 F | engine choice (format) |
+| [0043](0043-integrated-conversion.md) | Foreign security traded in CAD: actual CAD amount; pending tax-specialist confirmation | E-Q5, Q5a | 05 rule 11 | engine choice (author guidance) |
+| [0044](0044-generic-column-mapper.md) | Generic column mapper: schema file, buy/sell/skip only, commission currency flagged | E-Q7, Q12 | — | engine choice |
+| [0045](0045-slip-entry.md) | T3 slip recorded without ACB effect; box 42 check flags; box 21 on line 17600 (2025); T5 to v0.2 | E-Q8, Q9, Q10 | 05 rules 6, 20, Part 7 C | engine choice |
 
 Decisions are changed by adding a new record that supersedes an old one; superseded
 records stay in place with a pointer to their replacement.
