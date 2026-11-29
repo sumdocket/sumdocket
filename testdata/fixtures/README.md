@@ -88,5 +88,10 @@ Summary fixtures (`R12-*`, `R13-*`, `R19-*`, `R20-*`, and `R11-09` to `R11-11`) 
   $250,000 or more, otherwise `"A or B"` (decision 0030). When an attestation it needs is
   missing, `t1135_refused` gives the error code and what to add instead.
 
+Fixture numbers follow the slice plans, so some numbers are not used. R11-16 and R11-17
+were planned separately and are covered by R11-10 (a net currency gain within $200: no line
+6) and R11-09 (line 6 with 15199 = $1,600 and 15300 = $100). See the "As built" note in
+[`docs/plan/slice-d-fx.md`](../../docs/plan/slice-d-fx.md) §5.
+
 Engine behaviour choices that the law leaves open are documented in
 [`docs/decisions`](../../docs/decisions/README.md).

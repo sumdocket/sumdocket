@@ -187,3 +187,31 @@ func TestT1135AccountOverdrawn(t *testing.T) {
 		}
 	}
 }
+
+// After an overdraw, an account can keep units or cash the pool no longer
+// has. If the pool is then emptied, its holdings share must not divide by
+// the empty pool: the ledger still computes, and the T1135 block is refused
+// for the overdraw (PR #5 review, finding 2).
+func TestT1135OverdrawThenEmptyPool(t *testing.T) {
+	payFromA1 := `{"kind":"foreign_cash_payment","account":"A1","date":"2025-03-03","currency":"USD","amount":"800"}` + "\n"
+	convertFromA2 := `{"kind":"fx_conversion","account":"A2","date":"2025-04-01","from_currency":"USD","from_amount":"200","to_currency":"CAD","to_amount":"270"}` + "\n"
+	sellAllFromA1 := `{"kind":"sell","account":"A1","security":"S1","trade_date":"2025-06-02","settlement_date":"2025-06-02","quantity":"200","proceeds":"5000","commission":"0","currency":"CAD"}` + "\n"
+	for name, in := range map[string]string{
+		"cash":   t1135Journal("false", openingCash("A1", "500", "650"), openingCash("A2", "500", "650"), payFromA1, convertFromA2),
+		"shares": t1135Journal("false", openingShares("A1", "1000"), openingShares("A2", "1000"), sellAllFromA1),
+	} {
+		entries := load(t, in)
+		if _, err := Compute(entries, dt(t, "2025-12-31"), usdRates(t, "2025-03-03=1.30")); err != nil {
+			t.Errorf("%s: ledger: %v", name, err)
+			continue
+		}
+		sum, err := Summarize(entries, dt(t, "2025-12-31"), usdRates(t, "2025-03-03=1.30"), "T1", 2025)
+		if err != nil {
+			t.Errorf("%s: summary: %v", name, err)
+			continue
+		}
+		if sum.T1135Refused == nil || sum.T1135Refused.Code != cite.ErrAccountOverdrawn {
+			t.Errorf("%s: t1135 %+v, refused %+v; want %s", name, sum.T1135, sum.T1135Refused, cite.ErrAccountOverdrawn)
+		}
+	}
+}

@@ -175,7 +175,8 @@ func checkInvariants(t *testing.T, res *ledger.Result) {
 }
 
 // checkCash verifies the foreign cash pools: no ACB without units, no rule 4
-// on currency, and every translated cash row is exactly rate x amount.
+// on currency, and every cash row translated at its own currency's rate is
+// exactly rate x amount.
 func checkCash(t *testing.T, res *ledger.Result) {
 	t.Helper()
 	one, _ := money.ParseQuantity("1")
@@ -187,7 +188,11 @@ func checkCash(t *testing.T, res *ledger.Result) {
 			if d := r.Disposition; d != nil && (!d.Denied.IsZero() || !d.Allowed.Equal(d.GainLoss)) {
 				t.Errorf("seq %d: currency disposition %+v; rule 4 is not applied to cash (decision 0028)", r.Seq, d)
 			}
-			if r.FX == nil {
+			// A row translated at another currency's rate is the receiving side
+			// of a foreign-to-foreign conversion: its cost is the CAD value of
+			// what was given up (decision 0027 point 3), not its own amount x
+			// rate. The generator makes none today; skip them if it ever does.
+			if r.FX == nil || r.FX.Currency != c.Currency {
 				continue
 			}
 			foreign, cad := r.UnitsIn, r.ACBDelta

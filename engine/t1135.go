@@ -191,12 +191,13 @@ func (s *state) position(tp event.TaxpayerID) (t1135Snap, error) {
 		case sfp:
 			// Counted once per security below, from the whole pool.
 		case located == event.OutsideCanada:
-			p := s.pools[poolKey{tp, k.sec}]
-			share, err := p.ACB.MulQuo(units, p.Units)
-			if err != nil {
-				return snap, err
+			if p := s.pools[poolKey{tp, k.sec}]; p != nil {
+				share, err := shareOf(p.ACB, units, p.Units)
+				if err != nil {
+					return snap, err
+				}
+				snap.cost = snap.cost.Add(share)
 			}
-			snap.cost = snap.cost.Add(share)
 		case located == "":
 			snap.unlocated[k.account] = true
 		}
@@ -213,17 +214,29 @@ func (s *state) position(tp event.TaxpayerID) (t1135Snap, error) {
 		snap.relevant = true
 		switch s.ctx.location[k.account] {
 		case event.OutsideCanada:
-			p := s.cash[cashKey{tp, k.currency}]
-			share, err := p.ACB.MulQuo(amount, p.Units)
-			if err != nil {
-				return snap, err
+			if p := s.cash[cashKey{tp, k.currency}]; p != nil {
+				share, err := shareOf(p.ACB, amount, p.Units)
+				if err != nil {
+					return snap, err
+				}
+				snap.cost = snap.cost.Add(share)
 			}
-			snap.cost = snap.cost.Add(share)
 		case "":
 			snap.unlocated[k.account] = true
 		}
 	}
 	return snap, nil
+}
+
+// shareOf returns the part of acb that held of total carries. An empty pool
+// has no cost to share: after an overdraw an account can still show units
+// or cash the pool no longer has, and the T1135 block is then refused for
+// the overdraw (decision 0038), so the zero is never reported.
+func shareOf(acb money.Amount, held, total money.Quantity) (money.Amount, error) {
+	if total.IsZero() {
+		return money.Amount{}, nil
+	}
+	return acb.MulQuo(held, total)
 }
 
 // t1135Flag returns tp's flag for year, a refusal when an input is
