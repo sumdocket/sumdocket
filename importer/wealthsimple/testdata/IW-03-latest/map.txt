@@ -1,0 +1,5 @@
+account SY12AB345CAD: A1
+account SY12AB345USD: A1
+account TF98ZZ111CAD: registered
+security ZEDQ: S2
+security XQZG: S1

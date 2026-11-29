@@ -1,0 +1,10 @@
+Import of activities.csv (sha256 0000000000000000000000000000000000000000000000000000000000000000)
+Rows: 2 mapped to 2 proposed events, 0 skipped, 6 flagged.
+
+Flagged rows (nothing was proposed for them; decide each one):
+  row 4: row has 8 fields, want 16
+  row 5: column "quantity" value "1.123456789" is not a decimal with at most 8 places
+  row 6: column "settlement_date" is empty
+  row 7: commission -1.00 is negative
+  row 8: signs do not fit a buy (quantity 1.0000, net_cash_amount 25.10)
+  row 10: activity "Options/BUY" in CAD is not one Sumdocket knows (decision 0042)

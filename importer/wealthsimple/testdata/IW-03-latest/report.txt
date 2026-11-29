@@ -1,0 +1,19 @@
+Import of activities.csv (sha256 0000000000000000000000000000000000000000000000000000000000000000)
+Rows: 3 mapped to 3 proposed events, 1 skipped, 3 flagged.
+
+Flagged rows (nothing was proposed for them; decide each one):
+  row 5: settlement date 2025-03-12 is 9 days after trade date 2025-03-03 (more than 5)
+  row 7: symbol "WYUS" is not in the map file
+  row 8: InternalSecurityTransfer: an in-kind transfer moves no cash and needs a hand-written event (decision 0042)
+
+Notes on proposed events (review before load):
+  row 2: trade date 2025-01-07 is the "executed at" date in the description; effective_date is 2025-01-06 (decision 0042)
+  row 3: documented, not verified against a real export (from tickerscribe.com and ombg/portfolio-tracker)
+  row 4: payment date 2025-07-21 is the "received on" date in the description; effective_date is 2025-07-20 (decision 0042)
+  row 4: documented, not verified against a real export (from ombg/portfolio-tracker)
+
+Skipped rows (no ACB effect), by code:
+  registered account: 1
+
+Add these lines to your map file, then import again:
+  security WYUS: <journal security id>

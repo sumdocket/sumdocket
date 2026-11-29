@@ -1,0 +1,3 @@
+account WS-NR-001: A1
+account WS-NR-USD: A1
+security XEQT: S1

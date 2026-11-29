@@ -45,10 +45,6 @@ var header = []string{
 	"Gross Amount", "Commission", "Net Amount", "Currency", "Account #", "Activity Type", "Account Type",
 }
 
-// maxSettlementDays is the gap between trade and settlement date beyond
-// which a row is flagged (decision 0041 point 3).
-const maxSettlementDays = 5
-
 // skips are actions with no ACB effect (decision 0041 point 5), with the
 // code the report counts them under.
 var skips = map[string]string{
@@ -116,13 +112,6 @@ type fxtLeg struct {
 	net      money.Amount
 }
 
-// rowError is a reason to flag a row.
-type rowError string
-
-func flagf(format string, args ...any) error { return rowError(fmt.Sprintf(format, args...)) }
-
-func (e rowError) Error() string { return string(e) }
-
 // cells reads one row's cells by column, with stored-text checks.
 type cells struct {
 	c []xlsx.Cell
@@ -141,7 +130,7 @@ func (c cells) raw(col int) xlsx.Cell {
 func (c cells) text(col int) (string, error) {
 	cell := c.raw(col)
 	if cell.Kind == xlsx.Number {
-		return "", flagf("column %q holds a number cell, not text; only stored text is read (decision 0041)", header[col])
+		return "", importer.Flagf("column %q holds a number cell, not text; only stored text is read (decision 0041)", header[col])
 	}
 	return strings.TrimSpace(cell.Text), nil
 }
@@ -153,7 +142,7 @@ func (c cells) signed(col int) (money.Amount, error) {
 	}
 	a, err := money.ParseSignedAmount(s)
 	if err != nil {
-		return money.Amount{}, flagf("column %q value %q is not a decimal with at most 8 places", header[col], s)
+		return money.Amount{}, importer.Flagf("column %q value %q is not a decimal with at most 8 places", header[col], s)
 	}
 	return a, nil
 }
@@ -168,7 +157,7 @@ func (c cells) date(col int) (date.Date, error) {
 	}
 	d, err := date.Parse(s)
 	if err != nil {
-		return date.Date{}, flagf("column %q value %q is not a date (YYYY-MM-DD)", header[col], c.raw(col).Text)
+		return date.Date{}, importer.Flagf("column %q value %q is not a date (YYYY-MM-DD)", header[col], c.raw(col).Text)
 	}
 	return d, nil
 }
@@ -179,10 +168,10 @@ func (c cells) account() (string, error) {
 	cell := c.raw(colAccount)
 	s := strings.TrimSpace(cell.Text)
 	if s == "" {
-		return "", flagf("column %q is empty", header[colAccount])
+		return "", importer.Flagf("column %q is empty", header[colAccount])
 	}
 	if cell.Kind == xlsx.Number && strings.ContainsAny(s, ".eE-") {
-		return "", flagf("column %q holds the number %s, not an account number", header[colAccount], s)
+		return "", importer.Flagf("column %q holds the number %s, not an account number", header[colAccount], s)
 	}
 	return s, nil
 }
@@ -195,16 +184,9 @@ func (c cells) currency() (string, error) {
 		return "", err
 	}
 	if !currencyCode.MatchString(s) {
-		return "", flagf("currency %q is not a three-letter code", s)
+		return "", importer.Flagf("currency %q is not a three-letter code", s)
 	}
 	return s, nil
-}
-
-func abs(a money.Amount) money.Amount {
-	if a.Sign() < 0 {
-		return money.Amount{}.Sub(a)
-	}
-	return a
 }
 
 func (r *run) row(row xlsx.Row) {
@@ -213,13 +195,7 @@ func (r *run) row(row xlsx.Row) {
 	if action != "FXT" {
 		r.flushFXT()
 	}
-	err := r.dispatch(row.Num, c, action)
-	var re rowError
-	if errors.As(err, &re) {
-		r.p.Flag(row.Num, "%s", re)
-	} else if err != nil {
-		panic(err) // dispatch returns only row errors
-	}
+	r.p.Settle(row.Num, r.dispatch(row.Num, c, action))
 }
 
 // dispatch maps one row, or returns the reason to flag it. A row skipped
@@ -245,21 +221,21 @@ func (r *run) dispatch(num int, c cells, action string) error {
 	case action == "DIV" || action == "" && activity == "Dividends":
 		return r.dividend(num, c, number, action, description)
 	case action == "":
-		return flagf("blank action with Activity Type %q is not a known combination (decision 0041)", activity)
+		return importer.Flagf("blank action with Activity Type %q is not a known combination (decision 0041)", activity)
 	case action == "FXT":
 		return r.fxt(num, c, number)
 	case action == "REI":
 		return r.reinvestment(num, c, number)
 	case action == "DIS" && strings.Contains(description, "STK SPLIT"):
-		return flagf("DIS described as a stock split: enter it as a split event (decision 0041)")
+		return importer.Flagf("DIS described as a stock split: enter it as a split event (decision 0041)")
 	case action == "DIS":
-		return flagf("DIS (stock distribution) may be a split, a stock dividend or a spin-off: enter the right event by hand (decision 0041)")
+		return importer.Flagf("DIS (stock distribution) may be a split, a stock dividend or a spin-off: enter the right event by hand (decision 0041)")
 	case action == "CIL":
-		return flagf("CIL (cash in lieu) belongs with its split: enter a fractional_cash event with that split (decisions 0021, 0041)")
+		return importer.Flagf("CIL (cash in lieu) belongs with its split: enter a fractional_cash event with that split (decisions 0021, 0041)")
 	case action == "LIQ" || action == "RDM" || action == "RED":
-		return flagf("%s (redemption) may be a sale or a wind-up: enter it by hand (decision 0041)", action)
+		return importer.Flagf("%s (redemption) may be a sale or a wind-up: enter it by hand (decision 0041)", action)
 	}
-	return flagf("action %q is not one Sumdocket knows (decision 0041)", c.raw(colAction).Text)
+	return importer.Flagf("action %q is not one Sumdocket knows (decision 0041)", c.raw(colAction).Text)
 }
 
 // tradeDates returns the trade and settlement dates, checking the gap
@@ -271,12 +247,7 @@ func tradeDates(c cells) (trade, settle date.Date, err error) {
 	if settle, err = c.date(colSettlementDate); err != nil {
 		return
 	}
-	switch days := settle.DaysSince(trade); {
-	case days < 0:
-		err = flagf("settlement date %s is before trade date %s", settle, trade)
-	case days > maxSettlementDays:
-		err = flagf("settlement date %s is %d days after trade date %s (more than %d)", settle, days, trade, maxSettlementDays)
-	}
+	err = importer.CheckSettlement(trade, settle)
 	return
 }
 
@@ -308,18 +279,18 @@ func (r *run) trade(num int, c cells, number, action string) error {
 		return err
 	}
 	if qty.IsZero() {
-		return flagf("quantity is zero")
+		return importer.Flagf("quantity is zero")
 	}
 	if !gross.Add(commission).Equal(net) {
-		return flagf("Gross Amount %s + Commission %s is not Net Amount %s",
+		return importer.Flagf("Gross Amount %s + Commission %s is not Net Amount %s",
 			c.raw(colGross).Text, c.raw(colCommission).Text, c.raw(colNet).Text)
 	}
 	buy := action == "BUY"
 	if buy != (qty.Sign() > 0) || buy && gross.Sign() > 0 || !buy && gross.Sign() < 0 || commission.Sign() > 0 {
-		return flagf("signs do not fit a %s (quantity %s, gross %s, commission %s)", strings.ToLower(action),
+		return importer.Flagf("signs do not fit a %s (quantity %s, gross %s, commission %s)", strings.ToLower(action),
 			c.raw(colQuantity).Text, c.raw(colGross).Text, c.raw(colCommission).Text)
 	}
-	units, _ := money.QuantityOf(abs(qty)) // abs is never negative
+	units, _ := money.QuantityOf(qty.Abs()) // Abs is never negative
 	account, ok := r.p.Account(r.m, num, number)
 	if !ok {
 		return nil
@@ -329,22 +300,12 @@ func (r *run) trade(num int, c cells, number, action string) error {
 		return nil
 	}
 	t := event.Trade{Account: account, Security: security, TradeDate: trade, SettlementDate: settle,
-		Quantity: units, Commission: abs(commission), Currency: currency}
-	var e event.Event = event.Sell{Trade: t, Proceeds: abs(gross)}
+		Quantity: units, Commission: commission.Abs(), Currency: currency}
+	var e event.Event = event.Sell{Trade: t, Proceeds: gross.Abs()}
 	if buy {
-		e = event.Buy{Trade: t, Cost: abs(gross)}
+		e = event.Buy{Trade: t, Cost: gross.Abs()}
 	}
-	return r.propose(num, e)
-}
-
-// propose maps a row to e after validating it on its own, so that only
-// events load accepts are proposed.
-func (r *run) propose(num int, e event.Event, more ...int) error {
-	if err := event.Check(e); err != nil {
-		return flagf("%v", err)
-	}
-	r.p.Map(e, num, more...)
-	return nil
+	return r.p.Propose(e, num)
 }
 
 // dividend maps a cash dividend or distribution: no ACB effect, but foreign
@@ -360,7 +321,7 @@ func (r *run) dividend(num int, c cells, number, action, description string) err
 		return err
 	}
 	if net.Sign() < 0 {
-		return flagf("negative dividend row (tax withheld): enter any foreign cash payment by hand (decision 0041)")
+		return importer.Flagf("negative dividend row (tax withheld): enter any foreign cash payment by hand (decision 0041)")
 	}
 	if currency == event.CAD || net.IsZero() {
 		code := "DIV"
@@ -380,7 +341,7 @@ func (r *run) dividend(num int, c cells, number, action, description string) err
 	}
 	e := event.ForeignCashReceipt{ForeignCash: event.ForeignCash{Account: account, Date: paid, Currency: currency,
 		Amount: net, Note: description}}
-	if err := r.propose(num, e); err != nil {
+	if err := r.p.Propose(e, num); err != nil {
 		return err
 	}
 	if action == "" {
@@ -429,11 +390,11 @@ func (r *run) fxt(num int, c cells, number string) error {
 		r.p.Flag(num, "FXT row pairs with row %d, which could not be mapped", first.row)
 		return nil
 	}
-	e := event.FXConversion{Account: account, Date: d, FromCurrency: from.currency, FromAmount: abs(from.net),
+	e := event.FXConversion{Account: account, Date: d, FromCurrency: from.currency, FromAmount: from.net.Abs(),
 		ToCurrency: to.currency, ToAmount: to.net}
 	if err := event.Check(e); err != nil {
 		r.p.Flag(first.row, "%v", err)
-		return flagf("%v", err)
+		return importer.Flagf("%v", err)
 	}
 	r.p.Map(e, first.row, num)
 	r.p.Unverified(first.row, "tsiemens/acb")
@@ -469,7 +430,7 @@ func (r *run) reinvestment(num int, c cells, number string) error {
 		return err
 	}
 	if qty.Sign() <= 0 || net.Sign() >= 0 {
-		return flagf("signs do not fit a reinvestment (quantity %s, net %s)", c.raw(colQuantity).Text, c.raw(colNet).Text)
+		return importer.Flagf("signs do not fit a reinvestment (quantity %s, net %s)", c.raw(colQuantity).Text, c.raw(colNet).Text)
 	}
 	units, _ := money.QuantityOf(qty)
 	account, ok := r.p.Account(r.m, num, number)
@@ -481,8 +442,8 @@ func (r *run) reinvestment(num int, c cells, number string) error {
 		return nil
 	}
 	e := event.Buy{Trade: event.Trade{Account: account, Security: security, TradeDate: trade, SettlementDate: settle,
-		Quantity: units, Currency: currency}, Cost: abs(net)}
-	if err := r.propose(num, e); err != nil {
+		Quantity: units, Currency: currency}, Cost: net.Abs()}
+	if err := r.p.Propose(e, num); err != nil {
 		return err
 	}
 	r.p.Note(num, "REI read as a dividend reinvestment (a buy); if it was a trust's reinvested distribution, "+

@@ -1,0 +1,2 @@
+effective_at,settlement_date,account_id,account_type,activity_type,activity_sub_type,direction,symbol,name,currency,quantity,unit_price,commission,net_cash_amount
+2025-02-03,2025-02-04,WS-NR-001,Non-registered,Trade,BUY,LONG,XEQT,iShares Core Equity ETF Portfolio,CAD,10,32.74,0,-327.40

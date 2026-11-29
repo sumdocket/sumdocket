@@ -1,0 +1,5 @@
+Import of activities.csv (sha256 0000000000000000000000000000000000000000000000000000000000000000)
+Rows: 1 mapped to 1 proposed events, 0 skipped, 0 flagged.
+
+Notes on proposed events (review before load):
+  row 2: documented, not verified against a real export (from mycostbase.ca: the effective_at layout)

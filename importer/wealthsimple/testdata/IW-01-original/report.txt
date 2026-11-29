@@ -1,0 +1,18 @@
+Import of activities.csv (sha256 0000000000000000000000000000000000000000000000000000000000000000)
+Rows: 4 mapped to 4 proposed events, 4 skipped, 3 flagged.
+
+Flagged rows (nothing was proposed for them; decide each one):
+  row 10: MoneyMovement/TRANSFER in USD may be a deposit, a withdrawal or a move between your own accounts: enter it by hand (decision 0042)
+  row 11: CorporateAction/SUBDIVISION: enter the corporate action by hand (decision 0042)
+  row 12: activity "Tax/NRT" in CAD is not one Sumdocket knows (decision 0042)
+
+Notes on proposed events (review before load):
+  row 7: documented, not verified against a real export (from tickerscribe.com and ombg/portfolio-tracker)
+  row 8: documented, not verified against a real export (from ombg/portfolio-tracker)
+  row 9: documented, not verified against a real export (from ombg/portfolio-tracker)
+
+Skipped rows (no ACB effect), by code:
+  BonusPayment/REFER: 1
+  Dividend: 1
+  Interest: 1
+  MoneyMovement/EFT: 1

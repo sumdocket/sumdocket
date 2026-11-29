@@ -14,6 +14,7 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -21,6 +22,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sumdocket/sumdocket/date"
 	"github.com/sumdocket/sumdocket/event"
 	"github.com/sumdocket/sumdocket/eventfile"
 )
@@ -116,6 +118,54 @@ func (p *Proposal) Note(row int, format string, args ...any) {
 		panic(fmt.Sprintf("importer: note on row %d, which is not mapped", row))
 	}
 	p.Notes = append(p.Notes, Note{row, fmt.Sprintf(format, args...)})
+}
+
+// RowError is a reason to flag a row.
+type RowError string
+
+func (e RowError) Error() string { return string(e) }
+
+// Flagf returns a RowError.
+func Flagf(format string, args ...any) error { return RowError(fmt.Sprintf(format, args...)) }
+
+// Settle records the outcome of mapping row: nothing to do when err is nil
+// (the row was settled already), a flag when err is a RowError. Any other
+// error is a bug in the importer and panics.
+func (p *Proposal) Settle(row int, err error) {
+	var re RowError
+	switch {
+	case err == nil:
+	case errors.As(err, &re):
+		p.Flag(row, "%s", re)
+	default:
+		panic(fmt.Sprintf("importer: row %d: %v", row, err))
+	}
+}
+
+// Propose maps row to e if e is valid on its own, so that only events load
+// accepts are proposed; otherwise it returns the reason as a RowError.
+func (p *Proposal) Propose(e event.Event, row int, more ...int) error {
+	if err := event.Check(e); err != nil {
+		return Flagf("%v", err)
+	}
+	p.Map(e, row, more...)
+	return nil
+}
+
+// MaxSettlementDays is the gap between trade and settlement date beyond
+// which a row is flagged (decisions 0041, 0042).
+const MaxSettlementDays = 5
+
+// CheckSettlement returns a RowError when settle is before trade or more
+// than MaxSettlementDays after it.
+func CheckSettlement(trade, settle date.Date) error {
+	switch days := settle.DaysSince(trade); {
+	case days < 0:
+		return Flagf("settlement date %s is before trade date %s", settle, trade)
+	case days > MaxSettlementDays:
+		return Flagf("settlement date %s is %d days after trade date %s (more than %d)", settle, days, trade, MaxSettlementDays)
+	}
+	return nil
 }
 
 // Unverified notes that row was mapped by a rule from source rather than
