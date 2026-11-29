@@ -37,6 +37,9 @@ type YearSummary struct {
 	// year has something it depends on (decision 0038). T1135Refused is set
 	// instead when an input it needs is missing; the rest of the summary
 	// still stands.
+	// T3 is present when the taxpayer entered T3 slips for the year
+	// (decision 0045).
+	T3           *T3Summary  `json:"t3,omitempty"`
 	T1135        *T1135Flag  `json:"t1135,omitempty"`
 	T1135Refused *Refusal    `json:"t1135_refused,omitempty"`
 	Reasons      []cite.Code `json:"reasons"`
@@ -54,6 +57,35 @@ type CurrencySummary struct {
 	Reportable money.Amount `json:"reportable"`
 	Note       string       `json:"note"`
 	Reasons    []cite.Code  `json:"reasons"`
+}
+
+// T3Summary is what the year's T3 slips say and how box 42 compares with
+// the return-of-capital events (decision 0045). Nothing in it changes ACB,
+// and CapitalGains is not part of the totals above it.
+type T3Summary struct {
+	CapitalGains money.Amount `json:"capital_gains"` // total of box 21
+	Checks       []Box42Check `json:"box_42_checks"`
+	Note         string       `json:"note"`
+	Reasons      []cite.Code  `json:"reasons"`
+}
+
+// Box42 check statuses.
+const (
+	Box42Matches       = "matches"
+	Box42Differs       = "differs"
+	Box42Unallocatable = "unallocatable"
+)
+
+// Box42Check compares one slip's box 42 with the year's return-of-capital
+// adjustments to the taxpayer's pool of its security.
+type Box42Check struct {
+	Seq        event.Seq        `json:"seq"`
+	Issuer     string           `json:"issuer"`
+	Security   event.SecurityID `json:"security,omitempty"`
+	Box42      money.Amount     `json:"box_42"`
+	ROCApplied money.Amount     `json:"roc_applied"`
+	Status     string           `json:"status"`
+	Reasons    []cite.Code      `json:"reasons"`
 }
 
 // T1135Flag says whether Form T1135 is required for the year and which part

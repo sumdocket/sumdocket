@@ -1,0 +1,2 @@
+{"kind":"fx_conversion","account":"B1","date":"2025-02-03","from_currency":"CAD","from_amount":"1370","to_currency":"USD","to_amount":"1000","source":{"file":"Activities.xlsx","sha256":"0000000000000000000000000000000000000000000000000000000000000000","row":2}}
+{"kind":"buy","account":"B1","security":"S2","trade_date":"2026-02-17","settlement_date":"2026-02-19","quantity":"14","cost":"596.61","commission":"0","currency":"USD","source":{"file":"Activities.xlsx","sha256":"0000000000000000000000000000000000000000000000000000000000000000","row":5}}

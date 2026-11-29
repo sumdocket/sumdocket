@@ -76,3 +76,22 @@ func TestMarshalText(t *testing.T) {
 		t.Errorf("MarshalText = %q, %v", b, err)
 	}
 }
+
+func TestDaysSince(t *testing.T) {
+	cases := []struct {
+		d, o string
+		want int
+	}{
+		{"2025-01-13", "2025-01-03", 10},
+		{"2025-01-03", "2025-01-06", -3},
+		{"2025-03-01", "2024-02-28", 367}, // across a leap day
+		{"2025-01-01", "2025-01-01", 0},
+	}
+	for _, c := range cases {
+		d, _ := Parse(c.d)
+		o, _ := Parse(c.o)
+		if got := d.DaysSince(o); got != c.want {
+			t.Errorf("%s.DaysSince(%s) = %d, want %d", c.d, c.o, got, c.want)
+		}
+	}
+}

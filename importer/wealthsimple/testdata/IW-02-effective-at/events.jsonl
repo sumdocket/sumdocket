@@ -1,0 +1,1 @@
+{"kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-04","quantity":"10","cost":"327.4","commission":"0","currency":"CAD","source":{"file":"activities.csv","sha256":"0000000000000000000000000000000000000000000000000000000000000000","row":2}}

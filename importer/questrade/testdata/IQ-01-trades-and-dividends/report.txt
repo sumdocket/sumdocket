@@ -1,0 +1,14 @@
+Import of Activities.xlsx (sha256 0000000000000000000000000000000000000000000000000000000000000000)
+Rows: 5 mapped to 5 proposed events, 3 skipped, 1 flagged.
+
+Flagged rows (nothing was proposed for them; decide each one):
+  row 10: blank action with Activity Type "Other" is not a known combination (decision 0041)
+
+Notes on proposed events (review before load):
+  row 9: blank action read as a dividend from Activity Type "Dividends" (decision 0041)
+  row 9: documented, not verified against a real export (from ombg/portfolio-tracker's Questrade parser)
+
+Skipped rows (no ACB effect), by code:
+  CON: 1
+  DIV: 1
+  Dividends (blank action): 1

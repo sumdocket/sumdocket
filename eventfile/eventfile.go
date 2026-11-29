@@ -189,6 +189,15 @@ func (o *object) optionalDate(key string) date.Date {
 	return o.date(key)
 }
 
+// optionalSigned returns a signed amount, or nil when the key is omitted.
+func (o *object) optionalSigned(key string) *money.Amount {
+	if _, ok := o.raw[key]; !ok {
+		return nil
+	}
+	a := o.signedAmount(key)
+	return &a
+}
+
 // optionalBool returns a JSON true or false, or nil when the key is
 // omitted.
 func (o *object) optionalBool(key string) *bool {
@@ -225,6 +234,45 @@ func (o *object) positive(key string) int64 {
 	return n
 }
 
+// source returns the optional "source" object (decision 0040): exactly the
+// keys file, sha256 and row. Event validation checks the values.
+func (o *object) source() event.Source {
+	v, ok := o.raw["source"]
+	if o.err != nil || !ok {
+		return event.Source{}
+	}
+	o.used["source"] = true
+	if len(v) == 0 || v[0] != '{' {
+		o.fail(cite.ErrInvalidEvent.New(`key "source" must be a JSON object`))
+		return event.Source{}
+	}
+	in, err := decodeObject(v)
+	if err != nil {
+		o.fail(cite.ErrInvalidEvent.Newf("key \"source\": %s", detail(err)))
+		return event.Source{}
+	}
+	src := event.Source{File: in.str("file", true), SHA256: in.str("sha256", true), Row: int(in.positive("row"))}
+	if in.err != nil {
+		o.fail(cite.ErrInvalidEvent.Newf("key \"source\": %s", detail(in.err)))
+		return event.Source{}
+	}
+	for k := range in.raw {
+		if !in.used[k] {
+			o.fail(cite.ErrInvalidEvent.Newf("key \"source\": unknown key %q", k))
+		}
+	}
+	return src
+}
+
+// detail returns an engine error's detail without its code.
+func detail(err error) string {
+	var ce *cite.Error
+	if errors.As(err, &ce) {
+		return ce.Detail
+	}
+	return err.Error()
+}
+
 // parseLine parses one event line and validates the event on its own.
 func parseLine(line []byte) (event.Event, error) {
 	o, err := decodeObject(line)
@@ -239,15 +287,19 @@ func parseLine(line []byte) (event.Event, error) {
 		return nil, err
 	}
 	e := decodeKind(event.Kind(kind), o)
+	src := o.source()
 	if o.err != nil {
 		return nil, o.err
+	}
+	if !src.IsZero() {
+		e = event.WithSource(e, src)
 	}
 	for k := range o.raw {
 		if !o.used[k] {
 			return nil, cite.ErrInvalidEvent.Newf("unknown key %q", k)
 		}
 	}
-	if err := e.Validate(); err != nil {
+	if err := event.Check(e); err != nil {
 		return nil, err
 	}
 	return e, nil
@@ -388,6 +440,15 @@ func decodeKind(k event.Kind, o *object) event.Event {
 			Currency:    o.str("currency", true),
 			Amount:      o.amount("amount"),
 		}
+	case event.KindT3Slip:
+		return event.T3Slip{
+			Taxpayer: event.TaxpayerID(o.str("taxpayer", true)),
+			Year:     int(o.positive("year")),
+			Issuer:   o.str("issuer", true),
+			Security: event.SecurityID(o.str("security", false)),
+			Box42:    o.optionalSigned("box_42"),
+			Box21:    o.optionalSigned("box_21"),
+		}
 	default: // event.KindOpeningForeignCash
 		return event.OpeningForeignCash{
 			Account:     event.AccountID(o.str("account", true)),
@@ -403,7 +464,7 @@ func decodeKind(k event.Kind, o *object) event.Event {
 // kv is one key/value pair of the canonical output, in order.
 type kv struct {
 	key string
-	val any // string, int64 for integers, or *bool
+	val any // string, int64 for integers, *bool, or *money.Amount
 	opt bool
 }
 
@@ -483,6 +544,9 @@ func pairs(e event.Event) ([]kv, error) {
 		return []kv{{"account", string(e.Account), false}, {"date", e.Date.String(), false},
 			{"currency", e.Currency, false}, {"amount", e.Amount.Exact(), false}, {"acb", e.ACB.Exact(), false},
 			{"attestation", e.Attestation, false}}, nil
+	case event.T3Slip:
+		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"year", int64(e.Year), false}, {"issuer", e.Issuer, false},
+			{"security", string(e.Security), true}, {"box_42", e.Box42, true}, {"box_21", e.Box21, true}}, nil
 	default:
 		return nil, fmt.Errorf("eventfile: cannot encode event kind %q", e.Kind())
 	}
@@ -513,6 +577,9 @@ func Encode(e event.Event) ([]byte, error) {
 		if b, isBool := p.val.(*bool); isBool && b == nil {
 			continue
 		}
+		if a, isAmount := p.val.(*money.Amount); isAmount && a == nil {
+			continue
+		}
 		b.WriteByte(',')
 		writeString(&b, p.key)
 		b.WriteByte(':')
@@ -523,7 +590,18 @@ func Encode(e event.Event) ([]byte, error) {
 			b.WriteString(strconv.FormatInt(v, 10))
 		case *bool:
 			b.WriteString(strconv.FormatBool(*v))
+		case *money.Amount:
+			writeString(&b, v.Exact())
 		}
+	}
+	if src := e.Origin(); !src.IsZero() {
+		b.WriteString(`,"source":{"file":`)
+		writeString(&b, src.File)
+		b.WriteString(`,"sha256":`)
+		writeString(&b, src.SHA256)
+		b.WriteString(`,"row":`)
+		b.WriteString(strconv.Itoa(src.Row))
+		b.WriteByte('}')
 	}
 	b.WriteByte('}')
 	return b.Bytes(), nil

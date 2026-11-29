@@ -1,0 +1,18 @@
+Import of activities.csv (sha256 0000000000000000000000000000000000000000000000000000000000000000)
+Rows: 1 mapped to 1 proposed events, 1 skipped, 8 flagged.
+
+Flagged rows (nothing was proposed for them; decide each one):
+  row 2: column "Gross" value "1,000.00" is not a decimal with at most 8 places
+  row 4: commission currency CAD differs from the trade currency USD: not supported until a broker shows the case (decisions 0034, 0044)
+  row 6: Type "Transfer" is not mapped in schema example-broker-v1 (decision 0044)
+  row 7: column "Trade Date" value "2025-04-02" does not match date-format 01/02/2006
+  row 8: column "Gross" value "10.123456789" is not a decimal with at most 8 places
+  row 9: account "X-2" is not in the map file
+  row 10: quantity is zero
+  row 11: row has 5 fields, want 10
+
+Skipped rows (no ACB effect), by code:
+  Dividend: 1
+
+Add these lines to your map file, then import again:
+  account X-2: <journal account id, or registered>

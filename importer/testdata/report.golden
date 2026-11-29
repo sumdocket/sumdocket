@@ -1,0 +1,18 @@
+Import of Activities.xlsx (sha256 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881)
+Rows: 1 mapped to 1 proposed events, 3 skipped, 3 flagged.
+
+Flagged rows (nothing was proposed for them; decide each one):
+  row 6: account "99999999" is not in the map file
+  row 7: action "XYZ" is not one Sumdocket knows
+  row 8: symbol "ZZZ" is not in the map file
+
+Notes on proposed events (review before load):
+  row 2: documented, not verified against a real export (from tsiemens/acb)
+
+Skipped rows (no ACB effect), by code:
+  CON: 2
+  registered account: 1
+
+Add these lines to your map file, then import again:
+  account 99999999: <journal account id, or registered>
+  security ZZZ: <journal security id>

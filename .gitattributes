@@ -1,3 +1,7 @@
 # Keep LF line endings on every platform. Golden fixtures and CLI output are
 # compared byte for byte, and a CRLF checkout on Windows would break them.
 * text=auto eol=lf
+
+# Wealthsimple fixture exports are kept byte for byte: IW-01 tests a CRLF,
+# BOM-prefixed export as Wealthsimple writes it.
+importer/wealthsimple/testdata/*/activities.csv -text

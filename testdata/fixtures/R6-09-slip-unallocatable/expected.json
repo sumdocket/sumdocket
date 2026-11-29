@@ -1,0 +1,55 @@
+{
+  "taxpayer": "T1",
+  "year": 2025,
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "dispositions": [],
+  "total_proceeds": "0",
+  "total_gains": "0",
+  "total_losses": "0",
+  "net_gain_or_loss": "0",
+  "inclusion_rate": "0.5",
+  "taxable_capital_gain": "0",
+  "net_capital_loss": "0",
+  "earlier_net_capital_losses": [],
+  "schedule3": [
+    {
+      "line": "13199",
+      "description": "Total proceeds of disposition: publicly traded shares, mutual fund units and other shares",
+      "amount": "0"
+    },
+    {
+      "line": "13200",
+      "description": "Total gain or loss: publicly traded shares, mutual fund units and other shares",
+      "amount": "0"
+    },
+    {
+      "line": "17600",
+      "description": "Capital gains (or losses) from T3 information slips",
+      "amount": "-5"
+    }
+  ],
+  "t3": {
+    "capital_gains": "-5",
+    "box_42_checks": [
+      {
+        "seq": 8,
+        "issuer": "Broker consolidated T3",
+        "box_42": "7",
+        "roc_applied": "0",
+        "status": "unallocatable",
+        "reasons": [
+          "R06.SLIP.UNALLOCATABLE"
+        ]
+      }
+    ],
+    "note": "Slips change no ACB. Box 21 is reported on its own Schedule 3 line and is not included in the totals above. A box 42 that differs, or cannot be tied to one security, is for you to resolve with the issuer's per-unit breakdown (decision 0045).",
+    "reasons": [
+      "R20.REPORT.T3_CAPITAL_GAINS"
+    ]
+  },
+  "reasons": [
+    "R12.INCLUSION.RATE",
+    "R20.REPORT.DISPOSITIONS"
+  ]
+}

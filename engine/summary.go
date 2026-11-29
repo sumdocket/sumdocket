@@ -107,6 +107,12 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 		}
 	}
 
+	sum.T3 = s.t3Summary(tp, year)
+	if t3 := sum.T3; t3 != nil && pack.Schedule3 != nil && s.hasBox21(tp, year) {
+		sum.Schedule3 = append(sum.Schedule3, ledger.Schedule3Line{Line: pack.Schedule3.T3CapitalGains,
+			Description: "Capital gains (or losses) from T3 information slips", Amount: t3.CapitalGains})
+	}
+
 	sum.T1135, sum.T1135Refused = s.t1135Flag(tp, year, pack)
 
 	sum.Reasons = []cite.Code{cite.InclusionRate}
@@ -115,6 +121,56 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 	}
 	sum.Reasons = append(sum.Reasons, cite.ReportDispositions)
 	return sum, nil
+}
+
+// t3Note says how the T3 section relates to the rest of the summary
+// (decision 0045).
+const t3Note = "Slips change no ACB. Box 21 is reported on its own Schedule 3 line and is not included in " +
+	"the totals above. A box 42 that differs, or cannot be tied to one security, is for you to resolve " +
+	"with the issuer's per-unit breakdown (decision 0045)."
+
+// t3Summary reports tp's T3 slips for year, or nil when there are none.
+func (s *state) t3Summary(tp event.TaxpayerID, year int) *ledger.T3Summary {
+	var t3 *ledger.T3Summary
+	for _, slip := range s.ctx.t3Slips {
+		if slip.Taxpayer != tp || slip.Year != year {
+			continue
+		}
+		if t3 == nil {
+			t3 = &ledger.T3Summary{Checks: []ledger.Box42Check{}, Note: t3Note, Reasons: []cite.Code{}}
+		}
+		if slip.Box21 != nil {
+			t3.CapitalGains = t3.CapitalGains.Add(*slip.Box21)
+		}
+		if slip.Box42 == nil {
+			continue
+		}
+		c := ledger.Box42Check{Seq: slip.Seq, Issuer: slip.Issuer, Security: slip.Security, Box42: *slip.Box42}
+		applied := s.rocApplied[rocKey{poolKey{tp, slip.Security}, year}]
+		switch {
+		case slip.Security == "":
+			c.Status, c.Reasons = ledger.Box42Unallocatable, []cite.Code{cite.SlipUnallocatable}
+		case applied.Equal(c.Box42):
+			c.ROCApplied, c.Status, c.Reasons = applied, ledger.Box42Matches, []cite.Code{cite.SlipBox42Matches}
+		default:
+			c.ROCApplied, c.Status, c.Reasons = applied, ledger.Box42Differs, []cite.Code{cite.SlipBox42Mismatch}
+		}
+		t3.Checks = append(t3.Checks, c)
+	}
+	if t3 != nil && s.hasBox21(tp, year) {
+		t3.Reasons = []cite.Code{cite.ReportT3Gains}
+	}
+	return t3
+}
+
+// hasBox21 reports whether any of tp's T3 slips for year has a box 21.
+func (s *state) hasBox21(tp event.TaxpayerID, year int) bool {
+	for _, slip := range s.ctx.t3Slips {
+		if slip.Taxpayer == tp && slip.Year == year && slip.Box21 != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // currencyNote says what is still open about the currency lines (decision

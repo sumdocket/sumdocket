@@ -13,6 +13,7 @@ package event
 
 import (
 	"regexp"
+	"strings"
 
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
@@ -44,6 +45,7 @@ const (
 	KindForeignCashPayment              Kind = "foreign_cash_payment"
 	KindForeignCashTransfer             Kind = "foreign_cash_transfer"
 	KindOpeningForeignCash              Kind = "opening_foreign_cash"
+	KindT3Slip                          Kind = "t3_slip"
 )
 
 var kinds = []Kind{
@@ -51,7 +53,7 @@ var kinds = []Kind{
 	KindClassify, KindBuy, KindSell, KindRegisteredRepurchaseDeclaration, KindReversal,
 	KindReturnOfCapital, KindReinvestedDistribution, KindSplit, KindFractionalCash,
 	KindOpeningPool, KindOpeningLossBalance, KindFXConversion, KindForeignCashReceipt,
-	KindForeignCashPayment, KindForeignCashTransfer, KindOpeningForeignCash,
+	KindForeignCashPayment, KindForeignCashTransfer, KindOpeningForeignCash, KindT3Slip,
 }
 
 // Kinds returns the supported event kinds in canonical order.
@@ -61,6 +63,126 @@ func Kinds() []Kind { return append([]Kind(nil), kinds...) }
 type Event interface {
 	Kind() Kind
 	Validate() error
+	// Origin returns where an imported event came from; the zero Source
+	// for a hand-written event.
+	Origin() Source
+}
+
+// Check validates e on its own, including its Source.
+func Check(e Event) error {
+	if err := e.Validate(); err != nil {
+		return err
+	}
+	return e.Origin().validate()
+}
+
+// Source records where an imported event came from: the import file's base
+// name, the SHA-256 of its bytes, and the 1-based row, the header being row
+// 1 (decision 0040). It is part of the event, so it enters the journal and
+// its hash chain, but no calculation reads it.
+type Source struct {
+	File   string
+	SHA256 string
+	Row    int
+}
+
+// IsZero reports whether s is absent (a hand-written event).
+func (s Source) IsZero() bool { return s == Source{} }
+
+var sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+func (s Source) validate() error {
+	switch {
+	case s.IsZero():
+		return nil
+	case s.File == "" || strings.ContainsAny(s.File, `/\`):
+		return cite.ErrInvalidEvent.Newf("source file %q must be a file's base name", s.File)
+	case !sha256Hex.MatchString(s.SHA256):
+		return cite.ErrInvalidEvent.New("source sha256 must be 64 lowercase hex digits")
+	case s.Row < 1:
+		return cite.ErrInvalidEvent.Newf("source row %d must be 1 or more", s.Row)
+	}
+	return nil
+}
+
+// Sourced is embedded in every event kind to carry its optional Source.
+type Sourced struct {
+	Source Source
+}
+
+// Origin implements Event.
+func (s Sourced) Origin() Source { return s.Source }
+
+// WithSource returns a copy of e carrying source s. It panics on a type
+// outside this package's kinds, which only a programming error can pass.
+func WithSource(e Event, s Source) Event {
+	switch e := e.(type) {
+	case DefineTaxpayer:
+		e.Source = s
+		return e
+	case DefineAccount:
+		e.Source = s
+		return e
+	case DefineSecurity:
+		e.Source = s
+		return e
+	case TickerChange:
+		e.Source = s
+		return e
+	case Classify:
+		e.Source = s
+		return e
+	case Buy:
+		e.Source = s
+		return e
+	case Sell:
+		e.Source = s
+		return e
+	case RegisteredRepurchaseDeclaration:
+		e.Source = s
+		return e
+	case Reversal:
+		e.Source = s
+		return e
+	case ReturnOfCapital:
+		e.Source = s
+		return e
+	case ReinvestedDistribution:
+		e.Source = s
+		return e
+	case Split:
+		e.Source = s
+		return e
+	case FractionalCash:
+		e.Source = s
+		return e
+	case OpeningPool:
+		e.Source = s
+		return e
+	case OpeningLossBalance:
+		e.Source = s
+		return e
+	case FXConversion:
+		e.Source = s
+		return e
+	case ForeignCashReceipt:
+		e.Source = s
+		return e
+	case ForeignCashPayment:
+		e.Source = s
+		return e
+	case ForeignCashTransfer:
+		e.Source = s
+		return e
+	case OpeningForeignCash:
+		e.Source = s
+		return e
+	case T3Slip:
+		e.Source = s
+		return e
+	default:
+		panic("event.WithSource: unknown event type " + string(e.Kind()))
+	}
 }
 
 // Identifiers are user-chosen and opaque to the engine.
@@ -77,6 +199,9 @@ type (
 )
 
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
+
+// CheckID checks a user-chosen identifier, naming it field in the error.
+func CheckID(field, id string) error { return checkID(field, id) }
 
 func checkID(field, id string) error {
 	if id == "" {
@@ -188,6 +313,7 @@ const (
 type DefineTaxpayer struct {
 	ID       TaxpayerID
 	SpouseOf TaxpayerID
+	Sourced
 }
 
 // Kind implements Event.
@@ -215,6 +341,7 @@ type DefineAccount struct {
 	Taxpayer TaxpayerID
 	Type     AccountType
 	Location AccountLocation // optional
+	Sourced
 }
 
 // Kind implements Event.
@@ -255,6 +382,7 @@ type DefineSecurity struct {
 	Ticker                   string
 	Currency                 string
 	SpecifiedForeignProperty *bool
+	Sourced
 }
 
 // Kind implements Event.
@@ -280,6 +408,7 @@ type TickerChange struct {
 	Security  SecurityID
 	Date      date.Date
 	NewTicker string
+	Sourced
 }
 
 // Kind implements Event.
@@ -304,6 +433,7 @@ func (e TickerChange) Validate() error {
 type Classify struct {
 	Security       SecurityID
 	Classification Classification
+	Sourced
 }
 
 // Kind implements Event.
@@ -365,6 +495,7 @@ func (t Trade) validate() error {
 type Buy struct {
 	Trade
 	Cost money.Amount
+	Sourced
 }
 
 // Kind implements Event.
@@ -378,6 +509,7 @@ func (e Buy) Validate() error { return e.validate() }
 type Sell struct {
 	Trade
 	Proceeds money.Amount
+	Sourced
 }
 
 // Kind implements Event.
@@ -393,6 +525,7 @@ func (e Sell) Validate() error { return e.validate() }
 type RegisteredRepurchaseDeclaration struct {
 	Sale     Seq
 	Quantity money.Quantity
+	Sourced
 }
 
 // Kind implements Event.
@@ -409,6 +542,7 @@ func (e RegisteredRepurchaseDeclaration) Validate() error {
 // Reversal voids the event at journal sequence Target (decision 0014).
 type Reversal struct {
 	Target Seq
+	Sourced
 }
 
 // Kind implements Event.
@@ -433,6 +567,7 @@ type ReturnOfCapital struct {
 	PerUnit     money.Amount
 	Currency    string
 	PaymentDate date.Date
+	Sourced
 }
 
 // Kind implements Event.
@@ -467,6 +602,7 @@ type ReinvestedDistribution struct {
 	Amount      money.Amount
 	Currency    string
 	PaymentDate date.Date
+	Sourced
 }
 
 // Kind implements Event.
@@ -502,6 +638,7 @@ type Split struct {
 	Date     date.Date
 	New      money.Quantity
 	Old      money.Quantity
+	Sourced
 }
 
 // Kind implements Event.
@@ -532,6 +669,7 @@ type FractionalCash struct {
 	Date     date.Date
 	Proceeds money.Amount
 	Currency string
+	Sourced
 }
 
 // Kind implements Event.
@@ -564,6 +702,7 @@ type OpeningPool struct {
 	Units       money.Quantity
 	ACB         money.Amount
 	Attestation string
+	Sourced
 }
 
 // Kind implements Event.
@@ -600,6 +739,7 @@ type OpeningLossBalance struct {
 	Taxpayer TaxpayerID
 	Year     int
 	Amount   money.Amount
+	Sourced
 }
 
 // Kind implements Event.
@@ -630,6 +770,7 @@ type FXConversion struct {
 	FromAmount   money.Amount
 	ToCurrency   string
 	ToAmount     money.Amount
+	Sourced
 }
 
 // Kind implements Event.
@@ -684,7 +825,10 @@ func (c ForeignCash) validate() error {
 // ForeignCashReceipt is foreign cash arriving in an account other than from
 // a sale, conversion or return of capital: a dividend, interest or a
 // deposit. It acquires the currency at the translated amount (05 rule 11).
-type ForeignCashReceipt struct{ ForeignCash }
+type ForeignCashReceipt struct {
+	ForeignCash
+	Sourced
+}
 
 // Kind implements Event.
 func (ForeignCashReceipt) Kind() Kind { return KindForeignCashReceipt }
@@ -695,7 +839,10 @@ func (e ForeignCashReceipt) Validate() error { return e.validate() }
 // ForeignCashPayment is foreign cash leaving an account other than for a
 // purchase or conversion: a fee, a withdrawal or spending. It disposes of
 // the currency at the translated amount (05 rule 11).
-type ForeignCashPayment struct{ ForeignCash }
+type ForeignCashPayment struct {
+	ForeignCash
+	Sourced
+}
 
 // Kind implements Event.
 func (ForeignCashPayment) Kind() Kind { return KindForeignCashPayment }
@@ -712,6 +859,7 @@ type ForeignCashTransfer struct {
 	Date        date.Date
 	Currency    string
 	Amount      money.Amount
+	Sourced
 }
 
 // Kind implements Event.
@@ -747,6 +895,7 @@ type OpeningForeignCash struct {
 	Amount      money.Amount
 	ACB         money.Amount
 	Attestation string
+	Sourced
 }
 
 // Kind implements Event.
@@ -768,6 +917,47 @@ func (e OpeningForeignCash) Validate() error {
 	}
 	if e.Attestation == "" {
 		return cite.ErrInvalidEvent.New("attestation is required: say where the CAD cost comes from (decision 0022)")
+	}
+	return nil
+}
+
+// T3Slip records what a T3 slip says for one tax year (decision 0045). It
+// has no ACB effect: a slip total cannot allocate a return of capital among
+// securities or record dates (05 rule 6, Part 7 C). Box 42 is compared with
+// the year's return_of_capital events at year end; box 21 is reported on
+// its own Schedule 3 line. Security is set only when the slip covers
+// exactly one security.
+type T3Slip struct {
+	Taxpayer TaxpayerID
+	Year     int
+	Issuer   string
+	Security SecurityID
+	Box42    *money.Amount // amount resulting in cost base adjustment; may be negative
+	Box21    *money.Amount // capital gains; may be negative
+	Sourced
+}
+
+// Kind implements Event.
+func (T3Slip) Kind() Kind { return KindT3Slip }
+
+// Validate implements Event.
+func (e T3Slip) Validate() error {
+	if err := checkID("taxpayer", string(e.Taxpayer)); err != nil {
+		return err
+	}
+	if e.Year <= 0 {
+		return cite.ErrInvalidEvent.New("year is required")
+	}
+	if strings.TrimSpace(e.Issuer) == "" {
+		return cite.ErrInvalidEvent.New("issuer is required")
+	}
+	if e.Security != "" {
+		if err := checkID("security", string(e.Security)); err != nil {
+			return err
+		}
+	}
+	if e.Box42 == nil && e.Box21 == nil {
+		return cite.ErrInvalidEvent.New("a t3_slip needs box_42 or box_21 (decision 0045)")
 	}
 	return nil
 }

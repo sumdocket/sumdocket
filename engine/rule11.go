@@ -51,3 +51,16 @@ func fxReasons(tr *fx.Translation) []cite.Code {
 		return []cite.Code{cite.FXTranslated}
 	}
 }
+
+// integratedReasons returns R11.FX.INTEGRATED_CONVERSION for a buy or sell
+// traded in Canadian dollars of a security priced in another currency: the
+// broker converted as part of the trade, so the CAD amount is the cost or
+// proceeds and no rate is applied (decision 0043, pending confirmation by a
+// Canadian tax specialist).
+func (s *state) integratedReasons(it item, currency string, sec event.SecurityID) []cite.Code {
+	k := it.entry.Event.Kind()
+	if (k != event.KindBuy && k != event.KindSell) || currency != event.CAD || s.ctx.securityCurrency[sec] == event.CAD {
+		return nil
+	}
+	return []cite.Code{cite.FXIntegrated}
+}

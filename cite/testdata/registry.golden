@@ -76,6 +76,22 @@ R06.ROC.REDUCE
   - [statute] ITA 53(2)(h)(i.1) (trust units), 53(2)(a)(ii) (corporate capital reductions) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
   - [guide] CRA "Tax treatment of mutual funds" (Schedule 3 guidance) <https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html>
   - decision: docs/decisions/0020-distributions.md
+R06.SLIP.BOX42_MATCHES
+  T3 box 42 equals the year's return-of-capital adjustments to this taxpayer's pool of the security; the slip changes nothing.
+  - [statute] ITA 53(2)(h)(i.1) (trust units), 53(2)(a)(ii) (corporate capital reductions) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
+  - [guide] CRA "Tax treatment of mutual funds" (Schedule 3 guidance) <https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html>
+  - decision: docs/decisions/0045-slip-entry.md
+R06.SLIP.BOX42_MISMATCH
+  T3 box 42 differs from the year's return-of-capital adjustments to this taxpayer's pool of the security. Nothing is adjusted: check the issuer's per-unit breakdown and enter or correct return_of_capital events.
+  - [statute] ITA 53(2)(h)(i.1) (trust units), 53(2)(a)(ii) (corporate capital reductions) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
+  - [guide] CRA "Tax treatment of mutual funds" (Schedule 3 guidance) <https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html>
+  - decision: docs/decisions/0045-slip-entry.md
+R06.SLIP.UNALLOCATABLE
+  A T3 box 42 amount not tied to exactly one security cannot be allocated among securities or record dates; nothing is adjusted.
+  - [statute] ITA 53(2)(h)(i.1) (trust units), 53(2)(a)(ii) (corporate capital reductions) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
+  - [guide] CRA "Tax treatment of mutual funds" (Schedule 3 guidance) <https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html>
+  - decision: docs/decisions/0020-distributions.md
+  - decision: docs/decisions/0045-slip-entry.md
 R07.DIST.REINVESTED
   Reinvested distribution: the actual reinvestment cost and units are added to the pool; the distribution itself is income, reported separately.
   - [statute] ITA 104(13), 104(21) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-104.html>
@@ -130,6 +146,14 @@ R11.EXCLUSION.APPLIED
   - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
   - decision: docs/decisions/0029-currency-200-exclusion.md
   - decision: docs/decisions/0036-schedule-3-currency.md
+R11.FX.INTEGRATED_CONVERSION
+  Security priced in a foreign currency, traded in Canadian dollars: the CAD actually paid or received, including the broker's conversion spread and fees once, is the cost or proceeds; no exchange rate is applied. Direct support is non-CRA commentary; official sources are consistent but silent on an embedded spread. Pending confirmation by a Canadian tax specialist.
+  - [statute] ITA 261(1) "relevant spot rate" (a rate "acceptable to the Minister") <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+  - [administrative] CRA Folio S5-F4-C1 paras 1.4-1.6 (alternative rates) <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - [secondary] AdjustedCostBase.ca, author reply of 2 Apr 2024 (commentary, not CRA) <https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-for-foreign-currency-cash/>
+  - [secondary] AdjustedCostBase.ca, author replies of 5 Oct 2015, 21 Mar 2016, 22 Jan 2018 (commentary, not CRA) <https://www.adjustedcostbase.ca/blog/calculating-adjusted-cost-base-with-foreign-currency-transactions/>
+  - decision: docs/decisions/0043-integrated-conversion.md
 R11.FX.PRECEDING_DAY
   No Bank of Canada rate was published on the amount's date; the rate of the closest preceding quoted day is used.
   - [administrative] CRA Folio S5-F4-C1 para 1.4 <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>
@@ -176,3 +200,8 @@ R20.REPORT.DISPOSITIONS
   - [statute] ITA 40(1), 230 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-230.html>
   - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
   - decision: docs/decisions/0023-schedule-3-line-mapping.md
+R20.REPORT.T3_CAPITAL_GAINS
+  Capital gains (or losses) from T3 slips (box 21) are reported on their own Schedule 3 line, separately from gains on selling units, and are never added to ACB.
+  - [statute] ITA 40(1), 230 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-230.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0045-slip-entry.md

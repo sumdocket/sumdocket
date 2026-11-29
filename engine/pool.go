@@ -56,7 +56,8 @@ func (s *state) buy(it item, b event.Buy) error {
 		ACBAfter:   p.ACB,
 		FX:         tr,
 		Status:     ledger.Final,
-		Reasons:    append([]cite.Code{cite.ClassCapital, cite.ACBAcquisitionCost, cite.PoolAdd}, fxReasons(tr)...),
+		Reasons: slices.Concat([]cite.Code{cite.ClassCapital, cite.ACBAcquisitionCost, cite.PoolAdd},
+			fxReasons(tr), s.integratedReasons(it, b.Currency, b.Security)),
 	})
 	return nil
 }
@@ -100,9 +101,10 @@ func (s *state) sell(it item, sl event.Sell) error {
 			GainLoss:     gain,
 			Allowed:      gain, // rule 4 adjusts this for a superficial loss
 		},
-		FX:      tr,
-		Status:  ledger.Final,
-		Reasons: append([]cite.Code{cite.ClassCapital, cite.GainDisposition, cite.PoolAllocate}, fxReasons(tr)...),
+		FX:     tr,
+		Status: ledger.Final,
+		Reasons: slices.Concat([]cite.Code{cite.ClassCapital, cite.GainDisposition, cite.PoolAllocate},
+			fxReasons(tr), s.integratedReasons(it, sl.Currency, sl.Security)),
 	}
 	if gain.Sign() < 0 {
 		if err := s.superficialLoss(it, sl, &row); err != nil {

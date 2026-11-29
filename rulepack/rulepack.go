@@ -74,6 +74,7 @@ type Schedule3Lines struct {
 	GainOrLoss      string // shares and funds: total gain or loss
 	OtherProceeds   string // line 6: total proceeds
 	OtherGainOrLoss string // line 6: total gain or loss
+	T3CapitalGains  string // capital gains (or losses) from T3 slips, box 21 (decision 0045)
 }
 
 // pack builds the pack for year. It returns a new value on every call, so
@@ -91,17 +92,20 @@ func pack(year int) Pack {
 			{4, "Superficial loss (two tests)", []cite.Code{
 				cite.SLDenied, cite.SLACBAdd, cite.SLPartial, cite.SLRegisteredPermanent, cite.SLProvisional,
 			}},
-			{6, "Return of capital and T3 box 42", []cite.Code{cite.ROCReduce, cite.ROCExcessGain, cite.ROCNegativeIncrease}},
+			{6, "Return of capital and T3 box 42", []cite.Code{
+				cite.ROCReduce, cite.ROCExcessGain, cite.ROCNegativeIncrease,
+				cite.SlipBox42Matches, cite.SlipBox42Mismatch, cite.SlipUnallocatable,
+			}},
 			{7, "Phantom/reinvested distributions and DRIPs", []cite.Code{cite.DistReinvested}},
 			{8, "Splits and consolidations", []cite.Code{cite.SplitUnits, cite.FractionDisposed}},
 			{11, "Foreign-currency securities and cash", []cite.Code{
-				cite.FXTranslated, cite.FXPrecedingDay, cite.FXROCDateLimitation, cite.CashAcquired, cite.CashDisposed,
+				cite.FXTranslated, cite.FXPrecedingDay, cite.FXROCDateLimitation, cite.FXIntegrated, cite.CashAcquired, cite.CashDisposed,
 				cite.CashActualCAD, cite.CashGain, cite.CashLoss, cite.CashRule4NotApplied, cite.CashTransfer, cite.CurrencyExclusion,
 			}},
 			{12, "Inclusion rate", []cite.Code{cite.InclusionRate}},
 			{13, "T1135 (reporting trigger, not an exemption)", []cite.Code{cite.T1135Required, cite.T1135NotRequired, cite.T1135PartBRequired}},
 			{19, "Loss ledger", []cite.Code{cite.LossCarryover}},
-			{20, "Disposition reporting and records", []cite.Code{cite.ReportDispositions}},
+			{20, "Disposition reporting and records", []cite.Code{cite.ReportDispositions, cite.ReportT3Gains}},
 		},
 		SuperficialLossWindowDays: 30,
 		InclusionRate:             oneHalf,         // 2025 and 2026 alike (05 rule 12)
@@ -127,10 +131,11 @@ var (
 	quarterMillion, _  = money.ParseAmount("250000")
 )
 
-// schedule3 holds the verified line mappings (decisions 0023, 0036): 2025
-// from CRA T4037 "Capital Gains - 2025". 2026 is not yet verified.
+// schedule3 holds the verified line mappings (decisions 0023, 0036, 0045):
+// 2025 from CRA T4037 "Capital Gains - 2025" and the Schedule 3 line text.
+// 2026 is not yet verified.
 var schedule3 = map[int]Schedule3Lines{
-	2025: {Proceeds: "13199", GainOrLoss: "13200", OtherProceeds: "15199", OtherGainOrLoss: "15300"},
+	2025: {Proceeds: "13199", GainOrLoss: "13200", OtherProceeds: "15199", OtherGainOrLoss: "15300", T3CapitalGains: "17600"},
 }
 
 // Packs returns every shipped pack, in year order.

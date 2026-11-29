@@ -1,0 +1,20 @@
+Import of activities.csv (sha256 0000000000000000000000000000000000000000000000000000000000000000)
+Rows: 5 mapped to 5 proposed events, 5 skipped, 2 flagged.
+
+Flagged rows (nothing was proposed for them; decide each one):
+  row 10: MoneyMovement/TRANSFER in USD may be a deposit, a withdrawal or a move between your own accounts: enter it by hand (decision 0042)
+  row 11: CorporateAction/SUBDIVISION: enter the corporate action by hand (decision 0042)
+
+Notes on proposed events (review before load):
+  row 7: documented, not verified against a real export (from tickerscribe.com and ombg/portfolio-tracker)
+  row 8: documented, not verified against a real export (from ombg/portfolio-tracker)
+  row 9: a payment out of the USD cash pool: the matching Dividend row is taken as the gross amount, before this tax (decision 0042); withheld foreign tax may be claimable as a foreign tax credit on your return; Sumdocket does not compute it
+  row 9: documented, not verified against a real export (from ombg/portfolio-tracker)
+  row 13: documented, not verified against a real export (from ombg/portfolio-tracker: trades in a foreign currency)
+
+Skipped rows (no ACB effect), by code:
+  BonusPayment/REFER: 1
+  Dividend: 1
+  Interest: 1
+  MoneyMovement/EFT: 1
+  Tax/NRT (withheld foreign tax may be claimable as a foreign tax credit on your return; Sumdocket does not compute it): 1

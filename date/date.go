@@ -50,6 +50,10 @@ func (d Date) Year() int { return d.t.Year() }
 // AddDays returns d plus n calendar days (n may be negative).
 func (d Date) AddDays(n int) Date { return Date{d.t.AddDate(0, 0, n)} }
 
+// DaysSince returns the number of calendar days from o to d; negative when
+// d is before o.
+func (d Date) DaysSince(o Date) int { return int(d.t.Sub(o.t).Hours()) / 24 }
+
 // Compare returns -1, 0 or +1.
 func (d Date) Compare(o Date) int { return d.t.Compare(o.t) }
 

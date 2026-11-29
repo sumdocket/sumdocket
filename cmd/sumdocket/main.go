@@ -7,6 +7,8 @@
 //	sumdocket year -as-of YYYY-MM-DD -taxpayer ID -year YYYY [-rates FILE]... [-schedule3] <db>
 //	                                            print one taxpayer's year summary
 //	sumdocket rates fetch [-out FILE]           download Bank of Canada exchange rates
+//	sumdocket import -format questrade|wealthsimple|mapped [-schema FILE] -map FILE -out FILE <export>
+//	                                            propose events from a broker export, for review
 //
 // It never reads the clock: the as-of date is always given explicitly
 // (decision 0004). Only "rates fetch" uses the network (decision 0039).
@@ -40,7 +42,8 @@ const usage = `usage:
   sumdocket load <db> <events.jsonl>
   sumdocket ledger -as-of YYYY-MM-DD [-rates FILE]... <db>
   sumdocket year -as-of YYYY-MM-DD -taxpayer ID -year YYYY [-rates FILE]... [-schedule3] <db>
-  sumdocket rates fetch [-out FILE]`
+  sumdocket rates fetch [-out FILE]
+  sumdocket import -format questrade|wealthsimple|mapped [-schema FILE] -map FILE -out FILE <export>`
 
 // errUsage marks errors that should print the usage text and exit 2.
 var errUsage = errors.New("invalid arguments")
@@ -64,6 +67,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = yearCmd(args[1:], stdout)
 	case args[0] == "rates":
 		err = ratesCmd(args[1:], stdout)
+	case args[0] == "import":
+		err = importCmd(args[1:], stdout)
 	default:
 		err = fmt.Errorf("%w: unknown command %q", errUsage, args[0])
 	}
@@ -406,6 +411,20 @@ func writeYear(w io.Writer, sum *ledger.YearSummary) error {
 			rows = append(rows, []string{fmt.Sprint(l.Year), l.NetCapitalLoss.Cents(), l.Source})
 		}
 		table(&b, rows)
+	}
+	if t3 := sum.T3; t3 != nil {
+		b.WriteString("\nT3 slips (nothing here changes ACB; box 21 is not in the totals above)\n")
+		table(&b, [][]string{{"capital gains (box 21)", t3.CapitalGains.Cents()}})
+		if len(t3.Checks) > 0 {
+			rows := [][]string{{"seq", "issuer", "security", "box 42", "ROC applied", "status"}}
+			for _, c := range t3.Checks {
+				rows = append(rows, []string{fmt.Sprint(c.Seq), c.Issuer, string(c.Security), c.Box42.Cents(), c.ROCApplied.Cents(), c.Status})
+				reasons = append(reasons, c.Reasons...)
+			}
+			table(&b, rows)
+		}
+		fmt.Fprintf(&b, "  note: %s\n", t3.Note)
+		reasons = append(reasons, t3.Reasons...)
 	}
 	if len(sum.Schedule3) > 0 {
 		fmt.Fprintf(&b, "\nSchedule 3 (%d)\n", sum.Year)

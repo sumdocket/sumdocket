@@ -61,6 +61,14 @@ func (a Amount) Cmp(b Amount) int { return a.rat().Cmp(b.rat()) }
 // Equal reports whether a and b are exactly equal.
 func (a Amount) Equal(b Amount) bool { return a.Cmp(b) == 0 }
 
+// Abs returns the magnitude of a.
+func (a Amount) Abs() Amount {
+	if a.Sign() < 0 {
+		return Amount{}.Sub(a)
+	}
+	return a
+}
+
 // Sign returns -1, 0 or +1.
 func (a Amount) Sign() int { return a.rat().Sign() }
 

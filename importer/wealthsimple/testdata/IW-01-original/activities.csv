@@ -1,0 +1,14 @@
+﻿transaction_date,settlement_date,account_id,account_type,activity_type,activity_sub_type,direction,symbol,name,currency,quantity,unit_price,commission,net_cash_amount
+2025-01-31,,WS-NR-001,Non-registered,MoneyMovement,EFT,,,,CAD,1000,,,1000
+2025-02-03,2025-02-04,WS-NR-001,Non-registered,Trade,BUY,LONG,XEQT,iShares Core Equity ETF Portfolio,CAD,3.0542,32.74,0,-100
+2025-02-07,,WS-NR-001,Non-registered,BonusPayment,REFER,,,,CAD,30,,,30
+2025-03-14,,WS-NR-001,Non-registered,Interest,,,,,CAD,0.03,,,0.03
+2025-03-31,,WS-NR-001,Non-registered,Dividend,,,XEQT,iShares Core Equity ETF Portfolio,CAD,4.15,,,4.15
+2025-04-02,2025-04-03,WS-NR-001,Non-registered,Trade,SELL,LONG,XEQT,iShares Core Equity ETF Portfolio,CAD,-1.5,34.00,0,51
+2025-04-15,,WS-NR-USD,Non-registered,Dividend,,,VTI,Vanguard Total Stock Market ETF,USD,2.10,,,2.10
+2025-04-15,,WS-NR-USD,Non-registered,Tax,NRT,,,,USD,-0.32,,,-0.32
+2025-04-20,,WS-NR-USD,Non-registered,MoneyMovement,TRANSFER,,,,USD,500,,,500
+2025-05-01,,WS-NR-001,Non-registered,CorporateAction,SUBDIVISION,,XEQT,iShares Core Equity ETF Portfolio,,6,,,0
+2025-05-02,,WS-NR-001,Non-registered,Tax,NRT,,,,CAD,-0.10,,,-0.10
+2025-05-05,2025-05-06,WS-NR-USD,Non-registered,Trade,BUY,LONG,VTI,Vanguard Total Stock Market ETF,USD,2,250.00,0,-500
+"As of 2025-06-01 18:40 GMT-04:00"

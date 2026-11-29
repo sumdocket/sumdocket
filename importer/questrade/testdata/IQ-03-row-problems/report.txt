@@ -1,0 +1,21 @@
+Import of Activities.xlsx (sha256 0000000000000000000000000000000000000000000000000000000000000000)
+Rows: 1 mapped to 1 proposed events, 0 skipped, 17 flagged.
+
+Flagged rows (nothing was proposed for them; decide each one):
+  row 2: column "Gross Amount" holds a number cell, not text; only stored text is read (decision 0041)
+  row 3: Gross Amount -300.00 + Commission -1.00 is not Net Amount -300.00
+  row 4: signs do not fit a buy (quantity 10.00000, gross 300.00, commission 0.00)
+  row 5: column "Quantity" value "10.123456789" is not a decimal with at most 8 places
+  row 6: settlement date 2025-01-03 is before trade date 2025-01-06
+  row 7: settlement date 2025-01-13 is 10 days after trade date 2025-01-03 (more than 5)
+  row 8: column "Transaction Date" value "03/01/2025" is not a date (YYYY-MM-DD)
+  row 9: quantity is zero
+  row 10: negative dividend row (tax withheld): enter any foreign cash payment by hand (decision 0041)
+  row 11: column "Account #" is empty
+  row 12: currency "cad" is not a three-letter code
+  row 13: column "Price" holds a number cell, not text; only stored text is read (decision 0041)
+  row 14: column "Quantity" holds a number cell, not text; only stored text is read (decision 0041)
+  row 15: column "Settlement Date" holds a number cell, not text; only stored text is read (decision 0041)
+  row 16: column "Net Amount" holds a number cell, not text; only stored text is read (decision 0041)
+  row 17: column "Transaction Date" holds a number cell, not text; only stored text is read (decision 0041)
+  row 18: column "Commission" holds a number cell, not text; only stored text is read (decision 0041)

@@ -1,0 +1,6 @@
+{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"S1","issuer":"Example Inc","class":"common","ticker":"EXU","currency":"USD"}
+{"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"buy","account":"A1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-04","quantity":"10","cost":"1391.55","commission":"0","currency":"CAD"}
+{"kind":"sell","account":"A1","security":"S1","trade_date":"2025-08-05","settlement_date":"2025-08-06","quantity":"4","proceeds":"620.40","commission":"0","currency":"CAD"}

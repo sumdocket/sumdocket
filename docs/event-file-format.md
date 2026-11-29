@@ -64,6 +64,7 @@ Keys are listed in canonical order; *optional* keys may be omitted.
 | `foreign_cash_payment` | `account`, `date`, `currency` (not `CAD`), `amount`, *`note`* |
 | `foreign_cash_transfer` | `from_account`, `to_account`, `date`, `currency` (not `CAD`), `amount` |
 | `opening_foreign_cash` | `account`, `date`, `currency` (not `CAD`), `amount`, `acb` (CAD cost), `attestation` |
+| `t3_slip` | `taxpayer`, `year`, `issuer`, *`security`* (only when the slip covers exactly one), *`box_42`*, *`box_21`* (signed amounts; at least one is required). Recorded, never applied to ACB (decision 0045) |
 
 Notes:
 
@@ -95,10 +96,27 @@ Notes:
 - Corrections are made by appending a `reversal`, never by editing earlier lines
   (decision 0014).
 
+## Source (any kind)
+
+Every event may carry an optional `source` object saying where an importer read it
+(decision 0040):
+
+```json
+"source": {"file": "Activities.xlsx", "sha256": "<64 lowercase hex digits>", "row": 17}
+```
+
+- `file`: the import file's base name, no directory.
+- `sha256`: the SHA-256 of that file's bytes.
+- `row`: the 1-based row; the header is row 1.
+
+Exactly these three keys. The source is part of the event, so it is stored in the
+journal and enters the hash chain, but no calculation reads it. Hand-written events
+omit it.
+
 ## Canonical form
 
 Sumdocket writes events in a canonical, byte-stable form: `kind` first, then keys in
-the order above, optional keys omitted when empty, amounts and quantities in their
+the order above, `source` last (its keys in the order shown), optional keys omitted when empty, amounts and quantities in their
 shortest exact decimal form (`"1000.00"` becomes `"1000"`), compact JSON with no HTML
 escaping. Reading a canonical file and writing it back gives identical bytes, and the
 journal hash chain is computed over this form.

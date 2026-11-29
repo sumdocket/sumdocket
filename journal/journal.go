@@ -75,7 +75,7 @@ func (j *Journal) Append(e event.Event) (event.Seq, error) {
 	if err := event.CheckKind(string(e.Kind())); err != nil {
 		return 0, err
 	}
-	if err := e.Validate(); err != nil {
+	if err := event.Check(e); err != nil {
 		return 0, err
 	}
 	refs, err := j.check(e)
@@ -169,6 +169,16 @@ func (j *Journal) check(e event.Event) ([]event.Seq, error) {
 			return nil, cite.ErrBadReference.Newf("opening loss balance: taxpayer %s not defined earlier in the journal", e.Taxpayer)
 		}
 		return []event.Seq{t}, nil
+	case event.T3Slip:
+		t, ok := j.taxpayers[e.Taxpayer]
+		if !ok {
+			return nil, cite.ErrBadReference.Newf("t3_slip: taxpayer %s not defined earlier in the journal", e.Taxpayer)
+		}
+		if e.Security == "" {
+			return []event.Seq{t}, nil
+		}
+		s, err := j.security(e.Security)
+		return []event.Seq{t, s}, err
 	case event.FXConversion:
 		return j.accountRef(e.Account)
 	case event.ForeignCashReceipt:

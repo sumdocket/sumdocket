@@ -25,6 +25,7 @@ var goldenCases = map[string]string{
 	"r3-01.golden":  "R3-01-averaging",
 	"r4-07.golden":  "R4-07-provisional",
 	"r11-01.golden": "R11-01-foreign-trade",
+	"r11-22.golden": "R11-22-withholding-tax-payment",
 }
 
 func fixtureDir(name string) string { return filepath.Join("..", "..", "testdata", "fixtures", name) }
@@ -242,6 +243,7 @@ var yearCases = map[string]struct {
 	"r19-02-year.golden":      {"R19-02-loss-balances-reported", false},
 	"r11-09-year.golden":      {"R11-09-currency-net-gain", false},
 	"r11-09-schedule3.golden": {"R11-09-currency-net-gain", true},
+	"r6-07-year.golden":       {"R6-07-slip-box42-matches", false},
 	"r13-01-year.golden":      {"R13-01-threshold-crossed", false},
 	"r13-04-year.golden":      {"R13-04-property-not-attested", false},
 }

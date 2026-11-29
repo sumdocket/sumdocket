@@ -320,3 +320,15 @@ func TestQuantityOf(t *testing.T) {
 		t.Errorf("QuantityOf(-1010.5): err = %v, want ErrNegativeQuantity", err)
 	}
 }
+
+func TestAbs(t *testing.T) {
+	for in, want := range map[string]string{"-12.5": "12.5", "3": "3", "0": "0"} {
+		a, err := ParseSignedAmount(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := a.Abs().Exact(); got != want {
+			t.Errorf("Abs(%s) = %s, want %s", in, got, want)
+		}
+	}
+}

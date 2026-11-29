@@ -1,0 +1,59 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXU",
+      "units": "6",
+      "acb": "834.93",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "10",
+          "units_out": "0",
+          "acb_delta": "1391.55",
+          "units_after": "10",
+          "acb_after": "1391.55",
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD",
+            "R11.FX.INTEGRATED_CONVERSION"
+          ]
+        },
+        {
+          "seq": 6,
+          "date": "2025-08-05",
+          "event": "sell",
+          "units_in": "0",
+          "units_out": "4",
+          "acb_delta": "-556.62",
+          "units_after": "6",
+          "acb_after": "834.93",
+          "disposition": {
+            "proceeds": "620.4",
+            "outlays": "0",
+            "acb_allocated": "556.62",
+            "gain_loss": "63.78",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "63.78"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.GAIN.DISPOSITION",
+            "R03.POOL.ALLOCATE",
+            "R11.FX.INTEGRATED_CONVERSION"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}
