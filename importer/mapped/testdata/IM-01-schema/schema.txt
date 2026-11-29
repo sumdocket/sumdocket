@@ -1,0 +1,17 @@
+# A broker whose CSV export has these columns.
+schema: example-broker-v1
+date-column: Trade Date
+date-format: 01/02/2006
+settlement-column: Settle Date
+action-column: Type
+action Buy: buy
+action Sell: sell
+action Dividend: skip
+action Deposit: skip
+account-column: Account
+symbol-column: Ticker
+quantity-column: Shares
+amount-column: Gross
+commission-column: Fees
+commission-currency-column: Fee Currency
+currency-column: Currency
