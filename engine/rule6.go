@@ -34,8 +34,18 @@ func (s *state) returnOfCapital(it item, roc event.ReturnOfCapital) error {
 			continue
 		}
 		held = true
-		total := roc.PerUnit.Mul(p.Units)
-		row := ledger.Row{Seq: it.entry.Seq, Date: it.date, Event: string(event.KindReturnOfCapital), Status: ledger.Final}
+		foreign := roc.PerUnit.Mul(p.Units)
+		total := foreign
+		tr, err := s.translate(it, roc.Currency, roc.PaymentDate, &total) // decision 0033
+		if err != nil {
+			return err
+		}
+		if tr != nil && foreign.Sign() > 0 { // the cash paid out is foreign currency acquired
+			if err := s.acquireCash(it, k.taxpayer, roc.Currency, foreign, total, tr, ""); err != nil {
+				return err
+			}
+		}
+		row := ledger.Row{Seq: it.entry.Seq, Date: it.date, Event: string(event.KindReturnOfCapital), FX: tr, Status: ledger.Final}
 		switch {
 		case total.Sign() < 0:
 			row.ACBDelta = money.Amount{}.Sub(total)
@@ -48,6 +58,9 @@ func (s *state) returnOfCapital(it item, roc event.ReturnOfCapital) error {
 			row.ACBDelta = money.Amount{}.Sub(p.ACB)
 			row.Disposition = &ledger.Disposition{GainLoss: excess, Allowed: excess}
 			row.Reasons = []cite.Code{cite.ROCReduce, cite.ROCExcessGain}
+		}
+		if tr != nil {
+			row.Reasons = append(row.Reasons, append(fxReasons(tr), cite.FXROCDateLimitation)...)
 		}
 		p.ACB = p.ACB.Add(row.ACBDelta)
 		row.UnitsAfter, row.ACBAfter = p.Units, p.ACB

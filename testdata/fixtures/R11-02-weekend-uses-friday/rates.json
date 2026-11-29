@@ -1,0 +1,29 @@
+{
+    "terms": {
+        "url": "https://www.bankofcanada.ca/terms/"
+    },
+    "seriesDetail": {
+        "FXUSDCAD": {
+            "label": "USD/CAD",
+            "description": "Synthetic test rates (decision 0012).",
+            "dimension": {
+                "key": "d",
+                "name": "Date"
+            }
+        }
+    },
+    "observations": [
+        {
+            "d": "2025-02-07",
+            "FXUSDCAD": {
+                "v": "1.4300"
+            }
+        },
+        {
+            "d": "2025-02-10",
+            "FXUSDCAD": {
+                "v": "1.4400"
+            }
+        }
+    ]
+}

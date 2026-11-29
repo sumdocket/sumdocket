@@ -306,3 +306,17 @@ func TestParseSignedAmount(t *testing.T) {
 		}
 	}
 }
+
+func TestQuantityOf(t *testing.T) {
+	a, err := ParseAmount("1010.5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := QuantityOf(a)
+	if err != nil || q.Exact() != "1010.5" {
+		t.Errorf("QuantityOf(1010.5) = %s, %v", q, err)
+	}
+	if _, err := QuantityOf(Amount{}.Sub(a)); !errors.Is(err, ErrNegativeQuantity) {
+		t.Errorf("QuantityOf(-1010.5): err = %v, want ErrNegativeQuantity", err)
+	}
+}

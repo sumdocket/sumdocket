@@ -14,7 +14,7 @@ func TestReturnOfCapitalAppliesToEachHolder(t *testing.T) {
 		tradeIn("A1", "buy", "2025-01-06", "100", "1000") +
 		tradeIn("A2", "buy", "2025-01-07", "40", "400") +
 		roc
-	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestReturnOfCapitalAppliesToEachHolder(t *testing.T) {
 // A business-classified security has no capital pool to reduce.
 func TestReturnOfCapitalOnBusinessSecurityIsExcluded(t *testing.T) {
 	business := strings.Replace(defs, `"classification":"capital"`, `"classification":"business"`, 1)
-	res, err := Compute(load(t, business+trade("buy", "2025-01-06", "100", "1000")+roc), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, business+trade("buy", "2025-01-06", "100", "1000")+roc), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

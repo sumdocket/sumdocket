@@ -62,7 +62,7 @@ func ledgerJSON(t *testing.T, j *journal.Journal) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := engine.Compute(j.Active(), asOf)
+	res, err := engine.Compute(j.Active(), asOf, nil)
 	if err != nil {
 		return "error: " + err.Error()
 	}

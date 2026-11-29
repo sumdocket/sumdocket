@@ -6,8 +6,9 @@
 // the event-file parser; Validate enforces everything that can be checked on
 // the decoded value.
 //
-// Anything outside v0.1-core is rejected with E.SCOPE.UNSUPPORTED_EVENT, and
-// non-CAD amounts with E.SCOPE.NON_CAD (decision 0001).
+// Anything outside v0.1 is rejected with E.SCOPE.UNSUPPORTED_EVENT
+// (decision 0001). Amounts may be in any ISO 4217-style currency code;
+// foreign amounts are translated by the engine (05 rule 11).
 package event
 
 import (
@@ -38,13 +39,19 @@ const (
 	KindFractionalCash                  Kind = "fractional_cash"
 	KindOpeningPool                     Kind = "opening_pool"
 	KindOpeningLossBalance              Kind = "opening_loss_balance"
+	KindFXConversion                    Kind = "fx_conversion"
+	KindForeignCashReceipt              Kind = "foreign_cash_receipt"
+	KindForeignCashPayment              Kind = "foreign_cash_payment"
+	KindForeignCashTransfer             Kind = "foreign_cash_transfer"
+	KindOpeningForeignCash              Kind = "opening_foreign_cash"
 )
 
 var kinds = []Kind{
 	KindDefineTaxpayer, KindDefineAccount, KindDefineSecurity, KindTickerChange,
 	KindClassify, KindBuy, KindSell, KindRegisteredRepurchaseDeclaration, KindReversal,
 	KindReturnOfCapital, KindReinvestedDistribution, KindSplit, KindFractionalCash,
-	KindOpeningPool, KindOpeningLossBalance,
+	KindOpeningPool, KindOpeningLossBalance, KindFXConversion, KindForeignCashReceipt,
+	KindForeignCashPayment, KindForeignCashTransfer, KindOpeningForeignCash,
 }
 
 // Kinds returns the supported event kinds in canonical order.
@@ -88,16 +95,57 @@ func checkDate(field string, d date.Date) error {
 	return nil
 }
 
-// checkCurrency enforces CAD-only input until FX (rule 11) is in scope.
+// CAD is the Canadian dollar, the currency every result is computed in
+// (05 rule 11).
+const CAD = "CAD"
+
+var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
+
+// checkCurrency requires a three-letter uppercase currency code, as in the
+// Bank of Canada's FX<CCC>CAD series names.
 func checkCurrency(c string) error {
-	switch c {
-	case "":
+	if c == "" {
 		return cite.ErrInvalidEvent.New("currency is required")
-	case "CAD":
-		return nil
-	default:
-		return cite.ErrNonCAD.Newf("currency %q: only CAD is supported until FX (05 rule 11) is in scope", c)
 	}
+	if !currencyCode.MatchString(c) {
+		return cite.ErrInvalidEvent.Newf("currency %q must be a three-letter uppercase code such as CAD or USD", c)
+	}
+	return nil
+}
+
+// checkForeign requires a currency other than CAD: the foreign cash events
+// track foreign currency as property (05 rule 11).
+func checkForeign(c string) error {
+	if err := checkCurrency(c); err != nil {
+		return err
+	}
+	if c == CAD {
+		return cite.ErrInvalidEvent.New("currency must be a foreign currency, not CAD: Canadian dollars are not tracked as property")
+	}
+	return nil
+}
+
+func checkPositive(field string, a money.Amount) error {
+	if a.Sign() <= 0 {
+		return cite.ErrInvalidEvent.Newf("%s must be greater than zero", field)
+	}
+	return nil
+}
+
+// checkPaymentDate requires a payment date on a foreign-currency
+// distribution, whose exchange rate is taken on that date (decision 0033),
+// and refuses one before the record date.
+func checkPaymentDate(currency string, record, payment date.Date) error {
+	if payment.IsZero() {
+		if currency != CAD {
+			return cite.ErrInvalidEvent.Newf("payment_date is required for a %s distribution: its exchange rate is taken on the payment date (decision 0033)", currency)
+		}
+		return nil
+	}
+	if payment.Before(record) {
+		return cite.ErrInvalidEvent.Newf("payment_date %s is before record_date %s", payment, record)
+	}
+	return nil
 }
 
 // Classification is the user's capital/business classification (05 rule 1;
@@ -123,6 +171,17 @@ const AccountTaxable AccountType = "taxable"
 
 // Registered account types are recognised so they can be refused by name.
 var registeredTypes = map[AccountType]bool{"tfsa": true, "rrsp": true, "rrif": true}
+
+// AccountLocation says whether an account is held in Canada or outside it,
+// as the user attests. Everything held in a foreign account counts toward
+// the T1135 cost amount (decision 0030). Empty means not stated.
+type AccountLocation string
+
+// Account locations.
+const (
+	InCanada      AccountLocation = "canada"
+	OutsideCanada AccountLocation = "foreign"
+)
 
 // DefineTaxpayer declares a taxpayer. SpouseOf optionally declares this
 // taxpayer the spouse or common-law partner of another (decision 0002).
@@ -155,6 +214,7 @@ type DefineAccount struct {
 	ID       AccountID
 	Taxpayer TaxpayerID
 	Type     AccountType
+	Location AccountLocation // optional
 }
 
 // Kind implements Event.
@@ -167,6 +227,9 @@ func (e DefineAccount) Validate() error {
 	}
 	if err := checkID("taxpayer", string(e.Taxpayer)); err != nil {
 		return err
+	}
+	if e.Location != "" && e.Location != InCanada && e.Location != OutsideCanada {
+		return cite.ErrInvalidEvent.Newf("location %q must be %q or %q", e.Location, InCanada, OutsideCanada)
 	}
 	switch {
 	case e.Type == "":
@@ -181,13 +244,17 @@ func (e DefineAccount) Validate() error {
 }
 
 // DefineSecurity declares a security by its material attributes
-// (decision 0006). Ticker is a display label only.
+// (decision 0006). Ticker is a display label only. SpecifiedForeignProperty
+// is the user's attestation that the security is specified foreign property
+// wherever it is held, for example a non-resident corporation's shares
+// (decision 0030); nil means not stated.
 type DefineSecurity struct {
-	ID       SecurityID
-	Issuer   string
-	Class    string
-	Ticker   string
-	Currency string
+	ID                       SecurityID
+	Issuer                   string
+	Class                    string
+	Ticker                   string
+	Currency                 string
+	SpecifiedForeignProperty *bool
 }
 
 // Kind implements Event.
@@ -358,7 +425,8 @@ func (e Reversal) Validate() error {
 // ReturnOfCapital is a return of capital (T3 box 42) on a security, entered
 // per unit; the engine multiplies it by the units each taxpayer holds on the
 // record date (decision 0020). A negative PerUnit is a negative box 42,
-// which increases ACB (05 rule 6). PaymentDate is optional and not used.
+// which increases ACB (05 rule 6). A foreign-currency return of capital is
+// translated on its PaymentDate, which it must then carry (decision 0033).
 type ReturnOfCapital struct {
 	Security    SecurityID
 	RecordDate  date.Date
@@ -381,22 +449,24 @@ func (e ReturnOfCapital) Validate() error {
 	if e.PerUnit.IsZero() {
 		return cite.ErrInvalidEvent.New("per_unit must not be zero")
 	}
-	if !e.PaymentDate.IsZero() && e.PaymentDate.Before(e.RecordDate) {
-		return cite.ErrInvalidEvent.Newf("payment_date %s is before record_date %s", e.PaymentDate, e.RecordDate)
+	if err := checkCurrency(e.Currency); err != nil {
+		return err
 	}
-	return checkCurrency(e.Currency)
+	return checkPaymentDate(e.Currency, e.RecordDate, e.PaymentDate)
 }
 
 // ReinvestedDistribution is one distribution reinvested in units in one
 // account: Units issued for Amount reinvested (decision 0020). It adds actual
-// cost and units to the pool and is a rule 4 acquisition (05 rule 7).
+// cost and units to the pool and is a rule 4 acquisition (05 rule 7). A
+// foreign-currency one is translated on its PaymentDate (decision 0033).
 type ReinvestedDistribution struct {
-	Account    AccountID
-	Security   SecurityID
-	RecordDate date.Date
-	Units      money.Quantity
-	Amount     money.Amount
-	Currency   string
+	Account     AccountID
+	Security    SecurityID
+	RecordDate  date.Date
+	Units       money.Quantity
+	Amount      money.Amount
+	Currency    string
+	PaymentDate date.Date
 }
 
 // Kind implements Event.
@@ -416,7 +486,10 @@ func (e ReinvestedDistribution) Validate() error {
 	if e.Units.IsZero() {
 		return cite.ErrInvalidEvent.New("units must be greater than zero")
 	}
-	return checkCurrency(e.Currency)
+	if err := checkCurrency(e.Currency); err != nil {
+		return err
+	}
+	return checkPaymentDate(e.Currency, e.RecordDate, e.PaymentDate)
 }
 
 // Split is a stock split or consolidation of a security, effective on Date:
@@ -480,9 +553,12 @@ func (e FractionalCash) Validate() error {
 
 // OpeningPool is a position held before the journal starts: Units and ACB
 // as of Date, with an Attestation saying where the ACB comes from
-// (decision 0022; 05 rule 2 forbids unverified broker book value).
+// (decision 0022; 05 rule 2 forbids unverified broker book value). Account
+// optionally says where the units are held, which the T1135 flag needs for
+// a security that is not foreign property in itself (decision 0038).
 type OpeningPool struct {
 	Taxpayer    TaxpayerID
+	Account     AccountID // optional
 	Security    SecurityID
 	Date        date.Date
 	Units       money.Quantity
@@ -497,6 +573,11 @@ func (OpeningPool) Kind() Kind { return KindOpeningPool }
 func (e OpeningPool) Validate() error {
 	if err := checkID("taxpayer", string(e.Taxpayer)); err != nil {
 		return err
+	}
+	if e.Account != "" {
+		if err := checkID("account", string(e.Account)); err != nil {
+			return err
+		}
 	}
 	if err := checkID("security", string(e.Security)); err != nil {
 		return err
@@ -534,6 +615,159 @@ func (e OpeningLossBalance) Validate() error {
 	}
 	if e.Amount.Sign() <= 0 {
 		return cite.ErrInvalidEvent.New("amount must be greater than zero")
+	}
+	return nil
+}
+
+// FXConversion is a broker or bank converting one currency into another in
+// one account: FromAmount of FromCurrency given up for ToAmount of
+// ToCurrency. On a conversion to or from CAD, the CAD amount is the actual
+// cost or proceeds of the foreign currency (decision 0027).
+type FXConversion struct {
+	Account      AccountID
+	Date         date.Date
+	FromCurrency string
+	FromAmount   money.Amount
+	ToCurrency   string
+	ToAmount     money.Amount
+}
+
+// Kind implements Event.
+func (FXConversion) Kind() Kind { return KindFXConversion }
+
+// Validate implements Event.
+func (e FXConversion) Validate() error {
+	if err := checkID("account", string(e.Account)); err != nil {
+		return err
+	}
+	if err := checkDate("date", e.Date); err != nil {
+		return err
+	}
+	if err := checkCurrency(e.FromCurrency); err != nil {
+		return err
+	}
+	if err := checkCurrency(e.ToCurrency); err != nil {
+		return err
+	}
+	if e.FromCurrency == e.ToCurrency {
+		return cite.ErrInvalidEvent.Newf("a conversion needs two different currencies, not %s to %s", e.FromCurrency, e.ToCurrency)
+	}
+	if err := checkPositive("from_amount", e.FromAmount); err != nil {
+		return err
+	}
+	return checkPositive("to_amount", e.ToAmount)
+}
+
+// ForeignCash holds the fields of a receipt or payment of foreign cash in
+// one account. Note is an optional description shown on the ledger row.
+type ForeignCash struct {
+	Account  AccountID
+	Date     date.Date
+	Currency string
+	Amount   money.Amount
+	Note     string
+}
+
+func (c ForeignCash) validate() error {
+	if err := checkID("account", string(c.Account)); err != nil {
+		return err
+	}
+	if err := checkDate("date", c.Date); err != nil {
+		return err
+	}
+	if err := checkForeign(c.Currency); err != nil {
+		return err
+	}
+	return checkPositive("amount", c.Amount)
+}
+
+// ForeignCashReceipt is foreign cash arriving in an account other than from
+// a sale, conversion or return of capital: a dividend, interest or a
+// deposit. It acquires the currency at the translated amount (05 rule 11).
+type ForeignCashReceipt struct{ ForeignCash }
+
+// Kind implements Event.
+func (ForeignCashReceipt) Kind() Kind { return KindForeignCashReceipt }
+
+// Validate implements Event.
+func (e ForeignCashReceipt) Validate() error { return e.validate() }
+
+// ForeignCashPayment is foreign cash leaving an account other than for a
+// purchase or conversion: a fee, a withdrawal or spending. It disposes of
+// the currency at the translated amount (05 rule 11).
+type ForeignCashPayment struct{ ForeignCash }
+
+// Kind implements Event.
+func (ForeignCashPayment) Kind() Kind { return KindForeignCashPayment }
+
+// Validate implements Event.
+func (e ForeignCashPayment) Validate() error { return e.validate() }
+
+// ForeignCashTransfer moves foreign cash between two accounts of the same
+// taxpayer. It is not a disposition: it changes where the cash is held, not
+// what the taxpayer owns (decision 0034).
+type ForeignCashTransfer struct {
+	FromAccount AccountID
+	ToAccount   AccountID
+	Date        date.Date
+	Currency    string
+	Amount      money.Amount
+}
+
+// Kind implements Event.
+func (ForeignCashTransfer) Kind() Kind { return KindForeignCashTransfer }
+
+// Validate implements Event.
+func (e ForeignCashTransfer) Validate() error {
+	if err := checkID("from_account", string(e.FromAccount)); err != nil {
+		return err
+	}
+	if err := checkID("to_account", string(e.ToAccount)); err != nil {
+		return err
+	}
+	if e.FromAccount == e.ToAccount {
+		return cite.ErrInvalidEvent.Newf("a transfer needs two different accounts, not %s to itself", e.FromAccount)
+	}
+	if err := checkDate("date", e.Date); err != nil {
+		return err
+	}
+	if err := checkForeign(e.Currency); err != nil {
+		return err
+	}
+	return checkPositive("amount", e.Amount)
+}
+
+// OpeningForeignCash is foreign cash held in an account before the journal
+// starts: Amount of Currency with an attested CAD cost ACB (decision 0022
+// point 4).
+type OpeningForeignCash struct {
+	Account     AccountID
+	Date        date.Date
+	Currency    string
+	Amount      money.Amount
+	ACB         money.Amount
+	Attestation string
+}
+
+// Kind implements Event.
+func (OpeningForeignCash) Kind() Kind { return KindOpeningForeignCash }
+
+// Validate implements Event.
+func (e OpeningForeignCash) Validate() error {
+	if err := checkID("account", string(e.Account)); err != nil {
+		return err
+	}
+	if err := checkDate("date", e.Date); err != nil {
+		return err
+	}
+	if err := checkForeign(e.Currency); err != nil {
+		return err
+	}
+	if err := checkPositive("amount", e.Amount); err != nil {
+		return err
+	}
+	if e.Attestation == "" {
+		return cite.ErrInvalidEvent.New("attestation is required: say where the CAD cost comes from (decision 0022)")
 	}
 	return nil
 }

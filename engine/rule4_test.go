@@ -29,7 +29,7 @@ func TestDenialSplitBetweenSellerAndSpouse(t *testing.T) {
 		`{"kind":"registered_repurchase_declaration","sale":8,"quantity":"0"}` + "\n" +
 		tradeIn("A1", "buy", "2025-06-20", "50", "300") + // seq 10
 		tradeIn("A2", "buy", "2025-06-25", "150", "900") // seq 11
-	res, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestRowsAfterProvisionalAdditionAreProvisional(t *testing.T) {
 		`{"kind":"registered_repurchase_declaration","sale":6,"quantity":"0"}` + "\n" +
 		trade("buy", "2025-06-25", "100", "700") + // seq 8
 		`{"kind":"ticker_change","security":"S1","date":"2025-06-30","new_ticker":"NEW"}` + "\n" // seq 9
-	res, err := Compute(load(t, in), dt(t, "2025-07-01"))
+	res, err := Compute(load(t, in), dt(t, "2025-07-01"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

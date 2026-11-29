@@ -1,0 +1,47 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [],
+  "cash": [
+    {
+      "taxpayer": "T1",
+      "currency": "USD",
+      "units": "1000",
+      "acb": "1400",
+      "rows": [
+        {
+          "seq": 6,
+          "date": "2024-12-31",
+          "event": "opening_foreign_cash",
+          "units_in": "1000",
+          "units_out": "0",
+          "acb_delta": "1400",
+          "units_after": "1000",
+          "acb_after": "1400",
+          "status": "final",
+          "reasons": [
+            "R11.CASH.ACQUIRED",
+            "R02.ACB.OPENING_ATTESTED"
+          ],
+          "note": "2024 statements; CAD cost recomputed from conversion confirmations"
+        },
+        {
+          "seq": 7,
+          "date": "2025-05-01",
+          "event": "foreign_cash_transfer",
+          "units_in": "0",
+          "units_out": "0",
+          "acb_delta": "0",
+          "units_after": "1000",
+          "acb_after": "1400",
+          "status": "final",
+          "reasons": [
+            "R11.CASH.TRANSFER"
+          ],
+          "note": "A1 to A2"
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

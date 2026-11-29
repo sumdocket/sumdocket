@@ -1,0 +1,164 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXU",
+      "units": "0",
+      "acb": "0",
+      "rows": [
+        {
+          "seq": 6,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1313",
+          "units_after": "100",
+          "acb_after": "1313",
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-02-03",
+            "observed_date": "2025-02-03",
+            "rate": "1.3",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "29cb3ac5844de162fe49298fef7cea46757d858233b315a7467e9b99a7da0098"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD",
+            "R11.FX.TRANSLATED"
+          ]
+        },
+        {
+          "seq": 7,
+          "date": "2025-08-05",
+          "event": "sell",
+          "units_in": "0",
+          "units_out": "100",
+          "acb_delta": "-1313",
+          "units_after": "0",
+          "acb_after": "0",
+          "disposition": {
+            "proceeds": "1680",
+            "outlays": "14",
+            "acb_allocated": "1313",
+            "gain_loss": "353",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "353"
+          },
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-08-05",
+            "observed_date": "2025-08-05",
+            "rate": "1.4",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "29cb3ac5844de162fe49298fef7cea46757d858233b315a7467e9b99a7da0098"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.GAIN.DISPOSITION",
+            "R03.POOL.ALLOCATE",
+            "R11.FX.TRANSLATED"
+          ]
+        }
+      ]
+    }
+  ],
+  "cash": [
+    {
+      "taxpayer": "T1",
+      "currency": "USD",
+      "units": "1190",
+      "acb": "1666",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2024-12-31",
+          "event": "opening_foreign_cash",
+          "units_in": "1010",
+          "units_out": "0",
+          "acb_delta": "1313",
+          "units_after": "1010",
+          "acb_after": "1313",
+          "status": "final",
+          "reasons": [
+            "R11.CASH.ACQUIRED",
+            "R02.ACB.OPENING_ATTESTED"
+          ],
+          "note": "2024 statements; CAD cost recomputed from conversion confirmations"
+        },
+        {
+          "seq": 6,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "0",
+          "units_out": "1010",
+          "acb_delta": "-1313",
+          "units_after": "0",
+          "acb_after": "0",
+          "disposition": {
+            "proceeds": "1313",
+            "outlays": "0",
+            "acb_allocated": "1313",
+            "gain_loss": "0",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "0"
+          },
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-02-03",
+            "observed_date": "2025-02-03",
+            "rate": "1.3",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "29cb3ac5844de162fe49298fef7cea46757d858233b315a7467e9b99a7da0098"
+          },
+          "status": "final",
+          "reasons": [
+            "R11.CASH.DISPOSED",
+            "R11.FX.TRANSLATED"
+          ]
+        },
+        {
+          "seq": 7,
+          "date": "2025-08-05",
+          "event": "sell",
+          "units_in": "1190",
+          "units_out": "0",
+          "acb_delta": "1666",
+          "units_after": "1190",
+          "acb_after": "1666",
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-08-05",
+            "observed_date": "2025-08-05",
+            "rate": "1.4",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "29cb3ac5844de162fe49298fef7cea46757d858233b315a7467e9b99a7da0098"
+          },
+          "status": "final",
+          "reasons": [
+            "R11.CASH.ACQUIRED",
+            "R11.FX.TRANSLATED"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

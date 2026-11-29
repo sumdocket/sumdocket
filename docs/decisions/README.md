@@ -48,6 +48,19 @@ day). No open points remain.
 | [0024](0024-foreign-exchange-rates.md) | FX rates from an imported file; exact 4-decimal BoC rates; engine stays offline | R-Q2, Q13 | 05 rule 11, Part 7 D | engine choice |
 | [0025](0025-corporate-action-facts.md) | A corporate action is one event carrying all its facts | R-Q12 | 05 rules 9, 10, Part 7 E | engine choice (refusal) |
 | [0026](0026-split-with-no-holding.md) | A split of a security nobody holds is refused | — | 05 rule 8 | engine choice (refusal) |
+| [0027](0027-currency-conversion-cost.md) | Foreign currency bought or sold for CAD: actual CAD amount; foreign-to-foreign at BoC rates | D-Q8 | 05 rule 11 | engine choice (statutory reasoning) |
+| [0028](0028-currency-losses-and-rule-4.md) | Currency losses not tested for superficial loss (known limitation) | D-Q9 | 05 rules 4, 11 | engine choice (known limitation) |
+| [0029](0029-currency-200-exclusion.md) | The $200 currency exclusion applies to net gains and net losses | — | 05 rule 11 | statute |
+| [0030](0030-t1135-flag.md) | T1135: >$100,000 cost at any time; Part B required at $250,000; currency is not the test | D-Q14 | 05 rule 13 | statute + CRA wording |
+| [0031](0031-rates-file-inputs.md) | Rates file: Valet JSON only, published precision, command-line input, BoC only, real sample committed | D-Q1, Q2, Q3, Q5, Q6 | 05 rule 11, Part 7 D | engine choice |
+| [0032](0032-rate-gap-limit.md) | A gap between published rates longer than 10 days refuses (measured) | D-Q4 | 05 rule 11 | engine choice (refusal) |
+| [0033](0033-foreign-amount-dates.md) | Trade date for trades; payment date for distributions; ROC date a known limitation | D-Q7, Q13 | 05 rules 6, 11 | engine choice (known limitation) |
+| [0034](0034-foreign-cash-pools.md) | Cash pool per taxpayer per currency; own-account transfers are not dispositions | D-Q10, Q12 | 05 rules 3, 11 | engine choice |
+| [0035](0035-t1135-business-property.md) | T1135 refuses when business-classified property would count | D-Q15 | 05 rule 13 | engine choice (refusal) |
+| [0036](0036-schedule-3-currency.md) | Schedule 3 2025: currency on line 6, actual proceeds, reportable excess | D-Q16 | 05 rules 11, 20 | engine choice |
+| [0037](0037-business-foreign-cash.md) | A business-classified trade that moves foreign cash is refused | — | 05 rules 1, 11 | engine choice (refusal) |
+| [0038](0038-t1135-inputs-and-scope.md) | T1135: when the flag appears, holdings by account, missing locations refused | D §3 | 05 rule 13 | engine choice (scope and refusals) |
+| [0039](0039-rates-fetch-command.md) | An explicit `rates fetch` command downloads Bank of Canada rates; the engine stays offline | — | 05 rule 11 | engine choice (amends 0024) |
 
 Decisions are changed by adding a new record that supersedes an old one; superseded
 records stay in place with a pointer to their replacement.

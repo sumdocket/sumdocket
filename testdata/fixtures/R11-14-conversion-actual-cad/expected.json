@@ -1,0 +1,103 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXU",
+      "units": "100",
+      "acb": "1390",
+      "rows": [
+        {
+          "seq": 6,
+          "date": "2025-02-10",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1390",
+          "units_after": "100",
+          "acb_after": "1390",
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-02-10",
+            "observed_date": "2025-02-10",
+            "rate": "1.39",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "13a4114b0a3072a27724f75328119fe09e75940891c8a77de21cce3b37862395"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD",
+            "R11.FX.TRANSLATED"
+          ]
+        }
+      ]
+    }
+  ],
+  "cash": [
+    {
+      "taxpayer": "T1",
+      "currency": "USD",
+      "units": "0",
+      "acb": "0",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2025-02-03",
+          "event": "fx_conversion",
+          "units_in": "1000",
+          "units_out": "0",
+          "acb_delta": "1370",
+          "units_after": "1000",
+          "acb_after": "1370",
+          "status": "final",
+          "reasons": [
+            "R11.CASH.ACQUIRED",
+            "R11.CASH.ACTUAL_CAD"
+          ]
+        },
+        {
+          "seq": 6,
+          "date": "2025-02-10",
+          "event": "buy",
+          "units_in": "0",
+          "units_out": "1000",
+          "acb_delta": "-1370",
+          "units_after": "0",
+          "acb_after": "0",
+          "disposition": {
+            "proceeds": "1390",
+            "outlays": "0",
+            "acb_allocated": "1370",
+            "gain_loss": "20",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "20"
+          },
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-02-10",
+            "observed_date": "2025-02-10",
+            "rate": "1.39",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "13a4114b0a3072a27724f75328119fe09e75940891c8a77de21cce3b37862395"
+          },
+          "status": "final",
+          "reasons": [
+            "R11.CASH.DISPOSED",
+            "R11.CASH.GAIN",
+            "R11.FX.TRANSLATED"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

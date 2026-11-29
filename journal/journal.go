@@ -152,13 +152,45 @@ func (j *Journal) check(e event.Event) ([]event.Seq, error) {
 			return nil, cite.ErrBadReference.Newf("opening pool: taxpayer %s not defined earlier in the journal", e.Taxpayer)
 		}
 		s, err := j.security(e.Security)
-		return []event.Seq{t, s}, err
+		if err != nil || e.Account == "" {
+			return []event.Seq{t, s}, err
+		}
+		a, err := j.accountRef(e.Account)
+		if err != nil {
+			return nil, err
+		}
+		if owner := j.owner(a[0]); owner != e.Taxpayer {
+			return nil, cite.ErrInvalidEvent.Newf("opening pool for taxpayer %s names account %s, which belongs to %s", e.Taxpayer, e.Account, owner)
+		}
+		return []event.Seq{t, s, a[0]}, nil
 	case event.OpeningLossBalance:
 		t, ok := j.taxpayers[e.Taxpayer]
 		if !ok {
 			return nil, cite.ErrBadReference.Newf("opening loss balance: taxpayer %s not defined earlier in the journal", e.Taxpayer)
 		}
 		return []event.Seq{t}, nil
+	case event.FXConversion:
+		return j.accountRef(e.Account)
+	case event.ForeignCashReceipt:
+		return j.accountRef(e.Account)
+	case event.ForeignCashPayment:
+		return j.accountRef(e.Account)
+	case event.OpeningForeignCash:
+		return j.accountRef(e.Account)
+	case event.ForeignCashTransfer:
+		from, err := j.accountRef(e.FromAccount)
+		if err != nil {
+			return nil, err
+		}
+		to, err := j.accountRef(e.ToAccount)
+		if err != nil {
+			return nil, err
+		}
+		if a, b := j.owner(from[0]), j.owner(to[0]); a != b {
+			return nil, cite.ErrInvalidEvent.Newf("transfer from %s (taxpayer %s) to %s (taxpayer %s): a foreign_cash_transfer moves cash between one taxpayer's own accounts (decision 0034)",
+				e.FromAccount, a, e.ToAccount, b)
+		}
+		return append(from, to...), nil
 	case event.RegisteredRepurchaseDeclaration:
 		target, ok := j.Get(e.Sale)
 		if !ok || j.reversed[e.Sale] {
@@ -200,15 +232,28 @@ func (j *Journal) security(id event.SecurityID) (event.Seq, error) {
 }
 
 func (j *Journal) tradeRefs(acct event.AccountID, sec event.SecurityID) ([]event.Seq, error) {
-	a, ok := j.accounts[acct]
-	if !ok {
-		return nil, cite.ErrBadReference.Newf("account %s not defined earlier in the journal", acct)
+	a, err := j.accountRef(acct)
+	if err != nil {
+		return nil, err
 	}
 	s, err := j.security(sec)
 	if err != nil {
 		return nil, err
 	}
-	return []event.Seq{a, s}, nil
+	return append(a, s), nil
+}
+
+func (j *Journal) accountRef(acct event.AccountID) ([]event.Seq, error) {
+	a, ok := j.accounts[acct]
+	if !ok {
+		return nil, cite.ErrBadReference.Newf("account %s not defined earlier in the journal", acct)
+	}
+	return []event.Seq{a}, nil
+}
+
+// owner returns the taxpayer of the account defined at seq.
+func (j *Journal) owner(seq event.Seq) event.TaxpayerID {
+	return j.entries[seq-1].Event.(event.DefineAccount).Taxpayer
 }
 
 // apply updates derived state after a successful append.

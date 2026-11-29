@@ -2,12 +2,14 @@
 //
 //	sumdocket init <db>                         create an empty journal file
 //	sumdocket load <db> <events.jsonl>          append events (docs/event-file-format.md)
-//	sumdocket ledger -as-of YYYY-MM-DD <db>     print the capital ledger
-//	sumdocket year -as-of YYYY-MM-DD -taxpayer ID -year YYYY [-schedule3] <db>
+//	sumdocket ledger -as-of YYYY-MM-DD [-rates FILE]... <db>
+//	                                            print the capital ledger
+//	sumdocket year -as-of YYYY-MM-DD -taxpayer ID -year YYYY [-rates FILE]... [-schedule3] <db>
 //	                                            print one taxpayer's year summary
+//	sumdocket rates fetch [-out FILE]           download Bank of Canada exchange rates
 //
-// It never uses the network and never reads the clock: the as-of date is
-// always given explicitly (decision 0004).
+// It never reads the clock: the as-of date is always given explicitly
+// (decision 0004). Only "rates fetch" uses the network (decision 0039).
 package main
 
 import (
@@ -16,6 +18,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -26,6 +29,7 @@ import (
 	"github.com/sumdocket/sumdocket/engine"
 	"github.com/sumdocket/sumdocket/event"
 	"github.com/sumdocket/sumdocket/eventfile"
+	"github.com/sumdocket/sumdocket/fx"
 	"github.com/sumdocket/sumdocket/journal"
 	"github.com/sumdocket/sumdocket/ledger"
 	"github.com/sumdocket/sumdocket/store"
@@ -34,8 +38,9 @@ import (
 const usage = `usage:
   sumdocket init <db>
   sumdocket load <db> <events.jsonl>
-  sumdocket ledger -as-of YYYY-MM-DD <db>
-  sumdocket year -as-of YYYY-MM-DD -taxpayer ID -year YYYY [-schedule3] <db>`
+  sumdocket ledger -as-of YYYY-MM-DD [-rates FILE]... <db>
+  sumdocket year -as-of YYYY-MM-DD -taxpayer ID -year YYYY [-rates FILE]... [-schedule3] <db>
+  sumdocket rates fetch [-out FILE]`
 
 // errUsage marks errors that should print the usage text and exit 2.
 var errUsage = errors.New("invalid arguments")
@@ -57,6 +62,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = ledgerCmd(args[1:], stdout)
 	case args[0] == "year":
 		err = yearCmd(args[1:], stdout)
+	case args[0] == "rates":
+		err = ratesCmd(args[1:], stdout)
 	default:
 		err = fmt.Errorf("%w: unknown command %q", errUsage, args[0])
 	}
@@ -121,6 +128,7 @@ func loadCmd(args []string, stdout io.Writer) (err error) {
 func ledgerCmd(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("ledger", flag.ContinueOnError)
 	asOf := asOfFlag(fs)
+	ratesPaths := ratesFlag(fs)
 	if err := parse(fs, args, 1); err != nil {
 		return err
 	}
@@ -128,15 +136,19 @@ func ledgerCmd(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	rates, files, err := readRates(*ratesPaths)
+	if err != nil {
+		return err
+	}
 	entries, err := readJournal(fs.Arg(0))
 	if err != nil {
 		return err
 	}
-	res, err := engine.Compute(entries, when)
+	res, err := engine.Compute(entries, when, rates)
 	if err != nil {
 		return err
 	}
-	return writeLedger(stdout, res)
+	return writeLedger(stdout, res, files)
 }
 
 func yearCmd(args []string, stdout io.Writer) error {
@@ -145,6 +157,7 @@ func yearCmd(args []string, stdout io.Writer) error {
 	taxpayer := fs.String("taxpayer", "", "taxpayer ID (required)")
 	year := fs.Int("year", 0, "tax year, YYYY (required)")
 	schedule3 := fs.Bool("schedule3", false, "print only the Schedule 3 lines")
+	ratesPaths := ratesFlag(fs)
 	if err := parse(fs, args, 1); err != nil {
 		return err
 	}
@@ -155,11 +168,15 @@ func yearCmd(args []string, stdout io.Writer) error {
 	if *taxpayer == "" || *year == 0 {
 		return fmt.Errorf("%w: -taxpayer and -year are required", errUsage)
 	}
+	rates, _, err := readRates(*ratesPaths)
+	if err != nil {
+		return err
+	}
 	entries, err := readJournal(fs.Arg(0))
 	if err != nil {
 		return err
 	}
-	sum, err := engine.Summarize(entries, when, event.TaxpayerID(*taxpayer), *year)
+	sum, err := engine.Summarize(entries, when, rates, event.TaxpayerID(*taxpayer), *year)
 	if err != nil {
 		return err
 	}
@@ -212,16 +229,18 @@ func readJournal(path string) (entries []journal.Entry, err error) {
 	return j.Active(), nil
 }
 
-// writeLedger prints res for people: one table per pool, the excluded
-// events, and a legend that expands every reason code into its citations.
-// Amounts are rounded to cents for display only; exact values are kept by
-// the engine (decision 0015).
-func writeLedger(w io.Writer, res *ledger.Result) error {
+// writeLedger prints res for people: the rates files used, one table per
+// pool and per foreign cash pool, the excluded events, and a legend that
+// expands every reason code into its citations. Amounts are rounded to
+// cents for display only; exact values are kept by the engine (decision
+// 0015).
+func writeLedger(w io.Writer, res *ledger.Result, files []*fx.File) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Capital ledger as of %s. Amounts in CAD, shown rounded to cents.\n", res.AsOf)
 	if res.Provisional {
 		b.WriteString("PROVISIONAL: a superficial-loss window is still open at this date; rows marked provisional can change.\n")
 	}
+	writeRatesFiles(&b, res, files)
 	var used []cite.Code
 	for _, p := range res.Pools {
 		fmt.Fprintf(&b, "\n%s  %s", p.Taxpayer, p.Security)
@@ -229,30 +248,13 @@ func writeLedger(w io.Writer, res *ledger.Result) error {
 			fmt.Fprintf(&b, " (%s)", p.Ticker)
 		}
 		fmt.Fprintf(&b, "  units %s  ACB %s\n", p.Units, p.ACB.Cents())
-		rows := [][]string{{"seq", "date", "event", "units", "ACB change", "units after", "ACB after",
-			"gain/loss", "denied", "allowed", "status", "reasons"}}
-		for _, r := range p.Rows {
-			units := ""
-			switch {
-			case !r.UnitsIn.IsZero():
-				units = "+" + r.UnitsIn.String()
-			case !r.UnitsOut.IsZero():
-				units = "-" + r.UnitsOut.String()
-			}
-			gain, denied, allowed := "", "", ""
-			if d := r.Disposition; d != nil {
-				gain, denied, allowed = d.GainLoss.Cents(), d.Denied.Cents(), d.Allowed.Cents()
-			}
-			rows = append(rows, []string{fmt.Sprint(r.Seq), r.Date.String(), r.Event, units,
-				r.ACBDelta.Cents(), r.UnitsAfter.String(), r.ACBAfter.Cents(),
-				gain, denied, allowed, string(r.Status), joinCodes(r.Reasons)})
-			used = append(used, r.Reasons...)
-		}
-		table(&b, rows)
-		for _, r := range p.Rows {
-			if r.Note != "" {
-				fmt.Fprintf(&b, "  note on seq %d: %s\n", r.Seq, r.Note)
-			}
+		used = append(used, writeRows(&b, p.Rows)...)
+	}
+	if len(res.Cash) > 0 {
+		b.WriteString("\nForeign cash (units are amounts of the currency; ACB in CAD)\n")
+		for _, c := range res.Cash {
+			fmt.Fprintf(&b, "\n%s  %s  units %s  ACB %s\n", c.Taxpayer, c.Currency, c.Units, c.ACB.Cents())
+			used = append(used, writeRows(&b, c.Rows)...)
 		}
 	}
 	if len(res.Excluded) > 0 {
@@ -272,7 +274,91 @@ func writeLedger(w io.Writer, res *ledger.Result) error {
 	return err
 }
 
-// writeYear prints a year summary for people (05 rules 12, 19, 20).
+// writeRows prints one pool's rows, with an "fx" column only when a row was
+// translated, and the rows' notes. It returns the reason codes used.
+func writeRows(b *strings.Builder, rs []ledger.Row) []cite.Code {
+	withFX := slices.ContainsFunc(rs, func(r ledger.Row) bool { return r.FX != nil })
+	header := []string{"seq", "date", "event", "units", "ACB change", "units after", "ACB after",
+		"gain/loss", "denied", "allowed", "status"}
+	if withFX {
+		header = append(header, "fx")
+	}
+	rows := [][]string{append(header, "reasons")}
+	var used []cite.Code
+	for _, r := range rs {
+		units := ""
+		switch {
+		case !r.UnitsIn.IsZero():
+			units = "+" + r.UnitsIn.String()
+		case !r.UnitsOut.IsZero():
+			units = "-" + r.UnitsOut.String()
+		}
+		gain, denied, allowed := "", "", ""
+		if d := r.Disposition; d != nil {
+			gain, denied, allowed = d.GainLoss.Cents(), d.Denied.Cents(), d.Allowed.Cents()
+		}
+		row := []string{fmt.Sprint(r.Seq), r.Date.String(), r.Event, units,
+			r.ACBDelta.Cents(), r.UnitsAfter.String(), r.ACBAfter.Cents(),
+			gain, denied, allowed, string(r.Status)}
+		if withFX {
+			row = append(row, fxCell(r.FX))
+		}
+		rows = append(rows, append(row, joinCodes(r.Reasons)))
+		used = append(used, r.Reasons...)
+	}
+	table(b, rows)
+	for _, r := range rs {
+		if r.Note != "" {
+			fmt.Fprintf(b, "  note on seq %d: %s\n", r.Seq, r.Note)
+		}
+	}
+	return used
+}
+
+// fxCell shows the rate a row used and the date it was published.
+func fxCell(tr *fx.Translation) string {
+	if tr == nil {
+		return ""
+	}
+	return fmt.Sprintf("%s %s on %s", tr.Currency, tr.Rate, tr.ObservedDate)
+}
+
+// writeRatesFiles lists the rates files given, each with its SHA-256 and the
+// coverage of the currencies the ledger used (slice D plan §1.3).
+func writeRatesFiles(b *strings.Builder, res *ledger.Result, files []*fx.File) {
+	if len(files) == 0 {
+		return
+	}
+	usedCurrencies := map[string]bool{}
+	for _, p := range res.Pools {
+		for _, r := range p.Rows {
+			if r.FX != nil {
+				usedCurrencies[r.FX.Currency] = true
+			}
+		}
+	}
+	for _, c := range res.Cash {
+		for _, r := range c.Rows {
+			if r.FX != nil {
+				usedCurrencies[r.FX.Currency] = true
+			}
+		}
+	}
+	b.WriteString("\nRates files (Bank of Canada daily rates)\n")
+	rows := [][]string{{"file", "sha256", "coverage of the currencies used"}}
+	for _, f := range files {
+		var coverage []string
+		for _, c := range slices.Sorted(maps.Keys(usedCurrencies)) {
+			if first, last, ok := f.Coverage(c); ok {
+				coverage = append(coverage, fmt.Sprintf("%s %s to %s", c, first, last))
+			}
+		}
+		rows = append(rows, []string{f.Name, f.SHA256, strings.Join(coverage, ", ")})
+	}
+	table(b, rows)
+}
+
+// writeYear prints a year summary for people (05 rules 11-13, 19, 20).
 func writeYear(w io.Writer, sum *ledger.YearSummary) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Capital gains summary for %s, tax year %d, as of %s. Amounts in CAD, shown rounded to cents.\n",
@@ -289,6 +375,20 @@ func writeYear(w io.Writer, sum *ledger.YearSummary) error {
 			d.Allowed.Cents(), string(d.Status)})
 	}
 	table(&b, rows)
+	reasons := slices.Clone(sum.Reasons)
+	if c := sum.Currency; c != nil {
+		b.WriteString("\nForeign currency gains and losses (ITA 39(1.1): only the net beyond $200 is reported)\n")
+		table(&b, [][]string{
+			{"currency proceeds", c.Proceeds.Cents()},
+			{"gains", c.Gains.Cents()},
+			{"losses", c.Losses.Cents()},
+			{"net", c.Net.Cents()},
+			{"excluded", c.Excluded.Cents()},
+			{"reportable", c.Reportable.Cents()},
+		})
+		fmt.Fprintf(&b, "  note: %s\n  The reportable amount is included in the net gain or loss below.\n", c.Note)
+		reasons = append(reasons, c.Reasons...)
+	}
 	b.WriteString("\nTotals\n")
 	table(&b, [][]string{
 		{"total proceeds", sum.TotalProceeds.Cents()},
@@ -311,7 +411,28 @@ func writeYear(w io.Writer, sum *ledger.YearSummary) error {
 		fmt.Fprintf(&b, "\nSchedule 3 (%d)\n", sum.Year)
 		writeSchedule3Lines(&b, sum)
 	}
-	if err := legend(&b, sum.Reasons); err != nil {
+	switch {
+	case sum.T1135 != nil:
+		f := sum.T1135
+		required, part := "no", f.Part
+		if f.Required {
+			required = "yes"
+		}
+		b.WriteString("\nT1135 foreign property (cost amount, not market value)\n")
+		rows := [][]string{
+			{"largest cost amount in the year", f.MaxCostAmount.Cents()},
+			{"first reached", f.FirstReached.String()},
+			{"form T1135 required", required},
+		}
+		if part != "" {
+			rows = append(rows, []string{"part", part})
+		}
+		table(&b, rows)
+		reasons = append(reasons, f.Reasons...)
+	case sum.T1135Refused != nil:
+		fmt.Fprintf(&b, "\nT1135 foreign property: not computed. %s: %s\n", sum.T1135Refused.Code, sum.T1135Refused.Message)
+	}
+	if err := legend(&b, reasons); err != nil {
 		return err
 	}
 	_, err := io.WriteString(w, b.String())

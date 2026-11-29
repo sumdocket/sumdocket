@@ -14,3 +14,11 @@
 {"kind":"fractional_cash","account":"A1","security":"S1","date":"2025-07-02","proceeds":"4.1","currency":"CAD"}
 {"kind":"opening_pool","taxpayer":"T1","security":"S1","date":"2024-12-31","units":"100","acb":"1000","attestation":"2024 broker statements, ACB recomputed by hand"}
 {"kind":"opening_loss_balance","taxpayer":"T1","year":2023,"amount":"500"}
+{"kind":"define_account","id":"A2","taxpayer":"T1","type":"taxable","location":"foreign"}
+{"kind":"define_security","id":"S2","issuer":"Example Inc","class":"common","ticker":"EXU","currency":"USD","specified_foreign_property":true}
+{"kind":"reinvested_distribution","account":"A2","security":"S2","record_date":"2025-06-30","units":"2","amount":"150","currency":"USD","payment_date":"2025-07-15"}
+{"kind":"fx_conversion","account":"A1","date":"2025-02-03","from_currency":"CAD","from_amount":"1370","to_currency":"USD","to_amount":"1000"}
+{"kind":"foreign_cash_receipt","account":"A1","date":"2025-03-14","currency":"USD","amount":"42.5","note":"S2 dividend, net of withholding"}
+{"kind":"foreign_cash_payment","account":"A1","date":"2025-04-01","currency":"USD","amount":"5"}
+{"kind":"foreign_cash_transfer","from_account":"A1","to_account":"A2","date":"2025-05-01","currency":"USD","amount":"500"}
+{"kind":"opening_foreign_cash","account":"A2","date":"2024-12-31","currency":"USD","amount":"2000","acb":"2650","attestation":"2024 statements; CAD cost recomputed from conversion confirmations"}

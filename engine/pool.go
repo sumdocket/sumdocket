@@ -30,9 +30,20 @@ func (s *state) pool(tp event.TaxpayerID, sec event.SecurityID) *ledger.Pool {
 	return p
 }
 
-func (s *state) buy(it item, b event.Buy) {
-	p := s.pool(s.ctx.accountOwner[b.Account], b.Security)
-	cost := b.Cost.Add(b.Commission)
+func (s *state) buy(it item, b event.Buy) error {
+	foreign := b.Cost.Add(b.Commission)
+	cost := foreign
+	tr, err := s.translate(it, b.Currency, it.date, &cost)
+	if err != nil {
+		return err
+	}
+	tp := s.ctx.accountOwner[b.Account]
+	if tr != nil { // paying in foreign cash disposes of it (05 rule 11)
+		if err := s.disposeCash(it, tp, b.Currency, foreign, cost, tr, ""); err != nil {
+			return err
+		}
+	}
+	p := s.pool(tp, b.Security)
 	p.Units = p.Units.Add(b.Quantity)
 	p.ACB = p.ACB.Add(cost)
 	s.appendRow(p, ledger.Row{
@@ -43,13 +54,25 @@ func (s *state) buy(it item, b event.Buy) {
 		ACBDelta:   cost,
 		UnitsAfter: p.Units,
 		ACBAfter:   p.ACB,
+		FX:         tr,
 		Status:     ledger.Final,
-		Reasons:    []cite.Code{cite.ClassCapital, cite.ACBAcquisitionCost, cite.PoolAdd},
+		Reasons:    append([]cite.Code{cite.ClassCapital, cite.ACBAcquisitionCost, cite.PoolAdd}, fxReasons(tr)...),
 	})
+	return nil
 }
 
 func (s *state) sell(it item, sl event.Sell) error {
-	p := s.pool(s.ctx.accountOwner[sl.Account], sl.Security)
+	// From here on the sale's amounts are in CAD, including for rule 4.
+	foreignNet := sl.Proceeds.Sub(sl.Commission)
+	tr, err := s.translate(it, sl.Currency, it.date, &sl.Proceeds, &sl.Commission)
+	if err != nil {
+		return err
+	}
+	tp := s.ctx.accountOwner[sl.Account]
+	if err := s.saleCash(it, tp, sl.Currency, foreignNet, sl.Proceeds.Sub(sl.Commission), tr); err != nil {
+		return err
+	}
+	p := s.pool(tp, sl.Security)
 	remaining, err := p.Units.Sub(sl.Quantity)
 	if err != nil {
 		return cite.ErrInsufficientUnits.Newf("seq %d: sells %s units of %s but taxpayer %s holds %s (decision 0010)",
@@ -77,8 +100,9 @@ func (s *state) sell(it item, sl event.Sell) error {
 			GainLoss:     gain,
 			Allowed:      gain, // rule 4 adjusts this for a superficial loss
 		},
+		FX:      tr,
 		Status:  ledger.Final,
-		Reasons: []cite.Code{cite.ClassCapital, cite.GainDisposition, cite.PoolAllocate},
+		Reasons: append([]cite.Code{cite.ClassCapital, cite.GainDisposition, cite.PoolAllocate}, fxReasons(tr)...),
 	}
 	if gain.Sign() < 0 {
 		if err := s.superficialLoss(it, sl, &row); err != nil {
@@ -136,26 +160,34 @@ func (s *state) appendRow(p *ledger.Pool, row ledger.Row) {
 
 // reinvest adds a reinvested distribution's actual cost and units (05 rule
 // 7; decision 0020).
-func (s *state) reinvest(it item, r event.ReinvestedDistribution) {
+func (s *state) reinvest(it item, r event.ReinvestedDistribution) error {
+	amount := r.Amount
+	tr, err := s.translate(it, r.Currency, r.PaymentDate, &amount) // decision 0033
+	if err != nil {
+		return err
+	}
 	p := s.pool(s.ctx.accountOwner[r.Account], r.Security)
 	p.Units = p.Units.Add(r.Units)
-	p.ACB = p.ACB.Add(r.Amount)
+	p.ACB = p.ACB.Add(amount)
 	s.appendRow(p, ledger.Row{
 		Seq:        it.entry.Seq,
 		Date:       it.date,
 		Event:      string(event.KindReinvestedDistribution),
 		UnitsIn:    r.Units,
-		ACBDelta:   r.Amount,
+		ACBDelta:   amount,
 		UnitsAfter: p.Units,
 		ACBAfter:   p.ACB,
+		FX:         tr,
 		Status:     ledger.Final,
-		Reasons:    []cite.Code{cite.ClassCapital, cite.DistReinvested, cite.PoolAdd},
+		Reasons:    append([]cite.Code{cite.ClassCapital, cite.DistReinvested, cite.PoolAdd}, fxReasons(tr)...),
 	})
+	return nil
 }
 
 // openingPool carries in a position held before the journal starts, with
-// its attestation as the row's note (decision 0022). It must be the pool's
-// first event. classifyAll has already refused an unclassified security.
+// its attestation as the row's note (decision 0022). Openings come before
+// any other activity in the pool; there may be one per account. classifyAll
+// has already refused an unclassified security.
 func (s *state) openingPool(it item, o event.OpeningPool) error {
 	if s.classOf[it.entry.Seq] == event.Business {
 		s.excluded = append(s.excluded, ledger.Excluded{
@@ -164,12 +196,12 @@ func (s *state) openingPool(it item, o event.OpeningPool) error {
 		})
 		return nil
 	}
-	if _, exists := s.pools[poolKey{o.Taxpayer, o.Security}]; exists {
+	if p, exists := s.pools[poolKey{o.Taxpayer, o.Security}]; exists && !onlyOpenings(p.Rows, event.KindOpeningPool) {
 		return cite.ErrOpeningNotFirst.Newf("seq %d: opening position for %s in %s comes after other activity in that pool",
 			it.entry.Seq, o.Taxpayer, o.Security)
 	}
 	p := s.pool(o.Taxpayer, o.Security)
-	p.Units, p.ACB = o.Units, o.ACB
+	p.Units, p.ACB = p.Units.Add(o.Units), p.ACB.Add(o.ACB)
 	s.appendRow(p, ledger.Row{
 		Seq:        it.entry.Seq,
 		Date:       it.date,

@@ -8,7 +8,6 @@ import "github.com/sumdocket/sumdocket/cite"
 var deferredKinds = map[string]string{
 	"drip":                      "enter a DRIP purchase as a buy with commission 0 (decision 0020)",
 	"consolidation":             "enter a consolidation as a split with new < old",
-	"fx_conversion":             "05 rule 11 (v0.1 slice D)",
 	"rollover_51":               "05 rule 9A (v0.1 slice C)",
 	"rollover_85_1":             "05 rule 9B (v0.1 slice C)",
 	"rollover_86":               "05 rule 9C (v0.1 slice C)",

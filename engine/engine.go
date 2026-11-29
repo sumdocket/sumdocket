@@ -1,5 +1,6 @@
 // Package engine computes the capital ledger as a pure function of journal
-// entries, the rule packs and an explicit as-of date (decision 0004).
+// entries, the rule packs, an explicit as-of date (decision 0004) and the
+// Bank of Canada rates files given (decision 0031).
 //
 // Pipeline: sort entries by sequence; build the definition context
 // (taxpayers, accounts, securities, classifications, declarations) from the
@@ -17,26 +18,29 @@ import (
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
 	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/fx"
 	"github.com/sumdocket/sumdocket/journal"
 	"github.com/sumdocket/sumdocket/ledger"
 	"github.com/sumdocket/sumdocket/money"
 	"github.com/sumdocket/sumdocket/rulepack"
 )
 
-// Compute returns the ledger for the active journal entries as of asOf.
-// Entries are normally journal.Journal.Active(); their order does not
-// matter.
-func Compute(entries []journal.Entry, asOf date.Date) (*ledger.Result, error) {
-	_, res, err := compute(entries, asOf)
+// Compute returns the ledger for the active journal entries as of asOf,
+// translating foreign amounts with rates. Entries are normally
+// journal.Journal.Active(); their order does not matter. rates may be nil
+// when every amount is in CAD.
+func Compute(entries []journal.Entry, asOf date.Date, rates *fx.Table) (*ledger.Result, error) {
+	_, res, err := compute(entries, asOf, rates)
 	return res, err
 }
 
 // compute runs the pipeline and returns the final state with the result.
-func compute(entries []journal.Entry, asOf date.Date) (*state, *ledger.Result, error) {
+func compute(entries []journal.Entry, asOf date.Date, rates *fx.Table) (*state, *ledger.Result, error) {
 	s, err := newState(entries, asOf)
 	if err != nil {
 		return nil, nil, err
 	}
+	s.rates = rates
 	if err := s.classifyAll(); err != nil {
 		return nil, nil, err
 	}
@@ -49,6 +53,12 @@ func compute(entries []journal.Entry, asOf date.Date) (*state, *ledger.Result, e
 		}
 		for _, a := range s.pending[it.entry.Seq] {
 			s.addACB(it, a)
+		}
+		if err := s.trackHoldings(it); err != nil {
+			return nil, nil, err
+		}
+		if err := s.snapshotT1135(it); err != nil {
+			return nil, nil, err
 		}
 	}
 	res := s.result()
@@ -75,6 +85,11 @@ type context struct {
 	declarations    map[event.Seq]event.RegisteredRepurchaseDeclaration // by sale seq
 	taxpayers       map[event.TaxpayerID]bool
 	lossBalances    map[event.TaxpayerID][]lossBalanceAt
+	// T1135 attestations (decision 0030). A security missing from
+	// foreignProperty has not been attested either way.
+	foreignProperty  map[event.SecurityID]bool
+	securityCurrency map[event.SecurityID]string
+	location         map[event.AccountID]event.AccountLocation
 }
 
 type lossBalanceAt struct {
@@ -95,6 +110,7 @@ type poolKey struct {
 // state is the engine's working state for one computation.
 type state struct {
 	asOf     date.Date
+	rates    *fx.Table // Bank of Canada rates; nil when every amount is in CAD
 	ctx      context
 	items    []item
 	traded   map[event.SecurityID]bool   // securities with any trade in the journal
@@ -105,6 +121,9 @@ type state struct {
 	pending  map[event.Seq][]addition     // 53(1)(f) additions, by the seq they follow
 	claimed  map[event.Seq]event.Seq      // acquisition -> loss sale it counted toward
 	pools    map[poolKey]*ledger.Pool
+	cash     map[cashKey]*ledger.CashPool // foreign currency held (cash.go)
+	held     holdings                     // units and cash by account (t1135.go)
+	t1135    map[event.TaxpayerID][]t1135Snap
 	excluded []ledger.Excluded
 	// provisional marks pools whose later rows depend on a provisional
 	// ACB addition (decision 0004).
@@ -129,6 +148,10 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 			declarations:    map[event.Seq]event.RegisteredRepurchaseDeclaration{},
 			taxpayers:       map[event.TaxpayerID]bool{},
 			lossBalances:    map[event.TaxpayerID][]lossBalanceAt{},
+			foreignProperty: map[event.SecurityID]bool{},
+
+			securityCurrency: map[event.SecurityID]string{},
+			location:         map[event.AccountID]event.AccountLocation{},
 		},
 		traded:      map[event.SecurityID]bool{},
 		tickers:     map[event.SecurityID]string{},
@@ -137,6 +160,9 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		pending:     map[event.Seq][]addition{},
 		claimed:     map[event.Seq]event.Seq{},
 		pools:       map[poolKey]*ledger.Pool{},
+		cash:        map[cashKey]*ledger.CashPool{},
+		held:        holdings{units: map[accountKey]money.Quantity{}, cash: map[cashAccountKey]money.Quantity{}},
+		t1135:       map[event.TaxpayerID][]t1135Snap{},
 		provisional: map[poolKey]bool{},
 	}
 	for _, e := range sorted {
@@ -151,7 +177,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 			// Not yet known at the as-of date (decision 0004).
 		default:
 			it := item{entry: e, date: d}
-			if _, opening := e.Event.(event.OpeningPool); !opening { // carried in: no year's rules apply
+			if !isOpening(e.Event) { // carried in: no year's rules apply
 				pack, err := rulepack.Select(d)
 				if err != nil {
 					return nil, err
@@ -173,24 +199,45 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 	return s, nil
 }
 
+func isOpening(e event.Event) bool {
+	switch e.(type) {
+	case event.OpeningPool, event.OpeningForeignCash:
+		return true
+	}
+	return false
+}
+
 // apply runs the rules for one dated event, in rule order.
 func (s *state) apply(it item) error {
+	if err := s.businessForeignCash(it); err != nil {
+		return err
+	}
 	switch e := it.entry.Event.(type) {
 	case event.Buy:
 		if s.capital(it, e.Trade) {
-			s.buy(it, e)
+			return s.buy(it, e)
 		}
 	case event.Sell:
 		if s.capital(it, e.Trade) {
 			return s.sell(it, e)
 		}
+	case event.FXConversion:
+		return s.conversion(it, e)
+	case event.ForeignCashReceipt:
+		return s.receiptOrPayment(it, e.ForeignCash, true)
+	case event.ForeignCashPayment:
+		return s.receiptOrPayment(it, e.ForeignCash, false)
+	case event.ForeignCashTransfer:
+		return s.transfer(it, e)
+	case event.OpeningForeignCash:
+		return s.openingCash(it, e)
 	case event.TickerChange:
 		s.tickerChange(it, e)
 	case event.ReturnOfCapital:
 		return s.returnOfCapital(it, e)
 	case event.ReinvestedDistribution:
 		if s.capital(it, tradeView(e)) {
-			s.reinvest(it, e)
+			return s.reinvest(it, e)
 		}
 	case event.OpeningPool:
 		return s.openingPool(it, e)
@@ -250,6 +297,16 @@ func tradeDate(e event.Event) (date.Date, bool) {
 		return e.Date, true
 	case event.FractionalCash:
 		return e.Date, true
+	case event.FXConversion:
+		return e.Date, true
+	case event.ForeignCashReceipt:
+		return e.Date, true
+	case event.ForeignCashPayment:
+		return e.Date, true
+	case event.ForeignCashTransfer:
+		return e.Date, true
+	case event.OpeningForeignCash:
+		return e.Date, true
 	}
 	return date.Date{}, false
 }
@@ -268,8 +325,13 @@ func (s *state) define(e journal.Entry) {
 		}
 	case event.DefineAccount:
 		s.ctx.accountOwner[ev.ID] = ev.Taxpayer
+		s.ctx.location[ev.ID] = ev.Location
 	case event.DefineSecurity:
 		s.tickers[ev.ID] = ev.Ticker
+		s.ctx.securityCurrency[ev.ID] = ev.Currency
+		if ev.SpecifiedForeignProperty != nil {
+			s.ctx.foreignProperty[ev.ID] = *ev.SpecifiedForeignProperty
+		}
 	case event.Classify:
 		s.ctx.classifications[ev.Security] = append(s.ctx.classifications[ev.Security], classifyAt{e.Seq, ev.Classification})
 	case event.RegisteredRepurchaseDeclaration:
@@ -278,7 +340,7 @@ func (s *state) define(e journal.Entry) {
 }
 
 func (s *state) result() *ledger.Result {
-	r := &ledger.Result{AsOf: s.asOf, Pools: []ledger.Pool{}, Excluded: append([]ledger.Excluded{}, s.excluded...)}
+	r := &ledger.Result{AsOf: s.asOf, Pools: []ledger.Pool{}, Cash: s.cashPools(), Excluded: append([]ledger.Excluded{}, s.excluded...)}
 	for _, p := range s.pools {
 		r.Pools = append(r.Pools, *p)
 		for _, row := range p.Rows {

@@ -88,10 +88,85 @@ R08.FRACTION.CASH_IN_LIEU
 R08.SPLIT.UNITS_REPLACED
   Split or consolidation: every unit is replaced proportionally; total ACB is unchanged and nothing is acquired.
   - [administrative] CRA IT-65 Stock Splits and Consolidations (archived) <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/it65/archived-stock-splits-consolidations.html>
+R11.CASH.ACQUIRED
+  Foreign currency acquired; its CAD cost is averaged into the taxpayer's pool for that currency, across their accounts.
+  - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
+  - [statute] ITA 261(1), 261(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+  - decision: docs/decisions/0034-foreign-cash-pools.md
+R11.CASH.ACTUAL_CAD
+  Conversion to or from Canadian dollars: the CAD actually paid or received is the currency's cost or proceeds; no exchange rate is used.
+  - [statute] ITA 54 "adjusted cost base" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+  - [statute] ITA 261(1), 261(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+  - decision: docs/decisions/0027-currency-conversion-cost.md
+R11.CASH.DISPOSED
+  Foreign currency disposed of (spent on a purchase, converted or paid out); proceeds are its CAD value, and the pool's average cost is allocated.
+  - [statute] ITA 39(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [statute] ITA 47(1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
+  - [statute] ITA 261(1), 261(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+  - decision: docs/decisions/0034-foreign-cash-pools.md
+R11.CASH.GAIN
+  Capital gain on foreign currency, reported net of the year's other currency gains and losses after the $200 exclusion.
+  - [statute] ITA 39(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [statute] ITA 39(1.1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0034-foreign-cash-pools.md
+R11.CASH.LOSS
+  Capital loss on foreign currency, reported net of the year's other currency gains and losses after the $200 exclusion.
+  - [statute] ITA 39(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [statute] ITA 39(1.1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0034-foreign-cash-pools.md
+R11.CASH.RULE4_NOT_APPLIED
+  Known limitation: the superficial-loss rule is not applied to a currency loss; CRA's interpretations on cash and the stop-loss rules are not consistent.
+  - [statute] ITA 54 "superficial loss" <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+  - decision: docs/decisions/0028-currency-losses-and-rule-4.md
+R11.CASH.TRANSFER
+  Transfer between the taxpayer's own accounts: not a disposition, so no gain, no loss and no exchange rate.
+  - [statute] ITA 39(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - decision: docs/decisions/0034-foreign-cash-pools.md
+R11.EXCLUSION.APPLIED
+  An individual's foreign currency gains and losses for the year are netted, and only the part of the net beyond $200 either way is reported; on the 2025 Schedule 3 it goes on line 6 with the year's total currency proceeds.
+  - [statute] ITA 39(1.1) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0029-currency-200-exclusion.md
+  - decision: docs/decisions/0036-schedule-3-currency.md
+R11.FX.PRECEDING_DAY
+  No Bank of Canada rate was published on the amount's date; the rate of the closest preceding quoted day is used.
+  - [administrative] CRA Folio S5-F4-C1 para 1.4 <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>
+  - decision: docs/decisions/0024-foreign-exchange-rates.md
+  - decision: docs/decisions/0032-rate-gap-limit.md
+R11.FX.ROC_DATE_LIMITATION
+  Known limitation: no authority fixes the date for translating a return of capital; the payment date is used by analogy with dividends.
+  - [administrative] CRA Folio S5-F4-C1 paras 1.3, 1.8 (the day the amount arises) <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>
+  - decision: docs/decisions/0033-foreign-amount-dates.md
+R11.FX.TRANSLATED
+  Foreign-currency amount translated to Canadian dollars at the Bank of Canada rate for its own date, used exactly as published.
+  - [statute] ITA 261(1), 261(2) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+  - [administrative] CRA Folio S5-F4-C1 paras 1.3-1.8 <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0024-foreign-exchange-rates.md
+  - decision: docs/decisions/0031-rates-file-inputs.md
+  - decision: docs/decisions/0033-foreign-amount-dates.md
 R12.INCLUSION.RATE
   Taxable capital gain and net capital loss use the tax year's inclusion rate (one-half for 2025 and 2026).
   - [statute] ITA 38(a)-(b) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-38.html>
   - [guide] Department of Finance, Report on Federal Tax Expenditures 2026, Part 2 <https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html>
+R13.T1135.NOT_REQUIRED
+  The cost amount of specified foreign property never exceeded $100,000 in the year, so Form T1135 is not required; exactly $100,000 does not trigger it.
+  - [statute] ITA 233.3(1) "specified foreign property", 233.3(3) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-233.3.html>
+  - [administrative] CRA Questions and answers about Form T1135 <https://www.canada.ca/en/revenue-agency/services/tax/international-non-residents/information-been-moved/foreign-reporting/questions-answers-about-form-t1135.html>
+  - decision: docs/decisions/0030-t1135-flag.md
+  - decision: docs/decisions/0038-t1135-inputs-and-scope.md
+R13.T1135.PART_B_REQUIRED
+  The cost amount reached $250,000 at some time in the year, so the detailed Part B of Form T1135 is required; below that the taxpayer may choose Part A or Part B.
+  - [administrative] CRA Questions and answers about Form T1135 <https://www.canada.ca/en/revenue-agency/services/tax/international-non-residents/information-been-moved/foreign-reporting/questions-answers-about-form-t1135.html>
+  - decision: docs/decisions/0030-t1135-flag.md
+R13.T1135.REQUIRED
+  The cost amount of specified foreign property was more than $100,000 at some time in the year (cost, not market value), so Form T1135 must be filed.
+  - [statute] ITA 233.3(1) "specified foreign property", 233.3(3) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-233.3.html>
+  - [administrative] CRA Questions and answers about Form T1135 <https://www.canada.ca/en/revenue-agency/services/tax/international-non-residents/information-been-moved/foreign-reporting/questions-answers-about-form-t1135.html>
+  - decision: docs/decisions/0030-t1135-flag.md
+  - decision: docs/decisions/0038-t1135-inputs-and-scope.md
 R19.LOSS.CARRYOVER
   Net capital losses carry back three years and forward indefinitely; balances are reported, not applied (the taxpayer elects on the return).
   - [statute] ITA 111 <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-111.html>

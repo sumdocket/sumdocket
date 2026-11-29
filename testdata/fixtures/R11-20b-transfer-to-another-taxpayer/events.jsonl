@@ -1,0 +1,8 @@
+{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"S1","issuer":"Example Inc","class":"common","ticker":"EXU","currency":"USD"}
+{"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"define_taxpayer","id":"T2"}
+{"kind":"define_account","id":"B1","taxpayer":"T2","type":"taxable"}
+{"kind":"opening_foreign_cash","account":"A1","date":"2024-12-31","currency":"USD","amount":"1000","acb":"1400","attestation":"2024 statements; CAD cost recomputed from conversion confirmations"}
+{"kind":"foreign_cash_transfer","from_account":"A1","to_account":"B1","date":"2025-05-01","currency":"USD","amount":"600"}

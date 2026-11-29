@@ -14,6 +14,7 @@ import (
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
 	"github.com/sumdocket/sumdocket/event"
+	"github.com/sumdocket/sumdocket/fx"
 	"github.com/sumdocket/sumdocket/money"
 )
 
@@ -51,9 +52,12 @@ type Row struct {
 	UnitsAfter  money.Quantity `json:"units_after"`
 	ACBAfter    money.Amount   `json:"acb_after"`
 	Disposition *Disposition   `json:"disposition,omitempty"`
-	Status      Status         `json:"status"`
-	Reasons     []cite.Code    `json:"reasons"`
-	Note        string         `json:"note,omitempty"` // e.g. an opening position's attestation
+	// FX is the exchange rate used for the row's foreign amounts and where it
+	// came from (05 Part 7 D; decision 0024). Nil for a CAD row.
+	FX      *fx.Translation `json:"fx,omitempty"`
+	Status  Status          `json:"status"`
+	Reasons []cite.Code     `json:"reasons"`
+	Note    string          `json:"note,omitempty"` // e.g. an opening position's attestation
 }
 
 // Pool is one (taxpayer, security) identical-property pool (ITA 47(1)).
@@ -61,6 +65,17 @@ type Pool struct {
 	Taxpayer event.TaxpayerID `json:"taxpayer"`
 	Security event.SecurityID `json:"security"`
 	Ticker   string           `json:"ticker,omitempty"`
+	Units    money.Quantity   `json:"units"`
+	ACB      money.Amount     `json:"acb"`
+	Rows     []Row            `json:"rows"`
+}
+
+// CashPool is one taxpayer's holding of one foreign currency, which is
+// property with its own ACB (05 rule 11), averaged across the taxpayer's
+// accounts (decision 0034). Units are amounts of the currency.
+type CashPool struct {
+	Taxpayer event.TaxpayerID `json:"taxpayer"`
+	Currency string           `json:"currency"`
 	Units    money.Quantity   `json:"units"`
 	ACB      money.Amount     `json:"acb"`
 	Rows     []Row            `json:"rows"`
@@ -81,6 +96,7 @@ type Result struct {
 	AsOf        date.Date  `json:"as_of"`
 	Provisional bool       `json:"provisional"`
 	Pools       []Pool     `json:"pools"`
+	Cash        []CashPool `json:"cash,omitempty"` // only when there is foreign cash
 	Excluded    []Excluded `json:"excluded"`
 }
 
@@ -99,6 +115,13 @@ func (r *Result) Validate() error {
 				anyProvisional = true
 			default:
 				return fmt.Errorf("ledger: pool %s/%s seq %d has status %q", p.Taxpayer, p.Security, row.Seq, row.Status)
+			}
+		}
+	}
+	for _, c := range r.Cash {
+		for _, row := range c.Rows {
+			if err := checkReasons(fmt.Sprintf("cash %s/%s seq %d", c.Taxpayer, c.Currency, row.Seq), row.Reasons); err != nil {
+				return err
 			}
 		}
 	}

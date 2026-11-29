@@ -1,0 +1,104 @@
+{
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "pools": [
+    {
+      "taxpayer": "T1",
+      "security": "S1",
+      "ticker": "EXU",
+      "units": "100",
+      "acb": "1313",
+      "rows": [
+        {
+          "seq": 6,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "100",
+          "units_out": "0",
+          "acb_delta": "1313",
+          "units_after": "100",
+          "acb_after": "1313",
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-02-03",
+            "observed_date": "2025-02-03",
+            "rate": "1.3",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "73bddc856a3339aaa89292ffdaefdad87e694095bcf98a3f0ae278c05411ac64"
+          },
+          "status": "final",
+          "reasons": [
+            "R01.CLASS.CAPITAL",
+            "R02.ACB.ACQUISITION_COST",
+            "R03.POOL.ADD",
+            "R11.FX.TRANSLATED"
+          ]
+        }
+      ]
+    }
+  ],
+  "cash": [
+    {
+      "taxpayer": "T1",
+      "currency": "USD",
+      "units": "0",
+      "acb": "0",
+      "rows": [
+        {
+          "seq": 5,
+          "date": "2024-12-31",
+          "event": "opening_foreign_cash",
+          "units_in": "1010",
+          "units_out": "0",
+          "acb_delta": "1262.5",
+          "units_after": "1010",
+          "acb_after": "1262.5",
+          "status": "final",
+          "reasons": [
+            "R11.CASH.ACQUIRED",
+            "R02.ACB.OPENING_ATTESTED"
+          ],
+          "note": "2024 statements; CAD cost recomputed from conversion confirmations"
+        },
+        {
+          "seq": 6,
+          "date": "2025-02-03",
+          "event": "buy",
+          "units_in": "0",
+          "units_out": "1010",
+          "acb_delta": "-1262.5",
+          "units_after": "0",
+          "acb_after": "0",
+          "disposition": {
+            "proceeds": "1313",
+            "outlays": "0",
+            "acb_allocated": "1262.5",
+            "gain_loss": "50.5",
+            "denied": "0",
+            "permanently_denied": "0",
+            "allowed": "50.5"
+          },
+          "fx": {
+            "currency": "USD",
+            "series": "FXUSDCAD",
+            "leg_date": "2025-02-03",
+            "observed_date": "2025-02-03",
+            "rate": "1.3",
+            "preceding": false,
+            "file": "rates.json",
+            "sha256": "73bddc856a3339aaa89292ffdaefdad87e694095bcf98a3f0ae278c05411ac64"
+          },
+          "status": "final",
+          "reasons": [
+            "R11.CASH.DISPOSED",
+            "R11.CASH.GAIN",
+            "R11.FX.TRANSLATED"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": []
+}

@@ -13,7 +13,6 @@ type ErrorCode string
 const (
 	ErrInvalidEvent          ErrorCode = "E.EVENT.INVALID"
 	ErrUnsupportedEvent      ErrorCode = "E.SCOPE.UNSUPPORTED_EVENT"
-	ErrNonCAD                ErrorCode = "E.SCOPE.NON_CAD"
 	ErrMissingClassification ErrorCode = "E.R01.MISSING_CLASSIFICATION"
 	ErrClassificationChange  ErrorCode = "E.R01.CLASSIFICATION_CHANGE"
 	ErrInsufficientUnits     ErrorCode = "E.R03.INSUFFICIENT_UNITS"
@@ -26,6 +25,17 @@ const (
 	ErrNoFraction            ErrorCode = "E.R08.NO_FRACTION"
 	ErrMultipleAccounts      ErrorCode = "E.R08.MULTIPLE_ACCOUNTS"
 	ErrSplitNoHolding        ErrorCode = "E.R08.NO_HOLDING"
+	ErrRatesFileInvalid      ErrorCode = "E.R11.RATES_FILE_INVALID"
+	ErrRateNotCovered        ErrorCode = "E.R11.RATE_NOT_COVERED"
+	ErrSeriesMissing         ErrorCode = "E.R11.SERIES_MISSING"
+	ErrRateConflict          ErrorCode = "E.R11.RATE_CONFLICT"
+	ErrRateGap               ErrorCode = "E.R11.RATE_GAP"
+	ErrInsufficientCash      ErrorCode = "E.R11.INSUFFICIENT_CASH"
+	ErrBusinessForeignCash   ErrorCode = "E.R11.BUSINESS_FOREIGN_CASH"
+	ErrSFPUndeclared         ErrorCode = "E.R13.SFP_UNDECLARED"
+	ErrLocationUndeclared    ErrorCode = "E.R13.LOCATION_UNDECLARED"
+	ErrBusinessProperty      ErrorCode = "E.R13.BUSINESS_PROPERTY"
+	ErrAccountOverdrawn      ErrorCode = "E.R13.ACCOUNT_OVERDRAWN"
 	ErrSchedule3Unverified   ErrorCode = "E.R20.SCHEDULE3_UNVERIFIED"
 	ErrPackNotFound          ErrorCode = "E.PACK.NOT_FOUND"
 	ErrBadReference          ErrorCode = "E.JOURNAL.BAD_REFERENCE"
@@ -35,7 +45,6 @@ const (
 var errorCodes = []ErrorCode{
 	ErrInvalidEvent,
 	ErrUnsupportedEvent,
-	ErrNonCAD,
 	ErrMissingClassification,
 	ErrClassificationChange,
 	ErrInsufficientUnits,
@@ -48,6 +57,17 @@ var errorCodes = []ErrorCode{
 	ErrNoFraction,
 	ErrMultipleAccounts,
 	ErrSplitNoHolding,
+	ErrRatesFileInvalid,
+	ErrRateNotCovered,
+	ErrSeriesMissing,
+	ErrRateConflict,
+	ErrRateGap,
+	ErrInsufficientCash,
+	ErrBusinessForeignCash,
+	ErrSFPUndeclared,
+	ErrLocationUndeclared,
+	ErrBusinessProperty,
+	ErrAccountOverdrawn,
 	ErrSchedule3Unverified,
 	ErrPackNotFound,
 	ErrBadReference,

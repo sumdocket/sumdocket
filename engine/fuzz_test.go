@@ -10,6 +10,7 @@ import (
 	"github.com/sumdocket/sumdocket/cite"
 	"github.com/sumdocket/sumdocket/date"
 	"github.com/sumdocket/sumdocket/eventfile"
+	"github.com/sumdocket/sumdocket/fx"
 	"github.com/sumdocket/sumdocket/journal"
 	"github.com/sumdocket/sumdocket/ledger"
 	"github.com/sumdocket/sumdocket/money"
@@ -18,11 +19,15 @@ import (
 // randomJournal turns fuzz bytes into a valid journal: two spouses with one
 // account each, one capital security, then one buy, sell or ticker change per
 // four input bytes; slice B adds returns of capital (either sign),
-// reinvested distributions and 2:1 splits. Dates move forward 0-19 days per
-// event from 2025-01-01, so generation order is processing order. Each sell
-// is capped at what its account's owner holds, and a return of capital is
-// only emitted while someone holds units; journals therefore reach the rules
-// instead of stopping at a refusal. Every sell gets a declaration.
+// reinvested distributions and 2:1 splits; slice D adds a USD-priced
+// security S2 bought and sold in USD, paid from and into each spouse's
+// opening USD cash, and USD-to-CAD conversions. Dates move forward 0-19
+// days per event from 2025-01-01, so generation order is processing order.
+// Each sell is capped at what its account's owner holds, and a return of
+// capital is only emitted while someone holds units; journals therefore
+// reach the rules instead of stopping at a refusal. Every sell gets a
+// declaration. fuzzRates has a USD rate for every day, so no translation is
+// refused.
 func randomJournal(t *testing.T, data []byte) []journal.Entry {
 	t.Helper()
 	var b strings.Builder
@@ -32,8 +37,12 @@ func randomJournal(t *testing.T, data []byte) []journal.Entry {
 {"kind":"define_account","id":"A2","taxpayer":"T2","type":"taxable"}
 {"kind":"define_security","id":"S1","issuer":"X","class":"common","currency":"CAD"}
 {"kind":"classify","security":"S1","classification":"capital"}
+{"kind":"define_security","id":"S2","issuer":"Y","class":"common","currency":"USD","specified_foreign_property":true}
+{"kind":"classify","security":"S2","classification":"capital"}
+{"kind":"opening_foreign_cash","account":"A1","date":"2024-12-31","currency":"USD","amount":"1000000","acb":"1350000","attestation":"fuzz"}
+{"kind":"opening_foreign_cash","account":"A2","date":"2024-12-31","currency":"USD","amount":"1000000","acb":"1320000","attestation":"fuzz"}
 `)
-	lines := 6
+	lines := 10
 	// emit writes one event line and returns its journal sequence number.
 	emit := func(format string, args ...any) int {
 		fmt.Fprintf(&b, format+"\n", args...)
@@ -41,9 +50,10 @@ func randomJournal(t *testing.T, data []byte) []journal.Entry {
 		return lines
 	}
 	day, _ := date.Parse("2025-01-01") // cannot fail
-	held := map[int]int{}              // units held, by account number
+	held := map[int]int{}              // units of S1 held, by account number
+	usd := map[int]int{}               // units of S2 held, by account number
 	for i := 0; i+4 <= len(data) && i < 4*40; i += 4 {
-		op, acct := data[i]%7, 1+int(data[i+1])%2
+		op, acct := data[i]%10, 1+int(data[i+1])%2
 		qty, amount := 1+int(data[i+2])%20, 1+int(data[i+3])*7%2000
 		day = day.AddDays(int(data[i+1]) % 20)
 		if day.Year() > 2026 {
@@ -83,6 +93,22 @@ func randomJournal(t *testing.T, data []byte) []journal.Entry {
 			held[acct] += qty
 			emit(`{"kind":"reinvested_distribution","account":"A%d","security":"S1","record_date":"%s","units":"%d","amount":"%d","currency":"CAD"}`,
 				acct, day, qty, amount)
+		case 7:
+			usd[acct] += qty
+			emit(`{"kind":"buy","account":"A%d","security":"S2","trade_date":"%s","settlement_date":"%s","quantity":"%d","cost":"%d.25","commission":"1","currency":"USD"}`,
+				acct, day, day, qty, amount)
+		case 8:
+			qty = min(qty, usd[acct])
+			if qty == 0 {
+				continue
+			}
+			usd[acct] -= qty
+			sale := emit(`{"kind":"sell","account":"A%d","security":"S2","trade_date":"%s","settlement_date":"%s","quantity":"%d","proceeds":"%d","commission":"1","currency":"USD"}`,
+				acct, day, day, qty, amount)
+			emit(`{"kind":"registered_repurchase_declaration","sale":%d,"quantity":"0"}`, sale)
+		case 9:
+			emit(`{"kind":"fx_conversion","account":"A%d","date":"%s","from_currency":"USD","from_amount":"%d","to_currency":"CAD","to_amount":"%d.5"}`,
+				acct, day, qty*10, qty*13)
 		default:
 			if held[1]+held[2] == 0 {
 				continue // a split with no holding is refused (decision 0026)
@@ -145,17 +171,80 @@ func checkInvariants(t *testing.T, res *ledger.Result) {
 	if !denied.Equal(added.Add(permanent)) {
 		t.Errorf("denied %s != added %s + permanently denied %s", denied, added, permanent)
 	}
+	checkCash(t, res)
 }
+
+// checkCash verifies the foreign cash pools: no ACB without units, no rule 4
+// on currency, and every cash row translated at its own currency's rate is
+// exactly rate x amount.
+func checkCash(t *testing.T, res *ledger.Result) {
+	t.Helper()
+	one, _ := money.ParseQuantity("1")
+	for _, c := range res.Cash {
+		if c.Units.IsZero() && !c.ACB.IsZero() || c.ACB.Sign() < 0 {
+			t.Errorf("cash %s/%s: units %s, ACB %s", c.Taxpayer, c.Currency, c.Units, c.ACB)
+		}
+		for _, r := range c.Rows {
+			if d := r.Disposition; d != nil && (!d.Denied.IsZero() || !d.Allowed.Equal(d.GainLoss)) {
+				t.Errorf("seq %d: currency disposition %+v; rule 4 is not applied to cash (decision 0028)", r.Seq, d)
+			}
+			// A row translated at another currency's rate is the receiving side
+			// of a foreign-to-foreign conversion: its cost is the CAD value of
+			// what was given up (decision 0027 point 3), not its own amount x
+			// rate. The generator makes none today; skip them if it ever does.
+			if r.FX == nil || r.FX.Currency != c.Currency {
+				continue
+			}
+			foreign, cad := r.UnitsIn, r.ACBDelta
+			if d := r.Disposition; d != nil {
+				foreign, cad = r.UnitsOut, d.Proceeds
+			}
+			want, err := foreign.MulQuo(r.FX.Rate, one)
+			got, err2 := money.QuantityOf(cad)
+			if err != nil || err2 != nil || want.Cmp(got) != 0 {
+				t.Errorf("seq %d: CAD %s, want %s x %s (%v %v)", r.Seq, cad, foreign, r.FX.Rate, err, err2)
+			}
+		}
+	}
+}
+
+// fuzzRates is a USD rate for every day from 2025-01-01 to 2027-01-31,
+// built once.
+var fuzzRates = func() func(*testing.T) *fx.Table {
+	var table *fx.Table
+	return func(t *testing.T) *fx.Table {
+		t.Helper()
+		if table != nil {
+			return table
+		}
+		var obs []string
+		day, _ := date.Parse("2025-01-01")
+		for i := 0; day.Year() < 2027 || day.String() <= "2027-01-31"; i++ {
+			obs = append(obs, fmt.Sprintf(`{"d":"%s","FXUSDCAD":{"v":"1.%04d"}}`, day, 3000+i%700))
+			day = day.AddDays(1)
+		}
+		f, err := fx.Read("fuzz.json", strings.NewReader(`{"seriesDetail":{"FXUSDCAD":{}},"observations":[`+strings.Join(obs, ",")+`]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if table, err = fx.Merge(f); err != nil {
+			t.Fatal(err)
+		}
+		return table
+	}
+}()
 
 func FuzzCompute(f *testing.F) {
 	f.Add([]byte{0, 0, 10, 100, 1, 1, 10, 50, 0, 3, 10, 90})
 	f.Add([]byte{0, 0, 19, 255, 1, 2, 5, 3, 0, 9, 5, 2, 1, 20, 4, 1, 2, 30, 1, 1})
 	f.Add(bytes.Repeat([]byte{0, 5, 7, 11, 1, 6, 3, 2}, 10))
+	f.Add([]byte{7, 0, 10, 100, 8, 2, 5, 50, 9, 3, 3, 4, 7, 1, 4, 200, 8, 4, 10, 10, 9, 5, 6, 7}) // USD buys, sells, conversions
 	f.Fuzz(func(t *testing.T, data []byte) {
 		entries := randomJournal(t, data)
+		rates := fuzzRates(t)
 		for _, asOf := range []string{"2025-09-30", "2026-12-31"} {
-			first, err := Compute(entries, dt(t, asOf))
-			second, err2 := Compute(entries, dt(t, asOf))
+			first, err := Compute(entries, dt(t, asOf), rates)
+			second, err2 := Compute(entries, dt(t, asOf), rates)
 			if (err == nil) != (err2 == nil) {
 				t.Fatalf("non-deterministic error: %v vs %v", err, err2)
 			}

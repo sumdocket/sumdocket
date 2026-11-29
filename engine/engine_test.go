@@ -74,7 +74,7 @@ func order(t *testing.T, entries []journal.Entry, asOf string) []event.Seq {
 }
 
 func TestAsOfRequired(t *testing.T) {
-	_, err := Compute(load(t, defs), date.Date{})
+	_, err := Compute(load(t, defs), date.Date{}, nil)
 	if !cite.IsCode(err, cite.ErrAsOfRequired) {
 		t.Errorf("err = %v, want %s", err, cite.ErrAsOfRequired)
 	}
@@ -131,7 +131,7 @@ func TestPackSelectedPerEvent(t *testing.T) {
 }
 
 func TestNoPackStopsWithNoResult(t *testing.T) {
-	res, err := Compute(load(t, defs+trade("buy", "2024-06-01", "1", "1")), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, defs+trade("buy", "2024-06-01", "1", "1")), dt(t, "2025-12-31"), nil)
 	if !cite.IsCode(err, cite.ErrPackNotFound) || res != nil {
 		t.Errorf("res = %v, err = %v; want nil, %s", res, err, cite.ErrPackNotFound)
 	}
@@ -148,11 +148,11 @@ func jsonOf(t *testing.T, r *ledger.Result) []byte {
 
 func TestDeterministicOutput(t *testing.T) {
 	in := defs + trade("buy", "2025-02-01", "10", "100") + trade("sell", "2025-08-01", "5", "70")
-	a, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	a, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := Compute(load(t, in), dt(t, "2025-12-31"))
+	b, err := Compute(load(t, in), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,11 +167,11 @@ func TestReversalEquivalence(t *testing.T) {
 	if got := order(t, with, "2025-12-31"); len(got) != 0 {
 		t.Errorf("reversed event is still processed: %v", got)
 	}
-	resWith, err := Compute(with, dt(t, "2025-12-31"))
+	resWith, err := Compute(with, dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resWithout, err := Compute(load(t, defs), dt(t, "2025-12-31"))
+	resWithout, err := Compute(load(t, defs), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +181,7 @@ func TestReversalEquivalence(t *testing.T) {
 }
 
 func TestEmptyResultShape(t *testing.T) {
-	res, err := Compute(load(t, defs), dt(t, "2025-12-31"))
+	res, err := Compute(load(t, defs), dt(t, "2025-12-31"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

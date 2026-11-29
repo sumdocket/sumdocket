@@ -1,0 +1,51 @@
+{
+  "taxpayer": "T1",
+  "year": 2025,
+  "as_of": "2025-12-31",
+  "provisional": false,
+  "dispositions": [],
+  "total_proceeds": "0",
+  "total_gains": "0",
+  "total_losses": "0",
+  "currency": {
+    "proceeds": "1450",
+    "gains": "150",
+    "losses": "0",
+    "net": "150",
+    "excluded": "150",
+    "reportable": "0",
+    "note": "Reportable is the net beyond the $200 exclusion. How the exclusion is shown on the form (an adjustment line or the computed excess) is not settled by any source found; this summary gives the year's actual currency proceeds and the reportable amount (decision 0036).",
+    "reasons": [
+      "R11.EXCLUSION.APPLIED"
+    ]
+  },
+  "net_gain_or_loss": "0",
+  "inclusion_rate": "0.5",
+  "taxable_capital_gain": "0",
+  "net_capital_loss": "0",
+  "earlier_net_capital_losses": [],
+  "schedule3": [
+    {
+      "line": "13199",
+      "description": "Total proceeds of disposition: publicly traded shares, mutual fund units and other shares",
+      "amount": "0"
+    },
+    {
+      "line": "13200",
+      "description": "Total gain or loss: publicly traded shares, mutual fund units and other shares",
+      "amount": "0"
+    }
+  ],
+  "t1135": {
+    "max_cost_amount": "0",
+    "first_reached": "2025-01-01",
+    "required": false,
+    "reasons": [
+      "R13.T1135.NOT_REQUIRED"
+    ]
+  },
+  "reasons": [
+    "R12.INCLUSION.RATE",
+    "R20.REPORT.DISPOSITIONS"
+  ]
+}

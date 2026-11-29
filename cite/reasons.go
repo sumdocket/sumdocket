@@ -18,6 +18,10 @@ const (
 	urlFin2026 = "https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html"
 	urlITA104  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-104.html"
 	urlMutual  = "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html"
+	urlITA261  = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html"
+	urlITA2333 = "https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-233.3.html"
+	urlT1135QA = "https://www.canada.ca/en/revenue-agency/services/tax/international-non-residents/information-been-moved/foreign-reporting/questions-answers-about-form-t1135.html"
+	urlFolio   = "https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html"
 )
 
 // Decision record paths (repo-relative).
@@ -34,6 +38,17 @@ const (
 	dec0021 = "docs/decisions/0021-fractional-cash.md"
 	dec0022 = "docs/decisions/0022-loss-balances-and-opening-balances.md"
 	dec0023 = "docs/decisions/0023-schedule-3-line-mapping.md"
+	dec0024 = "docs/decisions/0024-foreign-exchange-rates.md"
+	dec0031 = "docs/decisions/0031-rates-file-inputs.md"
+	dec0032 = "docs/decisions/0032-rate-gap-limit.md"
+	dec0033 = "docs/decisions/0033-foreign-amount-dates.md"
+	dec0027 = "docs/decisions/0027-currency-conversion-cost.md"
+	dec0028 = "docs/decisions/0028-currency-losses-and-rule-4.md"
+	dec0034 = "docs/decisions/0034-foreign-cash-pools.md"
+	dec0029 = "docs/decisions/0029-currency-200-exclusion.md"
+	dec0036 = "docs/decisions/0036-schedule-3-currency.md"
+	dec0030 = "docs/decisions/0030-t1135-flag.md"
+	dec0038 = "docs/decisions/0038-t1135-inputs-and-scope.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -57,6 +72,20 @@ const (
 	ACBOpeningAttested    Code = "R02.ACB.OPENING_ATTESTED"
 	SplitUnits            Code = "R08.SPLIT.UNITS_REPLACED"
 	FractionDisposed      Code = "R08.FRACTION.CASH_IN_LIEU"
+	FXTranslated          Code = "R11.FX.TRANSLATED"
+	FXPrecedingDay        Code = "R11.FX.PRECEDING_DAY"
+	FXROCDateLimitation   Code = "R11.FX.ROC_DATE_LIMITATION"
+	CashAcquired          Code = "R11.CASH.ACQUIRED"
+	CashDisposed          Code = "R11.CASH.DISPOSED"
+	CashActualCAD         Code = "R11.CASH.ACTUAL_CAD"
+	CashGain              Code = "R11.CASH.GAIN"
+	CashLoss              Code = "R11.CASH.LOSS"
+	CashRule4NotApplied   Code = "R11.CASH.RULE4_NOT_APPLIED"
+	CashTransfer          Code = "R11.CASH.TRANSFER"
+	CurrencyExclusion     Code = "R11.EXCLUSION.APPLIED"
+	T1135Required         Code = "R13.T1135.REQUIRED"
+	T1135NotRequired      Code = "R13.T1135.NOT_REQUIRED"
+	T1135PartBRequired    Code = "R13.T1135.PART_B_REQUIRED"
 	InclusionRate         Code = "R12.INCLUSION.RATE"
 	LossCarryover         Code = "R19.LOSS.CARRYOVER"
 	ReportDispositions    Code = "R20.REPORT.DISPOSITIONS"
@@ -85,6 +114,14 @@ var (
 	citeFin2026   = Citation{"Department of Finance, Report on Federal Tax Expenditures 2026, Part 2", urlFin2026, Guide}
 	citeITA111    = Citation{"ITA 111", urlITA111, Statute}
 	citeITA230    = Citation{"ITA 40(1), 230", urlITA230, Statute}
+	citeITA261    = Citation{"ITA 261(1), 261(2)", urlITA261, Statute}
+	citeFolioRate = Citation{"CRA Folio S5-F4-C1 paras 1.3-1.8", urlFolio, Administrative}
+	citeFolio14   = Citation{"CRA Folio S5-F4-C1 para 1.4", urlFolio, Administrative}
+	citeFolioDay  = Citation{"CRA Folio S5-F4-C1 paras 1.3, 1.8 (the day the amount arises)", urlFolio, Administrative}
+	citeITA39_2   = Citation{"ITA 39(2)", urlITA39, Statute}
+	citeITA39_11  = Citation{"ITA 39(1.1)", urlITA39, Statute}
+	citeITA2333   = Citation{`ITA 233.3(1) "specified foreign property", 233.3(3)`, urlITA2333, Statute}
+	citeT1135QA   = Citation{"CRA Questions and answers about Form T1135", urlT1135QA, Administrative}
 )
 
 var reasons = func() map[Code]Reason {
@@ -195,6 +232,90 @@ var reasons = func() map[Code]Reason {
 			Summary:   "Cash in lieu of a fractional unit: an ordinary disposition of exactly the fraction, with ACB allocated pro rata.",
 			Citations: []Citation{citeIT65},
 			Decisions: []string{dec0021},
+		},
+		{
+			Code:      FXTranslated,
+			Summary:   "Foreign-currency amount translated to Canadian dollars at the Bank of Canada rate for its own date, used exactly as published.",
+			Citations: []Citation{citeITA261, citeFolioRate, citeT4037},
+			Decisions: []string{dec0024, dec0031, dec0033},
+		},
+		{
+			Code:      FXPrecedingDay,
+			Summary:   "No Bank of Canada rate was published on the amount's date; the rate of the closest preceding quoted day is used.",
+			Citations: []Citation{citeFolio14},
+			Decisions: []string{dec0024, dec0032},
+		},
+		{
+			Code:      FXROCDateLimitation,
+			Summary:   "Known limitation: no authority fixes the date for translating a return of capital; the payment date is used by analogy with dividends.",
+			Citations: []Citation{citeFolioDay},
+			Decisions: []string{dec0033},
+		},
+		{
+			Code:      CashAcquired,
+			Summary:   "Foreign currency acquired; its CAD cost is averaged into the taxpayer's pool for that currency, across their accounts.",
+			Citations: []Citation{citeITA47, citeITA261},
+			Decisions: []string{dec0034},
+		},
+		{
+			Code:      CashDisposed,
+			Summary:   "Foreign currency disposed of (spent on a purchase, converted or paid out); proceeds are its CAD value, and the pool's average cost is allocated.",
+			Citations: []Citation{citeITA39_2, citeITA47, citeITA261},
+			Decisions: []string{dec0034},
+		},
+		{
+			Code:      CashActualCAD,
+			Summary:   "Conversion to or from Canadian dollars: the CAD actually paid or received is the currency's cost or proceeds; no exchange rate is used.",
+			Citations: []Citation{citeITA54ACB, citeITA261},
+			Decisions: []string{dec0027},
+		},
+		{
+			Code:      CashGain,
+			Summary:   "Capital gain on foreign currency, reported net of the year's other currency gains and losses after the $200 exclusion.",
+			Citations: []Citation{citeITA39_2, citeITA39_11, citeT4037},
+			Decisions: []string{dec0034},
+		},
+		{
+			Code:      CashLoss,
+			Summary:   "Capital loss on foreign currency, reported net of the year's other currency gains and losses after the $200 exclusion.",
+			Citations: []Citation{citeITA39_2, citeITA39_11, citeT4037},
+			Decisions: []string{dec0034},
+		},
+		{
+			Code:      CashRule4NotApplied,
+			Summary:   "Known limitation: the superficial-loss rule is not applied to a currency loss; CRA's interpretations on cash and the stop-loss rules are not consistent.",
+			Citations: []Citation{citeITA54SL},
+			Decisions: []string{dec0028},
+		},
+		{
+			Code:      CashTransfer,
+			Summary:   "Transfer between the taxpayer's own accounts: not a disposition, so no gain, no loss and no exchange rate.",
+			Citations: []Citation{citeITA39_2},
+			Decisions: []string{dec0034},
+		},
+		{
+			Code:      CurrencyExclusion,
+			Summary:   "An individual's foreign currency gains and losses for the year are netted, and only the part of the net beyond $200 either way is reported; on the 2025 Schedule 3 it goes on line 6 with the year's total currency proceeds.",
+			Citations: []Citation{citeITA39_11, citeT4037},
+			Decisions: []string{dec0029, dec0036},
+		},
+		{
+			Code:      T1135Required,
+			Summary:   "The cost amount of specified foreign property was more than $100,000 at some time in the year (cost, not market value), so Form T1135 must be filed.",
+			Citations: []Citation{citeITA2333, citeT1135QA},
+			Decisions: []string{dec0030, dec0038},
+		},
+		{
+			Code:      T1135NotRequired,
+			Summary:   "The cost amount of specified foreign property never exceeded $100,000 in the year, so Form T1135 is not required; exactly $100,000 does not trigger it.",
+			Citations: []Citation{citeITA2333, citeT1135QA},
+			Decisions: []string{dec0030, dec0038},
+		},
+		{
+			Code:      T1135PartBRequired,
+			Summary:   "The cost amount reached $250,000 at some time in the year, so the detailed Part B of Form T1135 is required; below that the taxpayer may choose Part A or Part B.",
+			Citations: []Citation{citeT1135QA},
+			Decisions: []string{dec0030},
 		},
 		{
 			Code:      InclusionRate,

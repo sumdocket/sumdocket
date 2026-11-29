@@ -189,6 +189,22 @@ func (o *object) optionalDate(key string) date.Date {
 	return o.date(key)
 }
 
+// optionalBool returns a JSON true or false, or nil when the key is
+// omitted.
+func (o *object) optionalBool(key string) *bool {
+	v, ok := o.raw[key]
+	if o.err != nil || !ok {
+		return nil
+	}
+	o.used[key] = true
+	if string(v) != "true" && string(v) != "false" {
+		o.fail(cite.ErrInvalidEvent.Newf("key %q must be true or false", key))
+		return nil
+	}
+	b := string(v) == "true"
+	return &b
+}
+
 // positive returns a positive JSON integer with no sign, fraction, exponent
 // or leading zero: a journal sequence number or a year.
 func (o *object) positive(key string) int64 {
@@ -251,6 +267,15 @@ func decodeKind(k event.Kind, o *object) event.Event {
 			Classification: event.Classification(o.str("classification", false)),
 		}
 	}
+	cash := func() event.ForeignCash {
+		return event.ForeignCash{
+			Account:  event.AccountID(o.str("account", true)),
+			Date:     o.date("date"),
+			Currency: o.str("currency", true),
+			Amount:   o.amount("amount"),
+			Note:     o.str("note", false),
+		}
+	}
 	switch k {
 	case event.KindDefineTaxpayer:
 		return event.DefineTaxpayer{
@@ -262,6 +287,7 @@ func decodeKind(k event.Kind, o *object) event.Event {
 			ID:       event.AccountID(o.str("id", true)),
 			Taxpayer: event.TaxpayerID(o.str("taxpayer", true)),
 			Type:     event.AccountType(o.str("type", true)),
+			Location: event.AccountLocation(o.str("location", false)),
 		}
 	case event.KindDefineSecurity:
 		return event.DefineSecurity{
@@ -270,6 +296,8 @@ func decodeKind(k event.Kind, o *object) event.Event {
 			Class:    o.str("class", true),
 			Ticker:   o.str("ticker", false),
 			Currency: o.str("currency", true),
+
+			SpecifiedForeignProperty: o.optionalBool("specified_foreign_property"),
 		}
 	case event.KindTickerChange:
 		return event.TickerChange{
@@ -300,12 +328,13 @@ func decodeKind(k event.Kind, o *object) event.Event {
 		}
 	case event.KindReinvestedDistribution:
 		return event.ReinvestedDistribution{
-			Account:    event.AccountID(o.str("account", true)),
-			Security:   event.SecurityID(o.str("security", true)),
-			RecordDate: o.date("record_date"),
-			Units:      o.quantity("units"),
-			Amount:     o.amount("amount"),
-			Currency:   o.str("currency", true),
+			Account:     event.AccountID(o.str("account", true)),
+			Security:    event.SecurityID(o.str("security", true)),
+			RecordDate:  o.date("record_date"),
+			Units:       o.quantity("units"),
+			Amount:      o.amount("amount"),
+			Currency:    o.str("currency", true),
+			PaymentDate: o.optionalDate("payment_date"),
 		}
 	case event.KindSplit:
 		return event.Split{
@@ -325,17 +354,48 @@ func decodeKind(k event.Kind, o *object) event.Event {
 	case event.KindOpeningPool:
 		return event.OpeningPool{
 			Taxpayer:    event.TaxpayerID(o.str("taxpayer", true)),
+			Account:     event.AccountID(o.str("account", false)),
 			Security:    event.SecurityID(o.str("security", true)),
 			Date:        o.date("date"),
 			Units:       o.quantity("units"),
 			ACB:         o.amount("acb"),
 			Attestation: o.str("attestation", true),
 		}
-	default: // event.KindOpeningLossBalance
+	case event.KindOpeningLossBalance:
 		return event.OpeningLossBalance{
 			Taxpayer: event.TaxpayerID(o.str("taxpayer", true)),
 			Year:     int(o.positive("year")),
 			Amount:   o.amount("amount"),
+		}
+	case event.KindFXConversion:
+		return event.FXConversion{
+			Account:      event.AccountID(o.str("account", true)),
+			Date:         o.date("date"),
+			FromCurrency: o.str("from_currency", true),
+			FromAmount:   o.amount("from_amount"),
+			ToCurrency:   o.str("to_currency", true),
+			ToAmount:     o.amount("to_amount"),
+		}
+	case event.KindForeignCashReceipt:
+		return event.ForeignCashReceipt{ForeignCash: cash()}
+	case event.KindForeignCashPayment:
+		return event.ForeignCashPayment{ForeignCash: cash()}
+	case event.KindForeignCashTransfer:
+		return event.ForeignCashTransfer{
+			FromAccount: event.AccountID(o.str("from_account", true)),
+			ToAccount:   event.AccountID(o.str("to_account", true)),
+			Date:        o.date("date"),
+			Currency:    o.str("currency", true),
+			Amount:      o.amount("amount"),
+		}
+	default: // event.KindOpeningForeignCash
+		return event.OpeningForeignCash{
+			Account:     event.AccountID(o.str("account", true)),
+			Date:        o.date("date"),
+			Currency:    o.str("currency", true),
+			Amount:      o.amount("amount"),
+			ACB:         o.amount("acb"),
+			Attestation: o.str("attestation", true),
 		}
 	}
 }
@@ -343,7 +403,7 @@ func decodeKind(k event.Kind, o *object) event.Event {
 // kv is one key/value pair of the canonical output, in order.
 type kv struct {
 	key string
-	val any // string, or int64 for integers
+	val any // string, int64 for integers, or *bool
 	opt bool
 }
 
@@ -360,10 +420,12 @@ func pairs(e event.Event) ([]kv, error) {
 	case event.DefineTaxpayer:
 		return []kv{{"id", string(e.ID), false}, {"spouse_of", string(e.SpouseOf), true}}, nil
 	case event.DefineAccount:
-		return []kv{{"id", string(e.ID), false}, {"taxpayer", string(e.Taxpayer), false}, {"type", string(e.Type), false}}, nil
+		return []kv{{"id", string(e.ID), false}, {"taxpayer", string(e.Taxpayer), false}, {"type", string(e.Type), false},
+			{"location", string(e.Location), true}}, nil
 	case event.DefineSecurity:
 		return []kv{{"id", string(e.ID), false}, {"issuer", e.Issuer, false}, {"class", e.Class, false},
-			{"ticker", e.Ticker, true}, {"currency", e.Currency, false}}, nil
+			{"ticker", e.Ticker, true}, {"currency", e.Currency, false},
+			{"specified_foreign_property", e.SpecifiedForeignProperty, true}}, nil
 	case event.TickerChange:
 		return []kv{{"security", string(e.Security), false}, {"date", e.Date.String(), false}, {"new_ticker", e.NewTicker, false}}, nil
 	case event.Classify:
@@ -391,7 +453,8 @@ func pairs(e event.Event) ([]kv, error) {
 	case event.ReinvestedDistribution:
 		return []kv{{"account", string(e.Account), false}, {"security", string(e.Security), false},
 			{"record_date", e.RecordDate.String(), false}, {"units", e.Units.Exact(), false},
-			{"amount", e.Amount.Exact(), false}, {"currency", e.Currency, false}}, nil
+			{"amount", e.Amount.Exact(), false}, {"currency", e.Currency, false},
+			{"payment_date", optDate(e.PaymentDate), true}}, nil
 	case event.Split:
 		return []kv{{"security", string(e.Security), false}, {"date", e.Date.String(), false},
 			{"new", e.New.Exact(), false}, {"old", e.Old.Exact(), false}}, nil
@@ -399,15 +462,35 @@ func pairs(e event.Event) ([]kv, error) {
 		return []kv{{"account", string(e.Account), false}, {"security", string(e.Security), false},
 			{"date", e.Date.String(), false}, {"proceeds", e.Proceeds.Exact(), false}, {"currency", e.Currency, false}}, nil
 	case event.OpeningPool:
-		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"security", string(e.Security), false},
+		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"account", string(e.Account), true}, {"security", string(e.Security), false},
 			{"date", e.Date.String(), false}, {"units", e.Units.Exact(), false}, {"acb", e.ACB.Exact(), false},
 			{"attestation", e.Attestation, false}}, nil
 	case event.OpeningLossBalance:
 		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"year", int64(e.Year), false},
 			{"amount", e.Amount.Exact(), false}}, nil
+	case event.FXConversion:
+		return []kv{{"account", string(e.Account), false}, {"date", e.Date.String(), false},
+			{"from_currency", e.FromCurrency, false}, {"from_amount", e.FromAmount.Exact(), false},
+			{"to_currency", e.ToCurrency, false}, {"to_amount", e.ToAmount.Exact(), false}}, nil
+	case event.ForeignCashReceipt:
+		return cashPairs(e.ForeignCash), nil
+	case event.ForeignCashPayment:
+		return cashPairs(e.ForeignCash), nil
+	case event.ForeignCashTransfer:
+		return []kv{{"from_account", string(e.FromAccount), false}, {"to_account", string(e.ToAccount), false},
+			{"date", e.Date.String(), false}, {"currency", e.Currency, false}, {"amount", e.Amount.Exact(), false}}, nil
+	case event.OpeningForeignCash:
+		return []kv{{"account", string(e.Account), false}, {"date", e.Date.String(), false},
+			{"currency", e.Currency, false}, {"amount", e.Amount.Exact(), false}, {"acb", e.ACB.Exact(), false},
+			{"attestation", e.Attestation, false}}, nil
 	default:
 		return nil, fmt.Errorf("eventfile: cannot encode event kind %q", e.Kind())
 	}
+}
+
+func cashPairs(c event.ForeignCash) []kv {
+	return []kv{{"account", string(c.Account), false}, {"date", c.Date.String(), false},
+		{"currency", c.Currency, false}, {"amount", c.Amount.Exact(), false}, {"note", c.Note, true}}
 }
 
 // Encode returns the canonical one-line encoding of e, without a trailing
@@ -427,6 +510,9 @@ func Encode(e event.Event) ([]byte, error) {
 		if s, isStr := p.val.(string); isStr && p.opt && s == "" {
 			continue
 		}
+		if b, isBool := p.val.(*bool); isBool && b == nil {
+			continue
+		}
 		b.WriteByte(',')
 		writeString(&b, p.key)
 		b.WriteByte(':')
@@ -435,6 +521,8 @@ func Encode(e event.Event) ([]byte, error) {
 			writeString(&b, v)
 		case int64:
 			b.WriteString(strconv.FormatInt(v, 10))
+		case *bool:
+			b.WriteString(strconv.FormatBool(*v))
 		}
 	}
 	b.WriteByte('}')
