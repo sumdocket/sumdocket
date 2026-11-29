@@ -287,6 +287,23 @@ func TestSameEventsSameHead(t *testing.T) {
 	}
 }
 
+func TestT3SlipReferences(t *testing.T) {
+	j := setup(t)
+	amt := func(s string) *money.Amount { a, _ := money.ParseSignedAmount(s); return &a }
+	slip := event.T3Slip{Taxpayer: "T1", Year: 2025, Issuer: "Trust", Security: "S1", Box42: amt("1")}
+	mustAppend(t, j, slip)
+	mustAppend(t, j, event.T3Slip{Taxpayer: "T1", Year: 2025, Issuer: "Trust", Box21: amt("-2")})
+	bad := map[string]event.T3Slip{
+		"unknown taxpayer": {Taxpayer: "T9", Year: 2025, Issuer: "Trust", Box42: amt("1")},
+		"unknown security": {Taxpayer: "T1", Year: 2025, Issuer: "Trust", Security: "S9", Box42: amt("1")},
+	}
+	for name, e := range bad {
+		if _, err := j.Append(e); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
 // An event's source is part of it, so it changes the hash chain (decision
 // 0040).
 func TestSourceEntersHashChain(t *testing.T) {

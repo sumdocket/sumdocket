@@ -22,3 +22,4 @@
 {"kind":"foreign_cash_payment","account":"A1","date":"2025-04-01","currency":"USD","amount":"5"}
 {"kind":"foreign_cash_transfer","from_account":"A1","to_account":"A2","date":"2025-05-01","currency":"USD","amount":"500"}
 {"kind":"opening_foreign_cash","account":"A2","date":"2024-12-31","currency":"USD","amount":"2000","acb":"2650","attestation":"2024 statements; CAD cost recomputed from conversion confirmations"}
+{"kind":"t3_slip","taxpayer":"T1","year":2025,"issuer":"Example Income Trust","security":"S1","box_42":"-1.5","box_21":"40"}

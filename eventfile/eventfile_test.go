@@ -25,8 +25,8 @@ func TestReadAllKinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(evs) != 24 {
-		t.Fatalf("got %d events, want 24", len(evs))
+	if len(evs) != 25 {
+		t.Fatalf("got %d events, want 25", len(evs))
 	}
 	seen := map[event.Kind]bool{}
 	for _, e := range evs {
@@ -36,6 +36,9 @@ func TestReadAllKinds(t *testing.T) {
 		if !seen[k] {
 			t.Errorf("sample file lacks kind %s", k)
 		}
+	}
+	if slip := evs[24].(event.T3Slip); slip.Box42.Exact() != "-1.5" || slip.Box21.Exact() != "40" || slip.Year != 2025 {
+		t.Errorf("t3_slip decoded wrong: %+v", slip)
 	}
 	b := evs[5].(event.Buy)
 	if b.Cost.Exact() != "1000" || b.Commission.Exact() != "10" || b.Quantity.Exact() != "100" ||
@@ -151,6 +154,9 @@ func TestStrictParsing(t *testing.T) {
 		"registered account":    {`{"kind":"define_account","id":"A1","taxpayer":"T1","type":"tfsa"}`, cite.ErrUnsupportedEvent},
 		"empty optional string": {`{"kind":"define_taxpayer","id":"T1","spouse_of":""}`, cite.ErrInvalidEvent},
 		"blank line":            {"", cite.ErrInvalidEvent},
+		"slip with no box":      {`{"kind":"t3_slip","taxpayer":"T1","year":2025,"issuer":"X"}`, cite.ErrInvalidEvent},
+		"slip box as number":    {`{"kind":"t3_slip","taxpayer":"T1","year":2025,"issuer":"X","box_42":1}`, cite.ErrInvalidEvent},
+		"slip blank issuer":     {`{"kind":"t3_slip","taxpayer":"T1","year":2025,"issuer":" ","box_21":"1"}`, cite.ErrInvalidEvent},
 		"source not object":     {buy(`,"source":"Activities.xlsx"`), cite.ErrInvalidEvent},
 		"source unknown key":    {buy(`,"source":{"file":"a.csv","sha256":` + SHA + `,"row":2,"sheet":"1"}`), cite.ErrInvalidEvent},
 		"source missing row":    {buy(`,"source":{"file":"a.csv","sha256":` + SHA + `}`), cite.ErrInvalidEvent},

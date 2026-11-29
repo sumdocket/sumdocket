@@ -64,6 +64,8 @@ func (s *state) returnOfCapital(it item, roc event.ReturnOfCapital) error {
 		}
 		p.ACB = p.ACB.Add(row.ACBDelta)
 		row.UnitsAfter, row.ACBAfter = p.Units, p.ACB
+		rk := rocKey{k, it.date.Year()}
+		s.rocApplied[rk] = s.rocApplied[rk].Add(total)
 		s.appendRow(p, row)
 	}
 	if !held {

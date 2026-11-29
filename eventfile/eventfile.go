@@ -189,6 +189,15 @@ func (o *object) optionalDate(key string) date.Date {
 	return o.date(key)
 }
 
+// optionalSigned returns a signed amount, or nil when the key is omitted.
+func (o *object) optionalSigned(key string) *money.Amount {
+	if _, ok := o.raw[key]; !ok {
+		return nil
+	}
+	a := o.signedAmount(key)
+	return &a
+}
+
 // optionalBool returns a JSON true or false, or nil when the key is
 // omitted.
 func (o *object) optionalBool(key string) *bool {
@@ -431,6 +440,15 @@ func decodeKind(k event.Kind, o *object) event.Event {
 			Currency:    o.str("currency", true),
 			Amount:      o.amount("amount"),
 		}
+	case event.KindT3Slip:
+		return event.T3Slip{
+			Taxpayer: event.TaxpayerID(o.str("taxpayer", true)),
+			Year:     int(o.positive("year")),
+			Issuer:   o.str("issuer", true),
+			Security: event.SecurityID(o.str("security", false)),
+			Box42:    o.optionalSigned("box_42"),
+			Box21:    o.optionalSigned("box_21"),
+		}
 	default: // event.KindOpeningForeignCash
 		return event.OpeningForeignCash{
 			Account:     event.AccountID(o.str("account", true)),
@@ -446,7 +464,7 @@ func decodeKind(k event.Kind, o *object) event.Event {
 // kv is one key/value pair of the canonical output, in order.
 type kv struct {
 	key string
-	val any // string, int64 for integers, or *bool
+	val any // string, int64 for integers, *bool, or *money.Amount
 	opt bool
 }
 
@@ -526,6 +544,9 @@ func pairs(e event.Event) ([]kv, error) {
 		return []kv{{"account", string(e.Account), false}, {"date", e.Date.String(), false},
 			{"currency", e.Currency, false}, {"amount", e.Amount.Exact(), false}, {"acb", e.ACB.Exact(), false},
 			{"attestation", e.Attestation, false}}, nil
+	case event.T3Slip:
+		return []kv{{"taxpayer", string(e.Taxpayer), false}, {"year", int64(e.Year), false}, {"issuer", e.Issuer, false},
+			{"security", string(e.Security), true}, {"box_42", e.Box42, true}, {"box_21", e.Box21, true}}, nil
 	default:
 		return nil, fmt.Errorf("eventfile: cannot encode event kind %q", e.Kind())
 	}
@@ -556,6 +577,9 @@ func Encode(e event.Event) ([]byte, error) {
 		if b, isBool := p.val.(*bool); isBool && b == nil {
 			continue
 		}
+		if a, isAmount := p.val.(*money.Amount); isAmount && a == nil {
+			continue
+		}
 		b.WriteByte(',')
 		writeString(&b, p.key)
 		b.WriteByte(':')
@@ -566,6 +590,8 @@ func Encode(e event.Event) ([]byte, error) {
 			b.WriteString(strconv.FormatInt(v, 10))
 		case *bool:
 			b.WriteString(strconv.FormatBool(*v))
+		case *money.Amount:
+			writeString(&b, v.Exact())
 		}
 	}
 	if src := e.Origin(); !src.IsZero() {

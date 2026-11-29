@@ -64,6 +64,7 @@ Keys are listed in canonical order; *optional* keys may be omitted.
 | `foreign_cash_payment` | `account`, `date`, `currency` (not `CAD`), `amount`, *`note`* |
 | `foreign_cash_transfer` | `from_account`, `to_account`, `date`, `currency` (not `CAD`), `amount` |
 | `opening_foreign_cash` | `account`, `date`, `currency` (not `CAD`), `amount`, `acb` (CAD cost), `attestation` |
+| `t3_slip` | `taxpayer`, `year`, `issuer`, *`security`* (only when the slip covers exactly one), *`box_42`*, *`box_21`* (signed amounts; at least one is required). Recorded, never applied to ACB (decision 0045) |
 
 Notes:
 

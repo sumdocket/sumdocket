@@ -1,0 +1,42 @@
+Capital gains summary for T1, tax year 2025, as of 2025-12-31. Amounts in CAD, shown rounded to cents.
+
+Dispositions
+  seq  date  security  event  units  proceeds  ACB  outlays  gain/loss  denied  allowed  status
+
+Totals
+  total proceeds        0.00
+  gains                 0.00
+  losses                0.00
+  net gain or loss      0.00
+  inclusion rate        0.5
+  taxable capital gain  0.00
+  net capital loss      0.00
+
+T3 slips (nothing here changes ACB; box 21 is not in the totals above)
+  capital gains (box 21)  40.00
+  seq  issuer                security  box 42  ROC applied  status
+  8    Example Income Trust  S1        15.00   15.00        matches
+  note: Slips change no ACB. Box 21 is reported on its own Schedule 3 line and is not included in the totals above. A box 42 that differs, or cannot be tied to one security, is for you to resolve with the issuer's per-unit breakdown (decision 0045).
+
+Schedule 3 (2025)
+  line   amount  description
+  13199  0.00    Total proceeds of disposition: publicly traded shares, mutual fund units and other shares
+  13200  0.00    Total gain or loss: publicly traded shares, mutual fund units and other shares
+  17600  40.00   Capital gains (or losses) from T3 information slips
+
+Reasons
+  R06.SLIP.BOX42_MATCHES  T3 box 42 equals the year's return-of-capital adjustments to this taxpayer's pool of the security; the slip changes nothing.
+      ITA 53(2)(h)(i.1) (trust units), 53(2)(a)(ii) (corporate capital reductions)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
+      CRA "Tax treatment of mutual funds" (Schedule 3 guidance)  <https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12700-capital-gains/completing-schedule-3/tax-treatment-mutual-funds.html>
+      engine choice: docs/decisions/0045-slip-entry.md
+  R12.INCLUSION.RATE  Taxable capital gain and net capital loss use the tax year's inclusion rate (one-half for 2025 and 2026).
+      ITA 38(a)-(b)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-38.html>
+      Department of Finance, Report on Federal Tax Expenditures 2026, Part 2  <https://www.canada.ca/en/department-finance/services/publications/federal-tax-expenditures/2026/part-2.html>
+  R20.REPORT.DISPOSITIONS  Every actual and deemed disposition is reported, including losses and those producing no tax, with the Schedule 3 line mapping of the year.
+      ITA 40(1), 230  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-230.html>
+      CRA T4037 Capital Gains  <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+      engine choice: docs/decisions/0023-schedule-3-line-mapping.md
+  R20.REPORT.T3_CAPITAL_GAINS  Capital gains (or losses) from T3 slips (box 21) are reported on their own Schedule 3 line, separately from gains on selling units, and are never added to ACB.
+      ITA 40(1), 230  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-230.html>
+      CRA T4037 Capital Gains  <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+      engine choice: docs/decisions/0045-slip-entry.md

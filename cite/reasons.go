@@ -52,6 +52,7 @@ const (
 	dec0030 = "docs/decisions/0030-t1135-flag.md"
 	dec0038 = "docs/decisions/0038-t1135-inputs-and-scope.md"
 	dec0043 = "docs/decisions/0043-integrated-conversion.md"
+	dec0045 = "docs/decisions/0045-slip-entry.md"
 )
 
 // Reason codes for rules 1-4 (05 Tax Rule Inventory).
@@ -71,6 +72,9 @@ const (
 	ROCReduce             Code = "R06.ROC.REDUCE"
 	ROCExcessGain         Code = "R06.ROC.EXCESS_GAIN"
 	ROCNegativeIncrease   Code = "R06.ROC.NEGATIVE_INCREASE"
+	SlipBox42Matches      Code = "R06.SLIP.BOX42_MATCHES"
+	SlipBox42Mismatch     Code = "R06.SLIP.BOX42_MISMATCH"
+	SlipUnallocatable     Code = "R06.SLIP.UNALLOCATABLE"
 	DistReinvested        Code = "R07.DIST.REINVESTED"
 	ACBOpeningAttested    Code = "R02.ACB.OPENING_ATTESTED"
 	SplitUnits            Code = "R08.SPLIT.UNITS_REPLACED"
@@ -93,6 +97,7 @@ const (
 	InclusionRate         Code = "R12.INCLUSION.RATE"
 	LossCarryover         Code = "R19.LOSS.CARRYOVER"
 	ReportDispositions    Code = "R20.REPORT.DISPOSITIONS"
+	ReportT3Gains         Code = "R20.REPORT.T3_CAPITAL_GAINS"
 )
 
 var (
@@ -217,6 +222,25 @@ var reasons = func() map[Code]Reason {
 			Summary:   "A negative return of capital (negative T3 box 42) increases ACB by its magnitude.",
 			Citations: []Citation{citeMutual},
 			Decisions: []string{dec0020},
+		},
+		{
+			Code:      SlipBox42Matches,
+			Summary:   "T3 box 42 equals the year's return-of-capital adjustments to this taxpayer's pool of the security; the slip changes nothing.",
+			Citations: []Citation{citeITA53ROC, citeMutual},
+			Decisions: []string{dec0045},
+		},
+		{
+			Code: SlipBox42Mismatch,
+			Summary: "T3 box 42 differs from the year's return-of-capital adjustments to this taxpayer's pool of the security. " +
+				"Nothing is adjusted: check the issuer's per-unit breakdown and enter or correct return_of_capital events.",
+			Citations: []Citation{citeITA53ROC, citeMutual},
+			Decisions: []string{dec0045},
+		},
+		{
+			Code:      SlipUnallocatable,
+			Summary:   "A T3 box 42 amount not tied to exactly one security cannot be allocated among securities or record dates; nothing is adjusted.",
+			Citations: []Citation{citeITA53ROC, citeMutual},
+			Decisions: []string{dec0020, dec0045},
 		},
 		{
 			Code:      DistReinvested,
@@ -350,6 +374,13 @@ var reasons = func() map[Code]Reason {
 			Summary:   "Every actual and deemed disposition is reported, including losses and those producing no tax, with the Schedule 3 line mapping of the year.",
 			Citations: []Citation{citeITA230, citeT4037},
 			Decisions: []string{dec0023},
+		},
+		{
+			Code: ReportT3Gains,
+			Summary: "Capital gains (or losses) from T3 slips (box 21) are reported on their own Schedule 3 line, " +
+				"separately from gains on selling units, and are never added to ACB.",
+			Citations: []Citation{citeITA230, citeT4037},
+			Decisions: []string{dec0045},
 		},
 		{
 			Code:      SLProvisional,

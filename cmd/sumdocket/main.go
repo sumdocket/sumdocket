@@ -407,6 +407,20 @@ func writeYear(w io.Writer, sum *ledger.YearSummary) error {
 		}
 		table(&b, rows)
 	}
+	if t3 := sum.T3; t3 != nil {
+		b.WriteString("\nT3 slips (nothing here changes ACB; box 21 is not in the totals above)\n")
+		table(&b, [][]string{{"capital gains (box 21)", t3.CapitalGains.Cents()}})
+		if len(t3.Checks) > 0 {
+			rows := [][]string{{"seq", "issuer", "security", "box 42", "ROC applied", "status"}}
+			for _, c := range t3.Checks {
+				rows = append(rows, []string{fmt.Sprint(c.Seq), c.Issuer, string(c.Security), c.Box42.Cents(), c.ROCApplied.Cents(), c.Status})
+				reasons = append(reasons, c.Reasons...)
+			}
+			table(&b, rows)
+		}
+		fmt.Fprintf(&b, "  note: %s\n", t3.Note)
+		reasons = append(reasons, t3.Reasons...)
+	}
 	if len(sum.Schedule3) > 0 {
 		fmt.Fprintf(&b, "\nSchedule 3 (%d)\n", sum.Year)
 		writeSchedule3Lines(&b, sum)

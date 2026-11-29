@@ -45,6 +45,7 @@ const (
 	KindForeignCashPayment              Kind = "foreign_cash_payment"
 	KindForeignCashTransfer             Kind = "foreign_cash_transfer"
 	KindOpeningForeignCash              Kind = "opening_foreign_cash"
+	KindT3Slip                          Kind = "t3_slip"
 )
 
 var kinds = []Kind{
@@ -52,7 +53,7 @@ var kinds = []Kind{
 	KindClassify, KindBuy, KindSell, KindRegisteredRepurchaseDeclaration, KindReversal,
 	KindReturnOfCapital, KindReinvestedDistribution, KindSplit, KindFractionalCash,
 	KindOpeningPool, KindOpeningLossBalance, KindFXConversion, KindForeignCashReceipt,
-	KindForeignCashPayment, KindForeignCashTransfer, KindOpeningForeignCash,
+	KindForeignCashPayment, KindForeignCashTransfer, KindOpeningForeignCash, KindT3Slip,
 }
 
 // Kinds returns the supported event kinds in canonical order.
@@ -174,6 +175,9 @@ func WithSource(e Event, s Source) Event {
 		e.Source = s
 		return e
 	case OpeningForeignCash:
+		e.Source = s
+		return e
+	case T3Slip:
 		e.Source = s
 		return e
 	default:
@@ -913,6 +917,47 @@ func (e OpeningForeignCash) Validate() error {
 	}
 	if e.Attestation == "" {
 		return cite.ErrInvalidEvent.New("attestation is required: say where the CAD cost comes from (decision 0022)")
+	}
+	return nil
+}
+
+// T3Slip records what a T3 slip says for one tax year (decision 0045). It
+// has no ACB effect: a slip total cannot allocate a return of capital among
+// securities or record dates (05 rule 6, Part 7 C). Box 42 is compared with
+// the year's return_of_capital events at year end; box 21 is reported on
+// its own Schedule 3 line. Security is set only when the slip covers
+// exactly one security.
+type T3Slip struct {
+	Taxpayer TaxpayerID
+	Year     int
+	Issuer   string
+	Security SecurityID
+	Box42    *money.Amount // amount resulting in cost base adjustment; may be negative
+	Box21    *money.Amount // capital gains; may be negative
+	Sourced
+}
+
+// Kind implements Event.
+func (T3Slip) Kind() Kind { return KindT3Slip }
+
+// Validate implements Event.
+func (e T3Slip) Validate() error {
+	if err := checkID("taxpayer", string(e.Taxpayer)); err != nil {
+		return err
+	}
+	if e.Year <= 0 {
+		return cite.ErrInvalidEvent.New("year is required")
+	}
+	if strings.TrimSpace(e.Issuer) == "" {
+		return cite.ErrInvalidEvent.New("issuer is required")
+	}
+	if e.Security != "" {
+		if err := checkID("security", string(e.Security)); err != nil {
+			return err
+		}
+	}
+	if e.Box42 == nil && e.Box21 == nil {
+		return cite.ErrInvalidEvent.New("a t3_slip needs box_42 or box_21 (decision 0045)")
 	}
 	return nil
 }

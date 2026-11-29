@@ -90,6 +90,18 @@ type context struct {
 	foreignProperty  map[event.SecurityID]bool
 	securityCurrency map[event.SecurityID]string
 	location         map[event.AccountID]event.AccountLocation
+	t3Slips          []t3SlipAt // in journal order (decision 0045)
+}
+
+type t3SlipAt struct {
+	Seq event.Seq
+	event.T3Slip
+}
+
+// rocKey is a pool and the year of a return of capital's record date.
+type rocKey struct {
+	poolKey
+	year int
 }
 
 type lossBalanceAt struct {
@@ -125,6 +137,9 @@ type state struct {
 	held     holdings                     // units and cash by account (t1135.go)
 	t1135    map[event.TaxpayerID][]t1135Snap
 	excluded []ledger.Excluded
+	// rocApplied totals each pool's return-of-capital amounts by record-date
+	// year, in CAD, for the T3 box 42 check (decision 0045).
+	rocApplied map[rocKey]money.Amount
 	// provisional marks pools whose later rows depend on a provisional
 	// ACB addition (decision 0004).
 	provisional map[poolKey]bool
@@ -164,6 +179,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		held:        holdings{units: map[accountKey]money.Quantity{}, cash: map[cashAccountKey]money.Quantity{}},
 		t1135:       map[event.TaxpayerID][]t1135Snap{},
 		provisional: map[poolKey]bool{},
+		rocApplied:  map[rocKey]money.Amount{},
 	}
 	for _, e := range sorted {
 		if t, ok := tradeOf(e.Event); ok {
@@ -336,6 +352,8 @@ func (s *state) define(e journal.Entry) {
 		s.ctx.classifications[ev.Security] = append(s.ctx.classifications[ev.Security], classifyAt{e.Seq, ev.Classification})
 	case event.RegisteredRepurchaseDeclaration:
 		s.ctx.declarations[ev.Sale] = ev
+	case event.T3Slip:
+		s.ctx.t3Slips = append(s.ctx.t3Slips, t3SlipAt{e.Seq, ev})
 	}
 }
 
