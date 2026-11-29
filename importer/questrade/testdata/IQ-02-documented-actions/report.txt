@@ -1,0 +1,26 @@
+Import of Activities.xlsx (sha256 0000000000000000000000000000000000000000000000000000000000000000)
+Rows: 3 mapped to 2 proposed events, 3 skipped, 8 flagged.
+
+Flagged rows (nothing was proposed for them; decide each one):
+  row 4: FXT row has no matching row for the other currency on the same day and account
+  row 6: DIS described as a stock split: enter it as a split event (decision 0041)
+  row 7: DIS (stock distribution) may be a split, a stock dividend or a spin-off: enter the right event by hand (decision 0041)
+  row 8: LIQ (redemption) may be a sale or a wind-up: enter it by hand (decision 0041)
+  row 9: CIL (cash in lieu) belongs with its split: enter a fractional_cash event with that split (decisions 0021, 0041)
+  row 10: action "XYZ" is not one Sumdocket knows (decision 0041)
+  row 14: account "44445555" is not in the map file
+  row 15: symbol "ZZZ.TO" is not in the map file
+
+Notes on proposed events (review before load):
+  row 2: documented, not verified against a real export (from tsiemens/acb)
+  row 5: REI read as a dividend reinvestment (a buy); if it was a trust's reinvested distribution, replace it with a reinvested_distribution event (decision 0020)
+  row 5: documented, not verified against a real export (from tsiemens/acb)
+
+Skipped rows (no ACB effect), by code:
+  BRW (journal between account sides; may need a foreign_cash_transfer, decision 0034): 1
+  NAC (name change; may need a ticker_change event, decision 0006): 1
+  registered account: 1
+
+Add these lines to your map file, then import again:
+  account 44445555: <journal account id, or registered>
+  security ZZZ.TO: <journal security id>

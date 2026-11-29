@@ -215,6 +215,9 @@ type Map struct {
 	securities map[string]event.SecurityID
 }
 
+// Registered reports whether the map marks a broker account as registered.
+func (m *Map) Registered(number string) bool { return m.registered[number] }
+
 // ParseMap reads a map file. Errors name the line.
 func ParseMap(r io.Reader) (*Map, error) {
 	m := &Map{accounts: map[string]event.AccountID{}, registered: map[string]bool{}, securities: map[string]event.SecurityID{}}

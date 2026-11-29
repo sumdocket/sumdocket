@@ -36,12 +36,16 @@ and Questrade's help pages.
    | `BUY`, `SELL` | `buy`, `sell` | sample |
    | `DIV`, and blank with `Activity Type` = `Dividends` (Q13) | CAD: skipped; foreign: `foreign_cash_receipt` on the transaction date (the payment date, 0033). A blank action is noted in the report. A negative amount with `TAX WITHHELD` in the description is flagged. | sample (CAD/USD `DIV`, CAD blank) |
    | `FXT` | the two rows of one conversion (same account and date, one per currency, opposite signs) become one `fx_conversion` (0027); an unpaired row is flagged | documented |
-   | `REI` (Q6) | `buy`, commission 0 (0020 point 4), always flagged for review: it may instead be a trust's reinvested distribution (`reinvested_distribution`, 0020 point 6). Its internal symbol must be in the map file. | documented |
+   | `REI` (Q6) | `buy`, commission 0 (0020 point 4), cost = \|`Net Amount`\| (the price can be 0), always with a review note: it may instead be a trust's reinvested distribution (`reinvested_distribution`, 0020 point 6). Its internal symbol must be in the map file. | documented |
    | `DIS` with `STK SPLIT` in the description | flagged with the suggestion "split"; other `DIS` flagged | documented |
    | `CIL` | flagged: cash in lieu belongs with its split (0021) | documented |
    | `LIQ`, `RDM`, `RED` | flagged: a redemption may be a sale or a wind-up | documented |
    | `CON`, `DEP`, `EFT`, `WDR`, `INT`, `LFJ`, `FCH`, `HST`, `BRW`, `TFI`, `TF6`, `TFO`, `MGR`, `NAC`, `ADJ`, `GRT`, `EGT` | skipped and counted; `NAC` (name change) and `BRW` (journal between sides) add a report note because 0006 and 0034 may need a hand-written event | documented |
    | blank with any other `Activity Type`, or any other action | flagged | — |
+
+   "Flagged" means nothing is proposed for the row; "note" means the event is proposed
+   and the report asks the user to check it (0040 point 2). Rows in a registered account
+   are skipped before the action is read.
 
 6. **Currency.** The trade currency is the row's `Currency`. A foreign trade with no
    `FXT` row simply uses that currency's cash pool (0034).
