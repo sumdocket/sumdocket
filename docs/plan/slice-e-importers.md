@@ -101,6 +101,33 @@ The doc also cites a second header variant, `effective_date,effective_time,settl
 zimuliu/WealthSimpleCSV2QIF (GPL-3.0; facts only, no code copied). That matches the
 "latest" variant in §1.2, minus `account_name`. Both are accepted by exact header match.
 
+### 1.3a Wider search for real exports (2026-11-29)
+
+GitHub code search for both headers and for Questrade description phrases (`WE ACTED AS
+AGENT`, `REINV@`, `FXT` with `Individual margin`), plus web search. Result: **no
+untouched real export of either broker is public.** About 40 repositories hold
+Wealthsimple-layout CSVs; every one inspected is synthetic or anonymized. Two sources add
+facts (licences: ombg/portfolio-tracker none stated, steveseguin/finmgr GPL-3.0; facts
+only, no code copied):
+
+- **ombg/portfolio-tracker** synthetic Wealthsimple file in the **latest** layout
+  (`effective_date,effective_time,settlement_date,account_id,account_name,account_type,…`),
+  with pairs and description shapes its PR says were checked against a real export:
+  `Trade`/`SELL` (negative quantity), `Dividend`/`-`, `Tax`/`NRT`, `Fee`/`-`,
+  `InternalSecurityTransfer`/`-`, `CorporateAction`/`SUBDIVISION`,
+  `LegacyCorporateAction`/`NAME_CHANGE`, `MoneyMovement`/`E_TRFIN` and `TRANSFER_TF`,
+  `AdministrativePayment`/`MANAGEMENT_FEE_REFUND`, and USD dividend and USD tax rows.
+  Descriptions carry `(executed at YYYY-MM-DD)`, `received on …, record date of …` and
+  `FX Rate: n`. Its PR states that "executed at" / "received on" equals the
+  `effective_date` **or one day later**. So in the latest layout `effective_date` is not
+  always the execution date (Q3a).
+- **ombg/portfolio-tracker** Questrade parser: `DIS` with `STK SPLIT` in the description is
+  a split; blank or `DIV` with `TAX WITHHELD` and a negative amount is withholding tax;
+  `DIST` marks a distribution; `LIQ`, `RDM`, `RED` are redemptions; `NAC` is a name
+  change; FX rows carry `EXCHANGE RATE n`; account types include `Individual margin`,
+  `Individual cash`, `Individual FHSA`, RESP variants.
+- **steveseguin/finmgr** reads Questrade dates as **string** cells, consistent with §1.3.
+
 ### 1.4 What we take from tsiemens/acb
 
 Column names, action codes and the REI/FXT behaviours above are **facts about Questrade's
@@ -340,6 +367,36 @@ plain-text table, so the reviewed source is text). Provenance labels as before.
 ---
 
 ## 7. Questions
+
+### 7.0 Answers so far (owner, 2026-11-29)
+
+- **Q1: build them, label and flag.** REI, DIS, CIL, FXT, Wealthsimple sells and USD
+  handling are built from acb's semantics and the vendor notes. Each such mapping is marked
+  in code as "documented, not verified against a real export". A row that hits one gets a
+  note in the review report, not a refusal. Real exports from early users verify them later.
+- **Q3: yes.** Wealthsimple `transaction_date` is the trade date, as Questrade's
+  `Transaction Date` is. Both importers flag a row whose settlement date is before the
+  trade date, or more than about 5 days after it. See Q3a for the latest layout.
+- **Q5: provisional yes.** ACB is the total CAD actually paid, including the broker's FX
+  spread and fees, not the USD price at the BoC rate. Citation research (ITA 261, Folio
+  S5-F4-C1, T4037, adjustedcostbase.ca) is under way, to be locked as a doc 05 rule with
+  quotes and URLs. Until then the decision is recorded **provisional** and rows using it
+  carry that note.
+- **Q13: by `Activity Type`, never by the blank action alone.** Blank action +
+  `Dividends` is treated as a dividend, and the report notes the blank action. Blank
+  action + anything else is flagged. (The sample's rows are RRSP, so the registered rule
+  skips them anyway. ROC and reinvested distributions are the ACB-critical cases, which is
+  why flagging beats guessing.)
+- **Leans stated, to confirm when the decisions are written:** Q4 (b), a `source` field on
+  events; Q6, REI → `buy` + flag; Q9, drop T5 to v0.2; Q11, skip and count registered rows.
+- **Still open:** Q2, Q3a, Q7, Q8, Q10, Q12.
+
+**Q3a (new). Latest Wealthsimple layout.** §1.3a: in that layout the description's
+"executed at" date can be one day **after** `effective_date`. If `effective_date` is used
+as the trade date, a US trade can land a day early and get the wrong day's BoC rate (and,
+near December 31, the wrong year). Proposal: in the latest layout, the trade date is the
+"executed at" date when the description has one, and `effective_date` otherwise; a row
+where they differ gets a note. The original layout keeps `transaction_date` as you said.
 
 1. **Remaining gaps after the Drive samples (§1.3).** Still unseen in any sample:
    Questrade `REI`, `DIS`, `LIQ`, `CIL`, `FXT`, and any non-registered account; a
