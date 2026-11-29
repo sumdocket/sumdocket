@@ -1,6 +1,6 @@
 <div align="center">
 
-# Sumdocket
+<img src="docs/assets/banner.svg" alt="sumdocket: ACB and capital gains, offline-first, exact arithmetic. Every number traced to the Income Tax Act." width="100%">
 
 **Offline-first ACB and capital-gains engine for Canadian taxable accounts.**
 
