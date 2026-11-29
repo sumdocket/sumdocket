@@ -257,8 +257,8 @@ func (j *Journal) check(e event.Event) ([]event.Seq, error) {
 		if !ok || j.reversed[e.Sale] {
 			return nil, cite.ErrBadReference.Newf("declaration: sale %d does not exist or is reversed", e.Sale)
 		}
-		if _, isSell := target.Event.(event.Sell); !isSell {
-			return nil, cite.ErrBadReference.Newf("declaration: seq %d is a %s, not a sell", e.Sale, target.Event.Kind())
+		if !canLose(target.Event) {
+			return nil, cite.ErrBadReference.Newf("declaration: seq %d is a %s, not a sell or a reorganization that can realize a loss", e.Sale, target.Event.Kind())
 		}
 		if d, dup := j.declared[e.Sale]; dup {
 			return nil, cite.ErrInvalidEvent.Newf("sale %d already has a declaration (seq %d); reverse it first", e.Sale, d)
@@ -282,6 +282,19 @@ func (j *Journal) check(e event.Event) ([]event.Seq, error) {
 	default:
 		return nil, cite.ErrUnsupportedEvent.Newf("event kind %q", e.Kind())
 	}
+}
+
+// canLose reports whether e can realize a capital loss that rule 4 tests:
+// a sell, a taxable exchange, or an 85.1 exchange a taxpayer may elect out
+// of (decision 0047 point 4).
+func canLose(e event.Event) bool {
+	switch e := e.(type) {
+	case event.Sell:
+		return true
+	case event.Reorganization:
+		return e.Route == event.RouteTaxable || e.Route == event.Route851 || e.Route == event.Route8515
+	}
+	return false
 }
 
 func (j *Journal) security(id event.SecurityID) (event.Seq, error) {

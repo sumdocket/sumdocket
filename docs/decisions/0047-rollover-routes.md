@@ -21,12 +21,17 @@ For each pool holding the old security, with units U and ACB A:
    tax"). Route 51 is not a disposition and is not reported.
 2. **85.1 election-out (Q6):** a `rollover_election_out` event names the taxpayer and the
    `85.1` or `85.1(5)` reorganization. For that taxpayer 85.1 does not apply at all: a
-   disposition at the FMV of the shares received, which then cost their FMV.
+   disposition at the FMV of the shares received, which then cost their FMV. The
+   reorganization must then give `fmv_per_unit` for every class (`E.R09.FMV_REQUIRED`);
+   other holders still roll over.
 3. **Benefit to a related person (Q5)** (51(2), 86(2), 87(4)'s gift portion) is not
    modelled in v0.1; the `attest` confirms none.
 4. **Losses and rule 4 (Q11).** Routes 51, 85.1, 86 and 87 produce no loss by construction. A
    `taxable` exchange or an election-out can: rule 4 then runs as for a sale, with the
-   registered-repurchase declaration (0009) referencing the reorganization. Shares
+   registered-repurchase declaration (0009) referencing the reorganization; that one
+   declaration serves every taxpayer with a loss on it. A nonzero quantity means
+   registered units were replaced by the exchange as well, which the substituted-property
+   refusal below covers. Shares
    received are acquisitions of that security in its own windows (0046 point 9). Two
    members of one declared household both realizing a loss on the same exchange is
    refused (their windows would overlap, 0018).

@@ -96,6 +96,8 @@ const (
 	RolloverFMVAllocation  Code = "R09.ROLLOVER.FMV_ALLOCATION"
 	ElectedTransfer        Code = "R09.ELECTED.TRANSFER"
 	ElectedAmountAdjusted  Code = "R09.ELECTED.AMOUNT_ADJUSTED"
+	ExchangeTaxable        Code = "R09.EXCHANGE.TAXABLE"
+	ExchangeElectionOut    Code = "R09.EXCHANGE.ELECTION_OUT"
 	SpinOffElected         Code = "R10.SPINOFF.ELECTED"
 	SpinOffNotElected      Code = "R10.SPINOFF.NOT_ELECTED"
 	FractionDisposed       Code = "R08.FRACTION.CASH_IN_LIEU"
@@ -159,6 +161,7 @@ var (
 	citeITA8515   = Citation{"ITA 85.1(5)-(6)", urlITA851, Statute}
 	citeITA85a    = Citation{"ITA 85(1)(a)-(c.1), (e.3)", urlITA85, Statute}
 	citeITA85f    = Citation{"ITA 85(1)(f)-(h)", urlITA85, Statute}
+	citeITA851eo  = Citation{"ITA 85.1(1) (the vendor includes the gain or loss in income)", urlITA851, Statute}
 	citeITA861s   = Citation{"ITA 86.1(1)-(3)", urlITA861s, Statute}
 	citeITA52_2   = Citation{"ITA 52(2)", urlITA52, Statute}
 	citeITA861b   = Citation{"ITA 86.1(1)(b), 86.1(2)(f)", urlITA861s, Statute}
@@ -330,6 +333,18 @@ var reasons = func() map[Code]Reason {
 			Summary:   "The elected amount was outside the statutory limits and is deemed to be the limit instead: no more than the property's FMV, no less than the lesser of FMV and cost amount, and no less than the boot's FMV.",
 			Citations: []Citation{citeITA85a},
 			Decisions: []string{dec0048},
+		},
+		{
+			Code:      ExchangeTaxable,
+			Summary:   "Exchange no rollover applies to: a disposition at the FMV of everything received, which then costs its FMV.",
+			Citations: []Citation{citeITA40, citeT4037},
+			Decisions: []string{dec0046, dec0047},
+		},
+		{
+			Code:      ExchangeElectionOut,
+			Summary:   "The taxpayer reports the share-for-share exchange instead of rolling it over: a disposition at the FMV of the shares received, which then cost their FMV.",
+			Citations: []Citation{citeITA851eo, citeITA40},
+			Decisions: []string{dec0047},
 		},
 		{
 			Code:      SpinOffElected,

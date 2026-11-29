@@ -101,6 +101,7 @@ func pack(year int) Pack {
 			{9, "Conversions, share exchanges and mergers - distinct routes", []cite.Code{
 				cite.RolloverConversion, cite.RolloverShareExchange, cite.RolloverReorganization, cite.RolloverAmalgamation,
 				cite.RolloverFMVAllocation, cite.ElectedTransfer, cite.ElectedAmountAdjusted,
+				cite.ExchangeTaxable, cite.ExchangeElectionOut,
 			}},
 			{10, "Spin-offs", []cite.Code{cite.SpinOffElected, cite.SpinOffNotElected}},
 			{11, "Foreign-currency securities and cash", []cite.Code{

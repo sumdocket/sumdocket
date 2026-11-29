@@ -196,9 +196,6 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		dividends:   map[event.TaxpayerID][]ledger.DividendInKind{},
 	}
 	for _, e := range sorted {
-		if err := notYetApplied(e.Event); err != nil {
-			return nil, err
-		}
 		if t, ok := tradeOf(e.Event); ok {
 			s.traded[t.Security] = true
 		}
@@ -233,21 +230,6 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		return nil, err
 	}
 	return s, nil
-}
-
-// notYetApplied refuses the slice C kinds the engine does not apply yet,
-// so a journal using them gets no result rather than one that silently
-// ignores them.
-func notYetApplied(e event.Event) error {
-	switch e := e.(type) {
-	case event.Reorganization:
-		if e.Route == event.RouteTaxable {
-			return cite.ErrUnsupportedEvent.Newf("reorganization route %s is not applied by the engine yet", e.Route)
-		}
-	case event.RolloverElectionOut:
-		return cite.ErrUnsupportedEvent.Newf("event kind %q is not applied by the engine yet", e.Kind())
-	}
-	return nil
 }
 
 func isOpening(e event.Event) bool {

@@ -29,6 +29,7 @@ const (
 	ErrReorgClassification   ErrorCode = "E.R09.CLASSIFICATION_MISMATCH"
 	ErrLossElection          ErrorCode = "E.R09.LOSS_ELECTION"
 	ErrSpinOffNoHolding      ErrorCode = "E.R10.NO_HOLDING"
+	ErrFMVRequired           ErrorCode = "E.R09.FMV_REQUIRED"
 	ErrSubstitutedProperty   ErrorCode = "E.R04.SUBSTITUTED_PROPERTY"
 	ErrRatesFileInvalid      ErrorCode = "E.R11.RATES_FILE_INVALID"
 	ErrRateNotCovered        ErrorCode = "E.R11.RATE_NOT_COVERED"
@@ -66,6 +67,7 @@ var errorCodes = []ErrorCode{
 	ErrReorgClassification,
 	ErrLossElection,
 	ErrSpinOffNoHolding,
+	ErrFMVRequired,
 	ErrSubstitutedProperty,
 	ErrRatesFileInvalid,
 	ErrRateNotCovered,

@@ -114,6 +114,17 @@ R09.ELECTED.TRANSFER
   - [statute] ITA 85(1)(f)-(h) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.html>
   - decision: docs/decisions/0046-corporate-action-events.md
   - decision: docs/decisions/0048-elected-transfer.md
+R09.EXCHANGE.ELECTION_OUT
+  The taxpayer reports the share-for-share exchange instead of rolling it over: a disposition at the FMV of the shares received, which then cost their FMV.
+  - [statute] ITA 85.1(1) (the vendor includes the gain or loss in income) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-85.1.html>
+  - [statute] ITA 40(1)(a)-(b) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-40.html>
+  - decision: docs/decisions/0047-rollover-routes.md
+R09.EXCHANGE.TAXABLE
+  Exchange no rollover applies to: a disposition at the FMV of everything received, which then costs its FMV.
+  - [statute] ITA 40(1)(a)-(b) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-40.html>
+  - [guide] CRA T4037 Capital Gains <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+  - decision: docs/decisions/0046-corporate-action-events.md
+  - decision: docs/decisions/0047-rollover-routes.md
 R09.ROLLOVER.AMALGAMATION
   Amalgamation: the old shares are deemed disposed of at their ACB (no gain) and the new corporation's shares cost that ACB.
   - [statute] ITA 87(4) <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-87.html>

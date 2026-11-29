@@ -53,7 +53,7 @@ Keys are listed in canonical order; *optional* keys may be omitted.
 | `classify` | `security`, `classification` (`capital` or `business`) |
 | `buy` | `account`, `security`, `trade_date`, `settlement_date`, `quantity`, `cost`, `commission`, `currency`, *`classification`* |
 | `sell` | `account`, `security`, `trade_date`, `settlement_date`, `quantity`, `proceeds`, `commission`, `currency`, *`classification`* |
-| `registered_repurchase_declaration` | `sale` (seq of the loss sale), `quantity` (`"0"` means no registered repurchase) |
+| `registered_repurchase_declaration` | `sale` (seq of the loss sale, or of a `taxable`, `85.1` or `85.1(5)` reorganization with a loss; decision 0047), `quantity` (`"0"` means no registered repurchase) |
 | `reversal` | `target` (seq of the event being voided) |
 | `return_of_capital` | `security`, `record_date`, `per_unit` (signed amount; negative for a negative T3 box 42), `currency`, *`payment_date`* |
 | `reinvested_distribution` | `account`, `security`, `record_date`, `units`, `amount`, `currency`, *`payment_date`* |

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sumdocket/sumdocket/cite"
@@ -284,15 +285,6 @@ func TestRoute86ForeignBoot(t *testing.T) {
 	}
 }
 
-// Until the engine applies a corporate-action kind it refuses the journal
-// rather than ignoring the event.
-func TestCorporateActionsNotYetAppliedAreRefused(t *testing.T) {
-	in := defs + newSecurities + trade("buy", "2025-02-03", "100", "1000") +
-		`{"kind":"reorganization","route":"taxable","security":"S1","date":"2025-06-02","currency":"CAD","receive":[{"security":"S2","units_per_old":"1","fmv_per_unit":"20"}],"attest":"x"}
-`
-	computeErr(t, "taxable exchange", in, cite.ErrUnsupportedEvent)
-}
-
 // transfer85 is a journal where T1 holds 100 S1 at acb and transfers them
 // under 85(1).
 func transfer85(acb, fmv, elected, boot, receive string) string {
@@ -377,4 +369,97 @@ func TestRoute85Refusals(t *testing.T) {
 	computeErr(t, "more units than held", defs+newSecurities+trade("buy", "2025-02-03", "10", "100")+
 		`{"kind":"elected_transfer","account":"A1","security":"S1","date":"2025-06-02","units":"100","currency":"CAD","fmv":"1","elected_amount":"1","receive":`+common85+`,"attest":"x"}
 `, cite.ErrInsufficientUnits)
+}
+
+func taxable(fmv, boot, extra string) string {
+	b := ""
+	if boot != "" {
+		b = `,"boot_per_old":"` + boot + `"`
+	}
+	return defs + newSecurities + trade("buy", "2025-02-03", "100", "1000") +
+		`{"kind":"reorganization","route":"taxable","security":"S1","date":"2025-06-02","currency":"CAD","receive":[{"security":"S2","units_per_old":"1","fmv_per_unit":"` +
+		fmv + `"}]` + b + `,"attest":"Arrangement circular: a taxable exchange"}` + "\n" + extra
+}
+
+// A taxable exchange is a disposition at the FMV of everything received,
+// which then costs its FMV (05 rule 2; ITA 40(1)).
+func TestTaxableExchange(t *testing.T) {
+	res := computeOK(t, taxable("12", "2", ""))
+	wantPool(t, poolOf(t, res, "T1", "S2"), "100", "1200")
+	old := lastRow(poolOf(t, res, "T1", "S1"))
+	if d := old.Disposition; d.Proceeds.Exact() != "1400" || d.GainLoss.Exact() != "400" || d.Allowed.Exact() != "400" {
+		t.Errorf("disposition = %+v", d)
+	}
+	wantReasons(t, old, cite.ClassCapital, cite.ExchangeTaxable)
+
+	// Foreign FMVs are translated on the effective date.
+	usd := strings.Replace(taxable("10", "", ""), `"route":"taxable","security":"S1","date":"2025-06-02","currency":"CAD"`,
+		`"route":"taxable","security":"S1","date":"2025-06-02","currency":"USD"`, 1)
+	res, err := Compute(load(t, usd), dt(t, "2025-12-31"), usdRates(t, "2025-06-02=1.5"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPool(t, poolOf(t, res, "T1", "S2"), "100", "1500")
+	if d := lastRow(poolOf(t, res, "T1", "S1")).Disposition; d.GainLoss.Exact() != "500" {
+		t.Errorf("USD: disposition = %+v", d)
+	}
+}
+
+// A loss on a taxable exchange goes through rule 4 like a sale's.
+func TestTaxableExchangeLoss(t *testing.T) {
+	decl := `{"kind":"registered_repurchase_declaration","sale":10,"quantity":"0"}` + "\n"
+	res := computeOK(t, taxable("6", "", decl))
+	if d := lastRow(poolOf(t, res, "T1", "S1")).Disposition; d.GainLoss.Exact() != "-400" || d.Allowed.Exact() != "-400" {
+		t.Errorf("disposition = %+v", d)
+	}
+	computeErr(t, "no declaration", taxable("6", "", ""), cite.ErrDeclarationMissing)
+
+	// A reacquisition in the window: rule 4 would test the substituted
+	// property, which is not traced.
+	rebought := strings.Replace(taxable("6", "", ""), trade("buy", "2025-02-03", "100", "1000"),
+		trade("buy", "2025-02-03", "100", "1000")+trade("buy", "2025-05-20", "1", "7"), 1)
+	rebought += `{"kind":"registered_repurchase_declaration","sale":11,"quantity":"0"}` + "\n"
+	computeErr(t, "reacquired in the window", rebought, cite.ErrSubstitutedProperty)
+}
+
+// Two taxpayers with a loss on one exchange share its one declaration. A
+// registered repurchase is replaced by the exchange too, which is the
+// substituted-property case; and spouses' windows would overlap (decision
+// 0047 point 4).
+func TestTaxableExchangeLossesOfSeveralTaxpayers(t *testing.T) {
+	two := func(spouse, quantity string) string {
+		return defs + newSecurities + `{"kind":"define_taxpayer","id":"T2"` + spouse + `}
+{"kind":"define_account","id":"B1","taxpayer":"T2","type":"taxable"}
+` + trade("buy", "2025-02-03", "100", "1000") +
+			`{"kind":"buy","account":"B1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-03","quantity":"10","cost":"100","commission":"0","currency":"CAD"}
+{"kind":"reorganization","route":"taxable","security":"S1","date":"2025-06-02","currency":"CAD","receive":[{"security":"S2","units_per_old":"1","fmv_per_unit":"6"}],"attest":"x"}
+{"kind":"registered_repurchase_declaration","sale":13,"quantity":"` + quantity + `"}
+`
+	}
+	computeOK(t, two("", "0"))
+	computeErr(t, "a registered repurchase", two("", "5"), cite.ErrSubstitutedProperty)
+	computeErr(t, "spouses", two(`,"spouse_of":"T1"`, "0"), cite.ErrOverlappingWindows)
+}
+
+// A taxpayer who elects out of 85.1 is taxed at FMV; others still roll
+// over (decision 0047 point 2).
+func TestElectionOut(t *testing.T) {
+	in := defs + newSecurities + `{"kind":"define_taxpayer","id":"T2"}
+{"kind":"define_account","id":"B1","taxpayer":"T2","type":"taxable"}
+` + trade("buy", "2025-02-03", "100", "1000") +
+		`{"kind":"buy","account":"B1","security":"S1","trade_date":"2025-02-03","settlement_date":"2025-02-03","quantity":"10","cost":"100","commission":"0","currency":"CAD"}
+{"kind":"reorganization","route":"85.1","security":"S1","date":"2025-06-02","currency":"CAD","receive":[{"security":"S2","units_per_old":"1","fmv_per_unit":"16"}],"attest":"x"}
+{"kind":"rollover_election_out","taxpayer":"T1","reorganization":13}
+`
+	res := computeOK(t, in)
+	wantPool(t, poolOf(t, res, "T1", "S2"), "100", "1600")
+	wantPool(t, poolOf(t, res, "T2", "S2"), "10", "100")
+	old := lastRow(poolOf(t, res, "T1", "S1"))
+	if d := old.Disposition; d.Proceeds.Exact() != "1600" || d.GainLoss.Exact() != "600" {
+		t.Errorf("disposition = %+v", d)
+	}
+	wantReasons(t, old, cite.ClassCapital, cite.ExchangeElectionOut)
+
+	noFMV := strings.Replace(in, `,"fmv_per_unit":"16"`, "", 1)
+	computeErr(t, "election-out without FMV", noFMV, cite.ErrFMVRequired)
 }

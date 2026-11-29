@@ -72,3 +72,18 @@ func TestCorporateActionReferences(t *testing.T) {
 	mustAppend(t, j, event.Reversal{Target: out})
 	mustAppend(t, j, event.RolloverElectionOut{Taxpayer: "T1", Reorganization: exchange})
 }
+
+// A loss on a taxable exchange, or an election-out, needs a declaration
+// (decision 0047 point 4); other routes produce no loss.
+func TestDeclarationOnReorganization(t *testing.T) {
+	j := setup(t)
+	mustAppend(t, j, event.DefineSecurity{ID: "S2", Issuer: "Y", Class: "common", Currency: "CAD"})
+	tx := reorg(event.RouteTaxable, "S2")
+	taxable := mustAppend(t, j, tx)
+	exchange := mustAppend(t, j, reorg(event.Route851, "S2"))
+	amal := mustAppend(t, j, reorg(event.Route87, "S2"))
+	mustAppend(t, j, event.RegisteredRepurchaseDeclaration{Sale: taxable, Quantity: q("0")})
+	mustAppend(t, j, event.RegisteredRepurchaseDeclaration{Sale: exchange, Quantity: q("0")})
+	_, err := j.Append(event.RegisteredRepurchaseDeclaration{Sale: amal, Quantity: q("0")})
+	wantCode(t, "declaration on an amalgamation", err, cite.ErrBadReference)
+}

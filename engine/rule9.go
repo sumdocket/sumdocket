@@ -22,6 +22,9 @@ import (
 //   - 85.1(1) and 85.1(5): deemed disposed of at ACB, so no gain; the
 //     shares received cost that ACB (85.1(1)(a)).
 //   - 87(4): likewise, the shares of the new corporation cost the ACB.
+//   - taxable, or 85.1 for a taxpayer who elected out: a disposition at the
+//     FMV of everything received, which then costs its FMV; a loss goes
+//     through rule 4 (decision 0047 points 2 and 4).
 //   - 86(1): the boot costs its FMV (86(1)(a)); the shares cost the ACB less
 //     the boot, not below zero (86(1)(b)); proceeds are their cost plus the
 //     boot (86(1)(c)), so the gain is the boot in excess of the ACB.
@@ -131,7 +134,18 @@ func (s *state) reorganization(it item, r event.Reorganization) error {
 	for _, x := range w {
 		total = total.Add(x)
 	}
+	var losers []event.TaxpayerID
 	for _, k := range s.poolsOf(r.Security) {
+		if r.Route == event.RouteTaxable || s.ctx.elections[election{it.entry.Seq, k.taxpayer}] {
+			loss, err := s.taxableExchange(it, r, k, losers)
+			if err != nil {
+				return err
+			}
+			if loss {
+				losers = append(losers, k.taxpayer)
+			}
+			continue
+		}
 		p := s.pools[k]
 		units, acb := p.Units, p.ACB
 		var boot money.Amount
@@ -187,4 +201,84 @@ func (s *state) reorganization(it item, r event.Reorganization) error {
 		}
 	}
 	return nil
+}
+
+// taxableExchange disposes of pool k at the FMV of everything received,
+// in CAD on the effective date, and gives each received class its FMV as
+// cost. It reports whether the disposition is a loss. losers are the
+// taxpayers with an earlier loss on the same exchange. They share its one
+// declaration, which can only say "0": registered units are replaced by
+// the exchange too, which rule 4's substituted-property test refuses.
+func (s *state) taxableExchange(it item, r event.Reorganization, k poolKey, losers []event.TaxpayerID) (bool, error) {
+	code := cite.ExchangeTaxable
+	if r.Route != event.RouteTaxable {
+		code = cite.ExchangeElectionOut
+	}
+	p := s.pools[k]
+	units, acb := p.Units, p.ACB
+	costs := make([]money.Amount, len(r.Receive))
+	amounts := make([]*money.Amount, 0, len(r.Receive)+1)
+	for i, rc := range r.Receive {
+		if rc.FMVPerUnit == nil {
+			return false, cite.ErrFMVRequired.Newf("seq %d: taxpayer %s elected out of 85.1, so %s costs its FMV, which the event does not give (decision 0046)",
+				it.entry.Seq, k.taxpayer, rc.Security)
+		}
+		n, err := units.MulQuo(rc.UnitsPerOld, one)
+		if err != nil {
+			return false, err
+		}
+		costs[i] = rc.FMVPerUnit.Mul(n)
+		amounts = append(amounts, &costs[i])
+	}
+	var boot, foreignBoot money.Amount
+	if r.BootPerOld != nil {
+		foreignBoot = r.BootPerOld.Mul(units)
+		boot = foreignBoot
+		amounts = append(amounts, &boot)
+	}
+	tr, err := s.translate(it, r.Currency, r.Date, amounts...)
+	if err != nil {
+		return false, err
+	}
+	if tr != nil && r.BootPerOld != nil {
+		if err := s.acquireCash(it, k.taxpayer, r.Currency, foreignBoot, boot, tr, ""); err != nil {
+			return false, err
+		}
+	}
+	proceeds := boot
+	for _, c := range costs {
+		proceeds = proceeds.Add(c)
+	}
+	gain := proceeds.Sub(acb)
+	p.Units, p.ACB = money.Quantity{}, money.Amount{}
+	row := ledger.Row{
+		Seq: it.entry.Seq, Date: it.date, Event: string(event.KindReorganization),
+		UnitsOut: units, ACBDelta: money.Amount{}.Sub(acb), FX: tr, Status: ledger.Final,
+		Disposition: &ledger.Disposition{Proceeds: proceeds, ACBAllocated: acb, GainLoss: gain, Allowed: gain},
+		Reasons:     append([]cite.Code{cite.ClassCapital, code}, fxReasons(tr)...), Note: r.Attest,
+	}
+	loss := gain.Sign() < 0
+	if loss {
+		for _, other := range losers {
+			if s.ctx.spouse[other] == k.taxpayer {
+				return false, cite.ErrOverlappingWindows.Newf("seq %d: spouses %s and %s both realize a loss on it, and their superficial-loss windows would overlap (decision 0047)",
+					it.entry.Seq, other, k.taxpayer)
+			}
+		}
+		if err := s.superficialLoss(it, k.taxpayer, r.Security, units, &row); err != nil {
+			return false, err
+		}
+	}
+	s.appendRow(p, row)
+	for i, rc := range r.Receive {
+		n, _ := units.MulQuo(rc.UnitsPerOld, one) // computed above without error
+		np := s.pool(k.taxpayer, rc.Security)
+		np.Units, np.ACB = np.Units.Add(n), np.ACB.Add(costs[i])
+		s.appendRow(np, ledger.Row{
+			Seq: it.entry.Seq, Date: it.date, Event: string(event.KindReorganization),
+			UnitsIn: n, ACBDelta: costs[i], UnitsAfter: np.Units, ACBAfter: np.ACB, FX: tr, Status: ledger.Final,
+			Reasons: append(append([]cite.Code{cite.ClassCapital, code}, fxReasons(tr)...), cite.PoolAdd),
+		})
+	}
+	return loss, nil
 }
