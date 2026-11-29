@@ -26,6 +26,7 @@ var goldenCases = map[string]string{
 	"r4-07.golden":  "R4-07-provisional",
 	"r11-01.golden": "R11-01-foreign-trade",
 	"r11-22.golden": "R11-22-withholding-tax-payment",
+	"r9-15.golden":  "R9-15-elected-amount-e3",
 }
 
 func fixtureDir(name string) string { return filepath.Join("..", "..", "testdata", "fixtures", name) }
@@ -246,6 +247,7 @@ var yearCases = map[string]struct {
 	"r6-07-year.golden":       {"R6-07-slip-box42-matches", false},
 	"r13-01-year.golden":      {"R13-01-threshold-crossed", false},
 	"r13-04-year.golden":      {"R13-04-property-not-attested", false},
+	"r10-02-year.golden":      {"R10-02-spin-off-not-elected", false},
 }
 
 // fixtureSummary reads a summary fixture's "summary: <taxpayer> <year>" line.

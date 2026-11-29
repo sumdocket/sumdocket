@@ -4,7 +4,7 @@ Rows: 3 mapped to 2 proposed events, 3 skipped, 8 flagged.
 Flagged rows (nothing was proposed for them; decide each one):
   row 4: FXT row has no matching row for the other currency on the same day and account
   row 6: DIS described as a stock split: enter it as a split event (decision 0041)
-  row 7: DIS (stock distribution) may be a split, a stock dividend or a spin-off: enter the right event by hand (decision 0041)
+  row 7: DIS (stock distribution) may be a split, a stock dividend or a spin-off: enter a split, spin_off or reorganization event by hand (decisions 0041, 0046)
   row 8: LIQ (redemption) may be a sale or a wind-up: enter it by hand (decision 0041)
   row 9: CIL (cash in lieu) belongs with its split: enter a fractional_cash event with that split (decisions 0021, 0041)
   row 10: action "XYZ" is not one Sumdocket knows (decision 0041)
@@ -18,7 +18,7 @@ Notes on proposed events (review before load):
 
 Skipped rows (no ACB effect), by code:
   BRW (journal between account sides; may need a foreign_cash_transfer, decision 0034): 1
-  NAC (name change; may need a ticker_change event, decision 0006): 1
+  NAC (name change; may need a ticker_change event, or a reorganization if the security itself changed; decisions 0006, 0046): 1
   registered account (BUY): 1
 
 Add these lines to your map file, then import again:

@@ -426,6 +426,15 @@ func writeYear(w io.Writer, sum *ledger.YearSummary) error {
 		fmt.Fprintf(&b, "  note: %s\n", t3.Note)
 		reasons = append(reasons, t3.Reasons...)
 	}
+	if len(sum.DividendsInKind) > 0 {
+		b.WriteString("\nDividends in kind (spin-off shares received without the 86.1 election: income to report, not in the totals above)\n")
+		rows := [][]string{{"seq", "date", "security", "amount"}}
+		for _, d := range sum.DividendsInKind {
+			rows = append(rows, []string{fmt.Sprint(d.Seq), d.Date.String(), string(d.Security), d.Amount.Cents()})
+			reasons = append(reasons, d.Reasons...)
+		}
+		table(&b, rows)
+	}
 	if len(sum.Schedule3) > 0 {
 		fmt.Fprintf(&b, "\nSchedule 3 (%d)\n", sum.Year)
 		writeSchedule3Lines(&b, sum)

@@ -209,7 +209,7 @@ func (r row) dispatch(p *importer.Proposal, m *importer.Map) error {
 	case activity == "Trade/BUY" || activity == "Trade/SELL":
 		return r.trade(p, m, number, sub == "BUY")
 	case typ == "CorporateAction" || typ == "LegacyCorporateAction":
-		return importer.Flagf("%s: enter the corporate action by hand (decision 0042)", activity)
+		return importer.Flagf("%s: enter the corporate action by hand as a split, reorganization, elected_transfer or spin_off event (decisions 0042, 0046)", activity)
 	case typ == "InternalSecurityTransfer":
 		return importer.Flagf("%s: an in-kind transfer moves no cash and needs a hand-written event (decision 0042)", activity)
 	case currency == event.CAD && (cashOnly[typ] || typ == "Dividend"):
