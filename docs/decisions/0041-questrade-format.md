@@ -43,6 +43,11 @@ and Questrade's help pages.
    | `CON`, `DEP`, `EFT`, `WDR`, `INT`, `LFJ`, `FCH`, `HST`, `BRW`, `TFI`, `TF6`, `TFO`, `MGR`, `NAC`, `ADJ`, `GRT`, `EGT` | skipped and counted; `NAC` (name change) and `BRW` (journal between sides) add a report note because 0006 and 0034 may need a hand-written event | documented |
    | blank with any other `Activity Type`, or any other action | flagged | — |
 
+   Tax withheld is flagged here on purpose, unlike Wealthsimple's skip-or-pay split
+   (0042 point 6): that split rests on evidence that Wealthsimple's dividend row is the
+   gross amount, and no sample or open-source parser shows whether Questrade's matching
+   `DIV` row is gross or net, so a payment out of the cash pool could count the tax twice.
+
    "Flagged" means nothing is proposed for the row; "note" means the event is proposed
    and the report asks the user to check it (0040 point 2). Rows in a registered account
    are skipped before the action is read.

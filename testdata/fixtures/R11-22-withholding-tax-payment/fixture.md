@@ -18,3 +18,5 @@ What to check:
   translation recorded on the ledger row.
 - The year's currency summary nets it: net **$0.40**, all within the $200 exclusion, so
   reportable **$0**.
+- The ledger golden `cmd/sumdocket/testdata/r11-22.golden` asserts that the payment row
+  records the rate it used (`USD 1.4 on 2025-04-15`) and the rates file's SHA-256.

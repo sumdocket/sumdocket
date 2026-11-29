@@ -138,9 +138,12 @@ func TestFarColumnIsSparse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(rows) != 1000 {
+		t.Fatalf("got %d rows, want 1000", len(rows))
+	}
 	r := rows[999]
-	if len(rows) != 1000 || r.Width() != maxColumns || len(r.cells) != 2 || r.Cell(maxColumns-1).Text != "2" || r.Cell(5).Kind != Empty {
-		t.Errorf("rows %d, last row width %d, stored %d", len(rows), r.Width(), len(r.cells))
+	if r.Width() != maxColumns || len(r.cells) != 2 || r.Cell(maxColumns-1).Text != "2" || r.Cell(5).Kind != Empty {
+		t.Errorf("last row width %d, stored %d", r.Width(), len(r.cells))
 	}
 }
 

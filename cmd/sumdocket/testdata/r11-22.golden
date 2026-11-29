@@ -1,0 +1,43 @@
+Capital ledger as of 2025-12-31. Amounts in CAD, shown rounded to cents.
+
+Rates files (Bank of Canada daily rates)
+  file        sha256                                                            coverage of the currencies used
+  rates.json  4d4062e15f6a7a6053c1eea47b7b922707e83916990f22c91dec8e22e642391f  USD 2025-04-15 to 2025-04-15
+
+Foreign cash (units are amounts of the currency; ACB in CAD)
+
+T1  USD  units 120  ACB 158.40
+  seq  date        event                 units  ACB change  units after  ACB after  gain/loss  denied  allowed  status  fx                     reasons
+  3    2024-12-31  opening_foreign_cash  +100   130.00      100          130.00                                 final                          R11.CASH.ACQUIRED R02.ACB.OPENING_ATTESTED
+  4    2025-04-15  foreign_cash_receipt  +25    35.00       125          165.00                                 final   USD 1.4 on 2025-04-15  R11.CASH.ACQUIRED R11.FX.TRANSLATED
+  5    2025-04-15  foreign_cash_payment  -5     -6.60       120          158.40     0.40       0.00    0.40     final   USD 1.4 on 2025-04-15  R11.CASH.DISPOSED R11.CASH.GAIN R11.FX.TRANSLATED
+  note on seq 3: 2024 statements; CAD cost recomputed from conversion confirmations
+  note on seq 4: Dividend VTI
+  note on seq 5: Tax/NRT
+
+Reasons
+  R02.ACB.OPENING_ATTESTED  Opening position carried in with units and ACB attested by the user (not unverified broker book value).
+      ITA 54 "adjusted cost base"  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-54.html>
+      ITA 53  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-53.html>
+      engine choice: docs/decisions/0022-loss-balances-and-opening-balances.md
+  R11.CASH.ACQUIRED  Foreign currency acquired; its CAD cost is averaged into the taxpayer's pool for that currency, across their accounts.
+      ITA 47(1)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
+      ITA 261(1), 261(2)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+      engine choice: docs/decisions/0034-foreign-cash-pools.md
+  R11.CASH.DISPOSED  Foreign currency disposed of (spent on a purchase, converted or paid out); proceeds are its CAD value, and the pool's average cost is allocated.
+      ITA 39(2)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+      ITA 47(1)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-47.html>
+      ITA 261(1), 261(2)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+      engine choice: docs/decisions/0034-foreign-cash-pools.md
+  R11.CASH.GAIN  Capital gain on foreign currency, reported net of the year's other currency gains and losses after the $200 exclusion.
+      ITA 39(2)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+      ITA 39(1.1)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-39.html>
+      CRA T4037 Capital Gains  <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+      engine choice: docs/decisions/0034-foreign-cash-pools.md
+  R11.FX.TRANSLATED  Foreign-currency amount translated to Canadian dollars at the Bank of Canada rate for its own date, used exactly as published.
+      ITA 261(1), 261(2)  <https://laws-lois.justice.gc.ca/eng/acts/I-3.3/section-261.html>
+      CRA Folio S5-F4-C1 paras 1.3-1.8  <https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-5-international-residency/series-5-international-residency-folio-4-foreign-currency/income-tax-folio-s5-f4-c1-income-tax-reporting-currency.html>
+      CRA T4037 Capital Gains  <https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html>
+      engine choice: docs/decisions/0024-foreign-exchange-rates.md
+      engine choice: docs/decisions/0031-rates-file-inputs.md
+      engine choice: docs/decisions/0033-foreign-amount-dates.md

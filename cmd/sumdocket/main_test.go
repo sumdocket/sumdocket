@@ -25,6 +25,7 @@ var goldenCases = map[string]string{
 	"r3-01.golden":  "R3-01-averaging",
 	"r4-07.golden":  "R4-07-provisional",
 	"r11-01.golden": "R11-01-foreign-trade",
+	"r11-22.golden": "R11-22-withholding-tax-payment",
 }
 
 func fixtureDir(name string) string { return filepath.Join("..", "..", "testdata", "fixtures", name) }
