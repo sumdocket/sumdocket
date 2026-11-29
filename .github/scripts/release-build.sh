@@ -30,10 +30,13 @@ have=$(GOTOOLCHAIN=local go env GOVERSION)
 # Archive timestamps come from the commit, so archives are as repeatable as
 # the binaries in them.
 epoch=$(git log -1 --format=%ct)
-rm -rf "$out" && mkdir -p "$out"
-out=$(cd "$out" && pwd)
+# Everything is staged outside the repository and moved to $out only after
+# the last build: a file written inside the checkout mid-run would make the
+# next build stamp vcs.modified=true (the v0.1.0-rc.1 dry run failed so).
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+stage=$work/out
+mkdir -p "$stage"
 
 for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
 	goos=${target%/*} goarch=${target#*/}
@@ -52,18 +55,18 @@ for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 wi
 	cp LICENSE README.md "$dir/"
 	touch -d "@$epoch" "$dir"/*
 	if [[ $goos == windows ]]; then
-		(cd "$dir" && zip -q -X "$out/$name.zip" "$bin" LICENSE README.md)
+		(cd "$dir" && zip -q -X "$stage/$name.zip" "$bin" LICENSE README.md)
 	else
 		tar -C "$dir" --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner \
-			-cf - "$bin" LICENSE README.md | gzip -n >"$out/$name.tar.gz"
+			-cf - "$bin" LICENSE README.md | gzip -n >"$stage/$name.tar.gz"
 	fi
 done
 
 (
 	echo "# sumdocket $tag, built with $want from $(git rev-parse HEAD)"
-	cd "$out" && sha256sum sumdocket_*
+	cd "$stage" && sha256sum sumdocket_*
 ) >"$work/SHA256SUMS"
-mv "$work/SHA256SUMS" "$out/SHA256SUMS"
+mv "$work/SHA256SUMS" "$stage/SHA256SUMS"
 
 # Release notes: the version's CHANGELOG section. A pre-release may use the
 # [Unreleased] section until the version's own section exists.
@@ -77,6 +80,8 @@ fi
 	echo "$notes"
 	echo
 	echo "Built with $want. Verify the archives with SHA256SUMS and \`gh attestation verify\`; see docs/releasing.md."
-} >"$out/notes.md"
+} >"$stage/notes.md"
 
+rm -rf "$out"
+mv "$stage" "$out"
 echo "release-build: $tag built into $out"
