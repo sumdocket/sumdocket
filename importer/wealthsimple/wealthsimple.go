@@ -100,10 +100,13 @@ func Import(f importer.File, data []byte, m *importer.Map) (*importer.Proposal, 
 	if n := len(records); n > 0 && len(records[n-1].fields) == 1 && strings.HasPrefix(records[n-1].fields[0], "As of") {
 		records = records[:n-1] // the export footer (decision 0042 point 1)
 	}
+	var nums []int
 	for _, rec := range records {
 		row := row{num: rec.line, f: rec.fields, col: col, lay: lay}
 		p.Settle(rec.line, row.dispatch(p, m))
+		nums = append(nums, rec.line)
 	}
+	p.MustSettle(nums)
 	return p, nil
 }
 
@@ -163,6 +166,12 @@ func (r row) described(pattern *regexp.Regexp, phrase, what string) (d date.Date
 	}
 	m := pattern.FindStringSubmatch(r.get("description"))
 	if m == nil {
+		if _, described := r.col["description"]; described {
+			// Never a silent fallback: a one-day difference can change the
+			// exchange rate, the order of events or the tax year.
+			note = fmt.Sprintf("%s %s is the %s: the description has no %q date (decision 0042)",
+				what, d, r.lay.dateColumn, phrase)
+		}
 		return
 	}
 	given, err := date.Parse(m[1])
@@ -184,14 +193,14 @@ func (r row) dispatch(p *importer.Proposal, m *importer.Map) error {
 	if number == "" {
 		return importer.Flagf("column %q is empty", "account_id")
 	}
-	if m.Registered(number) {
-		p.Skip(r.num, "registered account")
-		return nil
-	}
 	typ, sub, currency := r.get("activity_type"), r.get("activity_sub_type"), r.get("currency")
 	activity := typ
 	if sub != "" && sub != "-" {
 		activity += "/" + sub
+	}
+	if m.Registered(number) {
+		p.Skip(r.num, "registered account ("+activity+")")
+		return nil
 	}
 	switch {
 	case activity == "Trade/BUY" || activity == "Trade/SELL":
@@ -283,6 +292,11 @@ func (r row) trade(p *importer.Proposal, m *importer.Map, number string, buy boo
 	if !buy {
 		// documented, not verified against a real export: no sample has a sell.
 		p.Unverified(r.num, "tickerscribe.com and ombg/portfolio-tracker")
+	}
+	if currency != event.CAD {
+		// documented, not verified against a real export: the sample's trades
+		// are all in CAD.
+		p.Unverified(r.num, "ombg/portfolio-tracker: trades in a foreign currency")
 	}
 	if r.lay.unverified != "" {
 		p.Unverified(r.num, r.lay.unverified)

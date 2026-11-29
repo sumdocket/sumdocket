@@ -135,9 +135,11 @@ func Import(f importer.File, data []byte, s *Schema, m *importer.Map) (*importer
 		col[key] = i
 	}
 	p := importer.NewProposal(f)
+	var nums []int
 	for {
 		fields, err := r.Read()
 		if err == io.EOF {
+			p.MustSettle(nums)
 			return p, nil
 		}
 		if err != nil {
@@ -146,6 +148,7 @@ func Import(f importer.File, data []byte, s *Schema, m *importer.Map) (*importer
 		line, _ := r.FieldPos(0)
 		rw := row{num: line, f: fields, col: col, s: s, width: len(head)}
 		p.Settle(line, rw.dispatch(p, m))
+		nums = append(nums, line)
 	}
 }
 
@@ -195,6 +198,9 @@ func (r row) dispatch(p *importer.Proposal, m *importer.Map) error {
 		return importer.Flagf("%s %q is not mapped in schema %s (decision 0044)", r.s.columns["action-column"], value, r.s.Name)
 	case action == "skip":
 		p.Skip(r.num, value)
+		return nil
+	case m.Registered(r.get("account-column")):
+		p.Skip(r.num, "registered account ("+value+")")
 		return nil
 	}
 	trade, err := r.date("date-column")

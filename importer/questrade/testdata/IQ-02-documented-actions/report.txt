@@ -19,7 +19,7 @@ Notes on proposed events (review before load):
 Skipped rows (no ACB effect), by code:
   BRW (journal between account sides; may need a foreign_cash_transfer, decision 0034): 1
   NAC (name change; may need a ticker_change event, decision 0006): 1
-  registered account: 1
+  registered account (BUY): 1
 
 Add these lines to your map file, then import again:
   account 44445555: <journal account id, or registered>

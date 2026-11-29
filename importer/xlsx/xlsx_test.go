@@ -3,6 +3,7 @@ package xlsx
 import (
 	"archive/zip"
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -67,12 +68,16 @@ func TestReadFirstSheet(t *testing.T) {
 		{{"1.5", Number}, {"#N/A", Error}},
 	}
 	for i, r := range rows {
-		if len(r.Cells) != len(want[i]) {
-			t.Fatalf("row %d: got %+v, want %+v", r.Num, r.Cells, want[i])
+		w := want[i]
+		for len(w) > 0 && w[len(w)-1].Kind == Empty {
+			w = w[:len(w)-1] // trailing empty cells are not part of the width
 		}
-		for j, c := range r.Cells {
-			if c != want[i][j] {
-				t.Errorf("row %d col %d: got %+v, want %+v", r.Num, j, c, want[i][j])
+		if r.Width() != len(w) {
+			t.Fatalf("row %d: width %d, want %d", r.Num, r.Width(), len(w))
+		}
+		for j := range w {
+			if c := r.Cell(j); c != w[j] {
+				t.Errorf("row %d col %d: got %+v, want %+v", r.Num, j, c, w[j])
 			}
 		}
 	}
@@ -82,7 +87,7 @@ func TestNoSharedStrings(t *testing.T) {
 	files := standard(`<row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row>`, nil)
 	delete(files, "xl/sharedStrings.xml")
 	rows, err := Read(book(t, files))
-	if err != nil || len(rows) != 1 || rows[0].Cells[0].Text != "x" {
+	if err != nil || len(rows) != 1 || rows[0].Cell(0).Text != "x" {
 		t.Fatalf("rows %+v err %v", rows, err)
 	}
 }
@@ -119,5 +124,49 @@ func TestSizeLimit(t *testing.T) {
 	big := `<row r="1"><c r="A1" t="inlineStr"><is><t>` + strings.Repeat("a", maxEntry) + `</t></is></c></row>`
 	if _, err := Read(book(t, standard(big, nil))); err == nil || !strings.Contains(err.Error(), "larger than") {
 		t.Errorf("err = %v, want a size error", err)
+	}
+}
+
+// A cell in the last column is one stored cell, not 16,384: a hostile file
+// cannot amplify memory by padding rows (review finding, PR #7).
+func TestFarColumnIsSparse(t *testing.T) {
+	var sheet strings.Builder
+	for r := 1; r <= 1000; r++ {
+		fmt.Fprintf(&sheet, `<row r="%d"><c r="A%d"><v>1</v></c><c r="XFD%d"><v>2</v></c></row>`, r, r, r)
+	}
+	rows, err := Read(book(t, standard(sheet.String(), nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := rows[999]
+	if len(rows) != 1000 || r.Width() != maxColumns || len(r.cells) != 2 || r.Cell(maxColumns-1).Text != "2" || r.Cell(5).Kind != Empty {
+		t.Errorf("rows %d, last row width %d, stored %d", len(rows), r.Width(), len(r.cells))
+	}
+}
+
+// Corrupted sheet XML (not just corrupted tables) never panics, and no row
+// stores more cells than the XML has <c> elements.
+func TestCorruptSheetXML(t *testing.T) {
+	sheet := `<row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row>` +
+		`<row r="3"><c r="A3" t="inlineStr"><is><t>x</t></is></c><c r="B3"><v>9</v></c><c r="D3" t="str"><v>y</v></c></row>`
+	x := uint64(7)
+	next := func(k int) int { x ^= x << 13; x ^= x >> 7; x ^= x << 17; return int(x % uint64(k)) }
+	const alphabet = `<>/"=crtvisABCDXF0123456789 `
+	for range 3000 {
+		b := []byte(sheet)
+		for range 1 + next(4) {
+			i := next(len(b))
+			b[i] = alphabet[next(len(alphabet))]
+		}
+		rows, err := Read(book(t, standard(string(b), nil)))
+		if err != nil {
+			continue
+		}
+		cs := strings.Count(string(b), "<c")
+		for _, r := range rows {
+			if len(r.cells) > cs {
+				t.Fatalf("row %d stores %d cells from %d <c> elements", r.Num, len(r.cells), cs)
+			}
+		}
 	}
 }

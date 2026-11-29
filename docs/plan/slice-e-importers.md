@@ -356,6 +356,15 @@ Each task: tests first, gofmt, lint, CI green on all three OSes, self-review, on
 - **E7** summary section `t3` with `box_42_checks`; codes `R06.SLIP.BOX42_MATCHES`,
   `R06.SLIP.BOX42_MISMATCH`, `R06.SLIP.UNALLOCATABLE`, `R20.REPORT.T3_CAPITAL_GAINS`;
   fixtures R6-07..09 (named in the R6 series rather than SL-01..03).
+- **Review fixes (PR #7 review of bbac016):** the latest Wealthsimple layout notes every
+  row whose date falls back to `effective_date`; Questrade checks every date and amount
+  column for number cells on every row, read or not; Wealthsimple foreign-currency
+  trades carry the unverified note; the xlsx reader stores cells sparsely, so a far
+  column cannot inflate memory; `import` reserves both output names before writing and
+  removes only what it created on failure; registered-account skips keep the broker
+  code; every importer panics if a data row ends without an outcome; fixture R6-10
+  covers a negative box 42; import → load → ledger/year equivalence tests now cover all
+  three formats. `xlsxtest` moved to `internal/xlsxtest` so the CLI tests can use it.
 - **E8/E9** `sumdocket import` writes `<out>` and `<out without extension>.review.txt`,
   never replacing a file; the end-to-end test runs import → load → ledger. The format
   sources are in `importer/testdata/README.md`.

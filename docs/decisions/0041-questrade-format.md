@@ -48,7 +48,10 @@ and Questrade's help pages.
    are skipped before the action is read.
 
 6. **Currency.** The trade currency is the row's `Currency`. A foreign trade with no
-   `FXT` row simply uses that currency's cash pool (0034).
+   `FXT` row simply uses that currency's cash pool (0034). The export has one `Currency`
+   column for the whole row, commission included, so a commission in another currency
+   cannot be expressed in it: 0034 point 3's refusal is intentionally unreachable here
+   (the generic mapper, which can name a separate commission currency, enforces it).
 
 ## Authority
 

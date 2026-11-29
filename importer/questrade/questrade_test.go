@@ -7,7 +7,7 @@ import (
 
 	"github.com/sumdocket/sumdocket/importer"
 	"github.com/sumdocket/sumdocket/importer/internal/golden"
-	"github.com/sumdocket/sumdocket/importer/internal/xlsxtest"
+	"github.com/sumdocket/sumdocket/internal/xlsxtest"
 )
 
 // A fixed file identity keeps the goldens independent of how the zip

@@ -201,6 +201,26 @@ func (p *Proposal) Security(m *Map, row int, symbol string) (event.SecurityID, b
 	return "", false
 }
 
+// Unsettled returns the rows among rows that have no outcome. An importer
+// calls it with every data row it read; anything returned is a bug, because
+// every row must be mapped, skipped or flagged (decision 0040 point 2).
+func (p *Proposal) Unsettled(rows []int) []int {
+	var out []int
+	for _, r := range rows {
+		if _, ok := p.rows[r]; !ok {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// MustSettle panics unless every one of rows has an outcome.
+func (p *Proposal) MustSettle(rows []int) {
+	if missing := p.Unsettled(rows); len(missing) > 0 {
+		panic(fmt.Sprintf("importer: rows %v have no outcome", missing))
+	}
+}
+
 // Counts returns how many rows were mapped, skipped and flagged.
 func (p *Proposal) Counts() (mapped, skipped, flagged int) {
 	for _, v := range p.rows {

@@ -72,10 +72,10 @@ func importCmd(args []string, stdout io.Writer) error {
 		return err
 	}
 	report := strings.TrimSuffix(*out, filepath.Ext(*out)) + ".review.txt"
-	if err := writeNew(*out, p.WriteEvents); err != nil {
-		return err
+	if filepath.Clean(report) == filepath.Clean(*out) {
+		return fmt.Errorf("%w: -out %s would also be the review report's name", errUsage, *out)
 	}
-	if err := writeNew(report, p.WriteReport); err != nil {
+	if err := writePair(*out, p.WriteEvents, report, p.WriteReport); err != nil {
 		return err
 	}
 	nm, ns, nf := p.Counts()
@@ -85,16 +85,34 @@ func importCmd(args []string, stdout io.Writer) error {
 	return err
 }
 
-// writeNew creates path, refusing to replace a file that exists: a proposed
-// events file may already hold the user's edits.
-func writeNew(path string, write func(io.Writer) error) (err error) {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if errors.Is(err, fs.ErrExist) {
-		return fmt.Errorf("%s already exists; not replacing it", path)
+// writePair writes two new files, or neither. Both names are reserved
+// before anything is written, an existing file is never replaced (a
+// proposed events file may hold the user's edits), and on any failure only
+// the files this call created are removed.
+func writePair(path1 string, write1 func(io.Writer) error, path2 string, write2 func(io.Writer) error) (err error) {
+	var created []*os.File
+	defer func() {
+		for _, f := range created {
+			err = errors.Join(err, f.Close())
+		}
+		if err != nil {
+			for _, f := range created {
+				_ = os.Remove(f.Name()) // best effort: the error above is what gets reported
+			}
+		}
+	}()
+	for _, path := range []string{path1, path2} {
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("%s already exists; not replacing it", path)
+		}
+		if err != nil {
+			return err
+		}
+		created = append(created, f)
 	}
-	if err != nil {
+	if err := write1(created[0]); err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, f.Close()) }()
-	return write(f)
+	return write2(created[1])
 }

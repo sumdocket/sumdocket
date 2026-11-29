@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -45,11 +46,29 @@ type Cell struct {
 }
 
 // Row is one worksheet row. Num is its 1-based row number in the sheet;
-// rows with no cells are absent, so numbers can skip. Cells are indexed by
-// column (A is 0), with Empty cells filling gaps.
+// rows with no values are absent, so numbers can skip. Only cells with a
+// value are stored, so a cell in a far column costs one entry, not a
+// padded row (memory stays proportional to the file).
 type Row struct {
 	Num   int
-	Cells []Cell
+	cols  []int  // increasing column numbers (A is 0)
+	cells []Cell // the value in each of cols
+}
+
+// Cell returns the cell in column col (A is 0), Empty when there is none.
+func (r Row) Cell(col int) Cell {
+	if i, ok := slices.BinarySearch(r.cols, col); ok {
+		return r.cells[i]
+	}
+	return Cell{}
+}
+
+// Width is one past the last column holding a value.
+func (r Row) Width() int {
+	if len(r.cols) == 0 {
+		return 0
+	}
+	return r.cols[len(r.cols)-1] + 1
 }
 
 // Read returns the rows of the workbook's first worksheet.
@@ -96,14 +115,15 @@ func Read(data []byte) ([]Row, error) {
 		}
 		last = num
 		row := Row{Num: num}
+		next := 0 // the column a cell without a reference occupies
 		for _, xc := range xr.Cells {
-			col := len(row.Cells)
+			col := next
 			if xc.R != "" {
 				c, rn, err := parseRef(xc.R)
 				if err != nil {
 					return nil, err
 				}
-				if rn != num || c < col {
+				if rn != num || c < next {
 					return nil, fmt.Errorf("xlsx: cell %s is out of order in row %d", xc.R, num)
 				}
 				col = c
@@ -111,16 +131,17 @@ func Read(data []byte) ([]Row, error) {
 			if col >= maxColumns {
 				return nil, fmt.Errorf("xlsx: row %d has more than %d columns", num, maxColumns)
 			}
-			for len(row.Cells) < col {
-				row.Cells = append(row.Cells, Cell{})
-			}
+			next = col + 1
 			cell, err := value(xc.T, xc.V, xc.Is, shared)
 			if err != nil {
 				return nil, fmt.Errorf("xlsx: cell %s: %w", ref(col, num), err)
 			}
-			row.Cells = append(row.Cells, cell)
+			if cell.Kind != Empty {
+				row.cols = append(row.cols, col)
+				row.cells = append(row.cells, cell)
+			}
 		}
-		if len(row.Cells) > 0 {
+		if len(row.cols) > 0 {
 			rows = append(rows, row)
 		}
 	}

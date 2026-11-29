@@ -74,21 +74,20 @@ func Import(f importer.File, data []byte, m *importer.Map) (*importer.Proposal, 
 	}
 	imp := importer.NewProposal(f)
 	r := run{p: imp, m: m}
+	var nums []int
 	for _, row := range rows[1:] {
 		r.row(row)
+		nums = append(nums, row.Num)
 	}
 	r.flushFXT()
+	imp.MustSettle(nums)
 	return imp, nil
 }
 
 func checkHeader(row xlsx.Row) error {
-	cells := row.Cells
-	for len(cells) > numColumns && cells[len(cells)-1].Kind == xlsx.Empty {
-		cells = cells[:len(cells)-1]
-	}
-	got := make([]string, len(cells))
-	for i, c := range cells {
-		got[i] = c.Text
+	got := make([]string, min(row.Width(), numColumns+1)) // one extra shows a column too many
+	for i := range got {
+		got[i] = row.Cell(i).Text
 	}
 	if !slices.Equal(got, header) {
 		return fmt.Errorf("questrade: not a Questrade activity export: header is %q, want %q (decision 0041)", got, header)
@@ -114,15 +113,10 @@ type fxtLeg struct {
 
 // cells reads one row's cells by column, with stored-text checks.
 type cells struct {
-	c []xlsx.Cell
+	row xlsx.Row
 }
 
-func (c cells) raw(col int) xlsx.Cell {
-	if col < len(c.c) {
-		return c.c[col]
-	}
-	return xlsx.Cell{}
-}
+func (c cells) raw(col int) xlsx.Cell { return c.row.Cell(col) }
 
 // text returns a column's stored text. Amounts, quantities and dates must
 // be text cells: a numeric cell is a binary double, which is never
@@ -189,8 +183,20 @@ func (c cells) currency() (string, error) {
 	return s, nil
 }
 
+// textColumns must be text cells on every row, whether or not a mapping
+// reads them: a number cell is a binary double, never converted (decision
+// 0041 point 2).
+var textColumns = []int{colTransactionDate, colSettlementDate, colQuantity, colPrice, colGross, colCommission, colNet}
+
 func (r *run) row(row xlsx.Row) {
-	c := cells{row.Cells}
+	c := cells{row}
+	for _, col := range textColumns {
+		if _, err := c.text(col); err != nil {
+			r.flushFXT()
+			r.p.Settle(row.Num, err)
+			return
+		}
+	}
 	action := strings.ToUpper(strings.TrimSpace(c.raw(colAction).Text))
 	if action != "FXT" {
 		r.flushFXT()
@@ -206,7 +212,11 @@ func (r *run) dispatch(num int, c cells, action string) error {
 		return err
 	}
 	if r.m.Registered(number) {
-		r.p.Skip(num, "registered account")
+		shown := action
+		if shown == "" {
+			shown = "blank action"
+		}
+		r.p.Skip(num, "registered account ("+shown+")")
 		return nil
 	}
 	activity := strings.TrimSpace(c.raw(colActivityType).Text)

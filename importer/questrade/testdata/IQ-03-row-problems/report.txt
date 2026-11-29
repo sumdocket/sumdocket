@@ -1,5 +1,5 @@
 Import of Activities.xlsx (sha256 0000000000000000000000000000000000000000000000000000000000000000)
-Rows: 1 mapped to 1 proposed events, 0 skipped, 11 flagged.
+Rows: 1 mapped to 1 proposed events, 0 skipped, 15 flagged.
 
 Flagged rows (nothing was proposed for them; decide each one):
   row 2: column "Gross Amount" holds a number cell, not text; only stored text is read (decision 0041)
@@ -13,3 +13,7 @@ Flagged rows (nothing was proposed for them; decide each one):
   row 10: negative dividend row (tax withheld): enter any foreign cash payment by hand (decision 0041)
   row 11: column "Account #" is empty
   row 12: currency "cad" is not a three-letter code
+  row 13: column "Price" holds a number cell, not text; only stored text is read (decision 0041)
+  row 14: column "Quantity" holds a number cell, not text; only stored text is read (decision 0041)
+  row 15: column "Settlement Date" holds a number cell, not text; only stored text is read (decision 0041)
+  row 16: column "Net Amount" holds a number cell, not text; only stored text is read (decision 0041)
