@@ -6,7 +6,9 @@ All notable changes to Sumdocket are recorded here. The format follows
 may change the event-file format; such changes are always listed under **Breaking**,
 because a journal written for an older format stops loading until it is updated.
 
-How releases are made and verified: [docs/releasing.md](docs/releasing.md).
+Adding a version heading here and merging it to master is how a release is made: the
+release workflow tags, builds and publishes it. Details and verification:
+[docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 

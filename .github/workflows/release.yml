@@ -1,63 +1,88 @@
 name: Release
 
-# Pushing a version tag builds a draft release (docs/plan/release.md §3,
-# docs/releasing.md). The maintainer reviews the draft and publishes it.
+# Every push to master checks CHANGELOG.md. When its newest version heading,
+# such as "## [0.1.0] - 2026-12-05" or "## [0.1.0-rc.2] - 2026-11-29", has
+# no tag yet, this job tags the commit, builds and attests the archives, and
+# publishes the release (docs/releasing.md). Any other push does nothing.
 on:
   push:
-    # Release versions only; the build script checks the exact form again.
-    tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+'
-      - 'v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+'
+    branches: [master]
 
 permissions:
   contents: read
+
+# One release at a time, never cancelled half-way.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     permissions:
-      contents: write          # create the draft release
+      contents: write          # push the tag, publish the release
       id-token: write          # sign the attestations
       attestations: write      # store them
       artifact-metadata: write # record the attested artifacts
     env:
-      TAG: ${{ github.ref_name }}
       GOTOOLCHAIN: local # never switch away from the pinned toolchain
     steps:
-      # Full history and tags: go build stamps the version from the local tag.
       # Actions are pinned to commit SHAs: a moved tag cannot change a release.
+      # Full history and tags: existing tags decide whether this is a release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
+      - name: Find a new version in the changelog
+        id: version
+        run: |
+          version=$(grep -m1 -oP '^## \[\K[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?(?=\])' CHANGELOG.md || true)
+          if [[ -z $version ]]; then
+            echo "No version heading in CHANGELOG.md; nothing to release."
+          elif git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already tagged; nothing to release."
+          else
+            echo "Releasing v$version."
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          fi
       # Exactly the version on go.mod's go line, so builds are reproducible.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - if: steps.version.outputs.tag
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
-      - name: Check the tag
-        run: |
-          [[ $(git cat-file -t "refs/tags/$TAG") == tag ]] || { echo "$TAG is not an annotated tag"; exit 1; }
-          git merge-base --is-ancestor HEAD origin/master || { echo "$TAG is not on master"; exit 1; }
       - name: Test
+        if: steps.version.outputs.tag
         run: |
           go vet ./...
           go test ./...
-      - name: Build
-        run: .github/scripts/release-build.sh "$TAG" dist
+      # The tag exists only locally until everything below has passed: go build
+      # stamps the version from it, and a failed build publishes nothing.
+      - name: Tag and build
+        if: steps.version.outputs.tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            tag -a "$TAG" -m "$TAG"
+          .github/scripts/release-build.sh "$TAG" dist
       - name: Attest
+        if: steps.version.outputs.tag
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
             dist/sumdocket_*
             dist/SHA256SUMS
-      - name: Create the draft release
+      - name: Push the tag and publish the release
+        if: steps.version.outputs.tag
         env:
+          TAG: ${{ steps.version.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG"
           pre=()
           [[ $TAG == *-rc.* ]] && pre=(--prerelease)
-          gh release create "$TAG" --draft --verify-tag "${pre[@]}" \
+          gh release create "$TAG" --verify-tag "${pre[@]}" \
             --title "$TAG" --notes-file dist/notes.md \
             dist/sumdocket_* dist/SHA256SUMS

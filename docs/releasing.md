@@ -13,7 +13,8 @@ For each version `vX.Y.Z`, the GitHub release has:
   `README.md`;
 - `SHA256SUMS`, the SHA-256 of every archive, headed by the Go toolchain that built them;
 - a build provenance attestation for every archive and for `SHA256SUMS`;
-- the release notes: that version's section of [CHANGELOG.md](../CHANGELOG.md).
+- the release notes: that version's section of [CHANGELOG.md](../CHANGELOG.md), whose
+  heading is what triggered the release.
 
 The same version can be installed from source with
 `go install github.com/sumdocket/sumdocket/cmd/sumdocket@vX.Y.Z`.
@@ -75,31 +76,32 @@ for Windows.
 
 ## Making a release (maintainers)
 
+A release is a merge to master. Nobody pushes a tag by hand.
+
 1. **Check the gates** in [plan/release.md](plan/release.md) §6. For v0.1.0 they include
-   the public repository, the dry run, and the Rule 11a confirmation.
-2. **Update the changelog** in a pull request: rename `[Unreleased]` to
-   `[X.Y.Z] - YYYY-MM-DD`, start a new empty `[Unreleased]`, and list any event-format
-   change under **Breaking**. Merge it.
-3. **Tag the merged commit on master**, once its CI is green:
+   the dry run and the Rule 11a confirmation.
+2. **Open a pull request that adds the version heading** to `CHANGELOG.md`: rename
+   `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` (or add `[X.Y.Z-rc.N] - YYYY-MM-DD` for a
+   pre-release), start a new empty `[Unreleased]` above it, and list any event-format
+   change under **Breaking**. The heading is the decision to release: check the version
+   and the gates before merging, because the tag it creates is permanent (see below).
+3. **Merge it.** On every push to master the release workflow reads the newest version
+   heading in `CHANGELOG.md`. If that version has no tag yet, it:
+   1. runs the tests;
+   2. tags the commit `vX.Y.Z` locally and builds the six archives with the pinned
+      toolchain, checking that each binary reports `vX.Y.Z` with no uncommitted changes;
+   3. writes `SHA256SUMS` and attests the archives and `SHA256SUMS`;
+   4. only then pushes the tag and publishes the release, with that version's changelog
+      section as its notes (a pre-release for `-rc` versions).
 
-   ```sh
-   git switch master && git pull
-   git tag -a vX.Y.Z -m "vX.Y.Z"
-   git push origin vX.Y.Z
-   ```
+   If any step fails, nothing is tagged or published; fix the cause and merge again.
+   A push whose newest heading is already tagged releases nothing.
+4. **Check the published release:** six archives and `SHA256SUMS` are present; one
+   archive passes `gh attestation verify`; its binary's `sumdocket version` is right. Then
+   check that `go install github.com/sumdocket/sumdocket/cmd/sumdocket@vX.Y.Z` works.
 
-   Pushing the tag publishes the Go module, permanently (see below). Check the commit
-   before you push.
-4. **The release workflow** runs the tests, builds the six archives with the pinned
-   toolchain, checks that each binary reports `vX.Y.Z`, writes `SHA256SUMS`, attests the
-   archives, and creates a **draft** release.
-5. **Review the draft:** six archives and `SHA256SUMS` are present; one archive passes
-   `gh attestation verify`; its binary's `sumdocket version` is right; the notes match the
-   changelog.
-6. **Publish** the draft. Then check that
-   `go install github.com/sumdocket/sumdocket/cmd/sumdocket@vX.Y.Z` works.
-
-Pre-releases are tagged `vX.Y.Z-rc.N` and published as GitHub pre-releases.
+The tag ruleset lets only repository admins and the release workflow create, move or
+delete `v*` tags.
 
 ## When a release is wrong
 
