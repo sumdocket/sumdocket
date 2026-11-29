@@ -366,3 +366,22 @@ func TestEndToEndYear(t *testing.T) {
 		})
 	}
 }
+
+// The README's quick start must keep working, with the figures it shows.
+func TestReadmeQuickStart(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "journal.db")
+	if code, _, stderr := runCLI("init", db); code != 0 {
+		t.Fatalf("init: %s", stderr)
+	}
+	if code, _, stderr := runCLI("load", db, filepath.Join("..", "..", "examples", "quickstart", "events.jsonl")); code != 0 {
+		t.Fatalf("load: %s", stderr)
+	}
+	code, stdout, stderr := runCLI("ledger", "-as-of", "2025-12-31", db)
+	if code != 0 || !strings.Contains(stdout, "units 75  ACB 2310.00") || !strings.Contains(stdout, "-2310.00    75           2310.00    380.00") {
+		t.Errorf("ledger: exit %d, stderr %q, stdout:\n%s", code, stderr, stdout)
+	}
+	code, stdout, stderr = runCLI("year", "-as-of", "2025-12-31", "-taxpayer", "T1", "-year", "2025", db)
+	if code != 0 || !strings.Contains(stdout, "taxable capital gain  190.00") {
+		t.Errorf("year: exit %d, stderr %q, stdout:\n%s", code, stderr, stdout)
+	}
+}
