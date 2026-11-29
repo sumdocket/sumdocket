@@ -1,0 +1,7 @@
+{"kind":"define_taxpayer","id":"T1"}
+{"kind":"define_account","id":"A1","taxpayer":"T1","type":"taxable"}
+{"kind":"define_security","id":"XEQT","issuer":"iShares","class":"ETF units","ticker":"XEQT","currency":"CAD"}
+{"kind":"classify","security":"XEQT","classification":"capital"}
+{"kind":"buy","account":"A1","security":"XEQT","trade_date":"2025-02-03","settlement_date":"2025-02-04","quantity":"100","cost":"3000","commission":"10","currency":"CAD"}
+{"kind":"buy","account":"A1","security":"XEQT","trade_date":"2025-05-12","settlement_date":"2025-05-13","quantity":"50","cost":"1600","commission":"10","currency":"CAD"}
+{"kind":"sell","account":"A1","security":"XEQT","trade_date":"2025-10-06","settlement_date":"2025-10-07","quantity":"75","proceeds":"2700","commission":"10","currency":"CAD"}
