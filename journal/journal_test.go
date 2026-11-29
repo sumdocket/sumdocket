@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/sumdocket/sumdocket/cite"
@@ -234,7 +235,7 @@ func TestOutOfScopeKindRejected(t *testing.T) {
 	wantCode(t, "fake kind", err, cite.ErrUnsupportedEvent)
 }
 
-type fakeEvent struct{}
+type fakeEvent struct{ event.Sourced }
 
 func (fakeEvent) Kind() event.Kind { return "spin_off" }
 func (fakeEvent) Validate() error  { return nil }
@@ -283,6 +284,22 @@ func TestSameEventsSameHead(t *testing.T) {
 	first, second := setup(t), setup(t)
 	if first.Head() != second.Head() {
 		t.Error("identical journals have different heads")
+	}
+}
+
+// An event's source is part of it, so it changes the hash chain (decision
+// 0040).
+func TestSourceEntersHashChain(t *testing.T) {
+	plain, sourced := New(), New()
+	tp := event.DefineTaxpayer{ID: "T1"}
+	mustAppend(t, plain, tp)
+	mustAppend(t, sourced, event.WithSource(tp, event.Source{File: "a.csv", SHA256: strings.Repeat("ab", 32), Row: 2}))
+	if plain.Head() == sourced.Head() {
+		t.Error("source did not change the journal head")
+	}
+	_, err := New().Append(event.WithSource(tp, event.Source{File: "a.csv", SHA256: "x", Row: 2}))
+	if !cite.IsCode(err, cite.ErrInvalidEvent) {
+		t.Errorf("bad source: err = %v, want %s", err, cite.ErrInvalidEvent)
 	}
 }
 

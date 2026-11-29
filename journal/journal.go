@@ -75,7 +75,7 @@ func (j *Journal) Append(e event.Event) (event.Seq, error) {
 	if err := event.CheckKind(string(e.Kind())); err != nil {
 		return 0, err
 	}
-	if err := e.Validate(); err != nil {
+	if err := event.Check(e); err != nil {
 		return 0, err
 	}
 	refs, err := j.check(e)

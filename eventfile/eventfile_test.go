@@ -151,6 +151,14 @@ func TestStrictParsing(t *testing.T) {
 		"registered account":    {`{"kind":"define_account","id":"A1","taxpayer":"T1","type":"tfsa"}`, cite.ErrUnsupportedEvent},
 		"empty optional string": {`{"kind":"define_taxpayer","id":"T1","spouse_of":""}`, cite.ErrInvalidEvent},
 		"blank line":            {"", cite.ErrInvalidEvent},
+		"source not object":     {buy(`,"source":"Activities.xlsx"`), cite.ErrInvalidEvent},
+		"source unknown key":    {buy(`,"source":{"file":"a.csv","sha256":` + SHA + `,"row":2,"sheet":"1"}`), cite.ErrInvalidEvent},
+		"source missing row":    {buy(`,"source":{"file":"a.csv","sha256":` + SHA + `}`), cite.ErrInvalidEvent},
+		"source row zero":       {buy(`,"source":{"file":"a.csv","sha256":` + SHA + `,"row":0}`), cite.ErrInvalidEvent},
+		"source row as string":  {buy(`,"source":{"file":"a.csv","sha256":` + SHA + `,"row":"2"}`), cite.ErrInvalidEvent},
+		"source path":           {buy(`,"source":{"file":"dir/a.csv","sha256":` + SHA + `,"row":2}`), cite.ErrInvalidEvent},
+		"source short sha":      {buy(`,"source":{"file":"a.csv","sha256":"abc","row":2}`), cite.ErrInvalidEvent},
+		"source uppercase sha":  {buy(`,"source":{"file":"a.csv","sha256":"` + strings.Repeat("AB", 32) + `","row":2}`), cite.ErrInvalidEvent},
 		"invalid json":          {`{"kind":`, cite.ErrInvalidEvent},
 	}
 	for name, c := range cases {
@@ -158,6 +166,31 @@ func TestStrictParsing(t *testing.T) {
 		if !cite.IsCode(err, c.code) {
 			t.Errorf("%s: err = %v, want %s", name, err, c.code)
 		}
+	}
+}
+
+// SHA is a well-formed source digest.
+var SHA = `"` + strings.Repeat("ab", 32) + `"`
+
+// A source object round-trips canonically on any kind and is decoded into
+// the event (decision 0040).
+func TestSourceRoundTrip(t *testing.T) {
+	in := `{"kind":"define_taxpayer","id":"T1","source":{"file":"a.csv","sha256":` + SHA + `,"row":2}}` + "\n" +
+		`{"kind":"foreign_cash_receipt","account":"A1","date":"2025-03-31","currency":"USD","amount":"11.36","source":{"file":"Activities.xlsx","sha256":` + SHA + `,"row":17}}` + "\n"
+	evs, err := ReadAll(strings.NewReader(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := event.Source{File: "Activities.xlsx", SHA256: strings.Repeat("ab", 32), Row: 17}
+	if got := evs[1].Origin(); got != want {
+		t.Errorf("Origin = %+v, want %+v", got, want)
+	}
+	var out bytes.Buffer
+	if err := WriteAll(&out, evs); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != in {
+		t.Errorf("canonical write differs:\n--- in ---\n%s--- out ---\n%s", in, out.String())
 	}
 }
 
