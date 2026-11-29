@@ -49,6 +49,9 @@ var layouts = []layout{
 		dateColumn: "effective_date"},
 }
 
+// ftcNote goes with every withholding-tax row (decision 0042).
+const ftcNote = "withheld foreign tax may be claimable as a foreign tax credit on your return; Sumdocket does not compute it"
+
 // cashOnly are activity types with no ACB effect when in CAD (decision 0042
 // point 4).
 var cashOnly = map[string]bool{"MoneyMovement": true, "BonusPayment": true, "AdministrativePayment": true, "Interest": true, "Fee": true}
@@ -212,6 +215,9 @@ func (r row) dispatch(p *importer.Proposal, m *importer.Map) error {
 	case currency == event.CAD && (cashOnly[typ] || typ == "Dividend"):
 		p.Skip(r.num, activity)
 		return nil
+	case currency == event.CAD && activity == "Tax/NRT":
+		p.Skip(r.num, "Tax/NRT ("+ftcNote+")")
+		return nil
 	case typ == "MoneyMovement" && currency != "":
 		return importer.Flagf("%s in %s may be a deposit, a withdrawal or a move between your own accounts: enter it by hand (decision 0042)", activity, currency)
 	case currency != event.CAD && currencyCode.MatchString(currency) && (typ == "Dividend" || activity == "Tax/NRT"):
@@ -344,6 +350,10 @@ func (r row) foreignCash(p *importer.Proposal, m *importer.Map, number, currency
 	}
 	if dated != "" {
 		p.Note(r.num, "%s", dated)
+	}
+	if !dividend {
+		p.Note(r.num, "a payment out of the %s cash pool: the matching Dividend row is taken as the gross amount, "+
+			"before this tax (decision 0042); %s", currency, ftcNote)
 	}
 	p.Unverified(r.num, "ombg/portfolio-tracker")
 	return nil

@@ -1,6 +1,7 @@
 # 0042 — Wealthsimple activities export
 
-- Status: accepted (PR #7 owner answers, 2026-11-29)
+- Status: accepted (PR #7 owner answers, 2026-11-29); point 6 (withholding tax) added after
+  the PR #7 review, owner decision the same day
 - Plan questions: slice E Q1, Q3, Q3a
 - Kind: engine choice (format, from evidence)
 
@@ -38,13 +39,35 @@ checked against a real export (facts only).
    | `MoneyMovement`/*, `BonusPayment`/*, `AdministrativePayment`/*, `Interest`/*, `Fee`/* in CAD | skipped and counted | anonymized fixture + documented |
    | `Dividend`/* in CAD | skipped | anonymized fixture |
    | `Dividend`/* in a foreign currency | `foreign_cash_receipt` on the "received on" date if present, else the row date | documented |
-   | `Tax` / `NRT` in a foreign currency | `foreign_cash_payment` | documented |
+   | `Tax` / `NRT` in a foreign currency | `foreign_cash_payment`, with the point 6 note | documented |
+   | `Tax` / `NRT` in CAD | skipped and counted, under a code carrying the point 6 foreign-tax-credit note | documented |
    | `MoneyMovement`/* in a foreign currency | flagged (a transfer may be a deposit, a withdrawal or an own-account move, 0034) | — |
    | `CorporateAction`, `LegacyCorporateAction`, `InternalSecurityTransfer` | flagged | documented |
    | anything else | flagged | — |
 
 5. **US-listed securities in a CAD account** are CAD trades of a USD security (0043).
+6. **Withholding tax (non-resident tax, `Tax` / `NRT`).**
+   - **Gross-dividend assumption.** Wealthsimple reports a dividend and the tax withheld
+     from it as separate rows. The importer takes the `Dividend` row as the **gross**
+     amount, before tax. Evidence: ombg/portfolio-tracker's synthetic file, built against
+     a real export, has separate `Dividend` and `Tax`/`NRT` rows (slice E plan §1.3a).
+     If a real export shows the dividend row is already net, this point is re-decided.
+   - **In a foreign currency:** a `foreign_cash_payment` out of that currency's pool. The
+     tax never reached the account, so without the payment the pool would overstate the
+     currency held by the tax, distorting later currency gains and the T1135 cost
+     amount. Each such row carries a note stating the gross-dividend assumption and the
+     foreign-tax-credit note below, and keeps the "documented, not verified" note.
+   - **In CAD:** skipped and counted. It changes no ACB and no cash pool.
+   - **Foreign tax credit:** every withholding row says that the withheld foreign tax
+     may be claimable as a foreign tax credit on the return and that Sumdocket does not
+     compute it.
+   - **The payment is an ordinary foreign-currency outflow.** The engine translates it
+     at the Bank of Canada rate for its date, disposes of the currency at the pool's
+     average CAD cost, and nets any gain or loss into the year's currency summary,
+     where the $200 net exclusion applies (decisions 0029, 0033, 0034). Fixture R11-22
+     shows this.
 
 ## Authority
 
-05 rules 2, 3, 11, Part 7 F; decisions 0007, 0033, 0034, 0040, 0041, 0043.
+05 rules 2, 3, 11, Part 7 F; ITA 39(1.1), 39(2); decisions 0007, 0029, 0033, 0034, 0040, 0041,
+0043.
