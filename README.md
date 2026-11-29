@@ -33,15 +33,32 @@ have not yet been reviewed by a tax professional. Check the results before you f
 
 ## Install
 
-Requires Go 1.27 or later:
+Once the first release is out, download the archive for your system from
+[GitHub Releases](https://github.com/sumdocket/sumdocket/releases), check it against
+`SHA256SUMS` ([how to verify](docs/releasing.md#verifying-a-release)), and put
+`sumdocket` on your `PATH`. Builds are provided for Linux, macOS and Windows, on x86-64
+and ARM. No Go installation is needed.
+
+macOS binaries are not notarized yet. After extracting, clear the quarantine flag with
+`xattr -d com.apple.quarantine sumdocket`.
+
+To build from source, with Go 1.27 or later:
 
 ```sh
-go install github.com/sumdocket/sumdocket/cmd/sumdocket@latest
+git clone https://github.com/sumdocket/sumdocket
+cd sumdocket
+go build ./cmd/sumdocket
 ```
+
+After the first release, `go install github.com/sumdocket/sumdocket/cmd/sumdocket@latest`
+works too. `sumdocket version` shows which version and rule packs you have.
 
 ## Quick start
 
-The repository includes a small journal: two buys and a sale of an ETF.
+A small journal ships in this repository at
+[`examples/quickstart/events.jsonl`](examples/quickstart/events.jsonl): two buys and a
+sale of an ETF. From a clone (or with that file downloaded; use `./sumdocket` if you built
+it in the clone):
 
 ```sh
 sumdocket init journal.db
@@ -75,6 +92,7 @@ the Schedule 3 lines.
 | `sumdocket year -as-of DATE -taxpayer ID -year YYYY [-schedule3] <db>` | Year summary, or the Schedule 3 lines alone |
 | `sumdocket import -format questrade\|wealthsimple\|mapped ...` | Propose events from a broker export, for review ([guide](docs/importing.md)) |
 | `sumdocket rates fetch` | Download Bank of Canada rates; pass them with `-rates` ([guide](docs/exchange-rates.md)) |
+| `sumdocket version` | Version, commit and the tax years the binary has rules for |
 
 ## What it covers
 
@@ -111,6 +129,8 @@ exact output the engine must produce, written by hand from the rule and its sour
 `go test ./...` runs them all. If you think a fixture is wrong, please open an issue.
 
 ## Roadmap
+
+What changed in each release is in the [changelog](CHANGELOG.md).
 
 - **v0.1:** release of the rules above, after a tax specialist's review
 - **v0.2:** options, worthless shares, T5008 reconciliation, T5 slips, more brokers
