@@ -9,7 +9,7 @@ Your data stays on your machine. Every number traced. Every rule cited. Nothing 
 [![CI](https://github.com/sumdocket/sumdocket/actions/workflows/ci.yml/badge.svg)](https://github.com/sumdocket/sumdocket/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/sumdocket/sumdocket.svg)](https://pkg.go.dev/github.com/sumdocket/sumdocket)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-![Status](https://img.shields.io/badge/status-pre--release-orange)
+![Status](https://img.shields.io/badge/status-in_production-green)
 
 </div>
 
@@ -19,8 +19,11 @@ your computer: the journal is a local SQLite file, there is no account, and noth
 uploaded. The only command that uses the network is `rates fetch`, which downloads Bank
 of Canada exchange rates when you run it.
 
-**Status: pre-release.** The calculations are tested against public worked examples, but
-have not yet been reviewed by a tax professional. Check the results before you file.
+**Status: in production.** This engine powers [SumDocket](https://sumdocket.com), a hosted
+app for Canadian investors that went live on December 4, 2026. The hosted app runs this
+engine on its own servers; this repository is the engine and its offline command-line
+tool. The calculations are tested against public worked examples. Check the results
+before you file.
 
 ## Why
 
@@ -100,7 +103,8 @@ the Schedule 3 lines.
 
 ## What it covers
 
-- ACB pooled at average cost across accounts, per owner
+- ACB pooled at average cost across taxable accounts, per owner (registered accounts are
+  not tracked)
 - Superficial losses, including a spouse's purchases and registered-plan repurchases
 - Return of capital, reinvested distributions, DRIPs, splits and cash in lieu
 - Foreign currency at Bank of Canada rates, foreign cash as property, and the T1135 flag
