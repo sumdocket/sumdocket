@@ -12,7 +12,12 @@ release workflow tags, builds and publishes it. Details and verification:
 
 ## [Unreleased]
 
-The first release, planned as v0.1.0.
+## [0.1.0] - 2026-12-05
+
+The first release. It has the same rules as v0.1.0-rc.2. By the owner's decision it is
+released before a tax specialist has confirmed Rule 11a, the CAD amount of
+broker-integrated currency conversions (decision 0043); if that confirmation changes
+the rule, the fix follows as a patch release.
 
 ### Added
 

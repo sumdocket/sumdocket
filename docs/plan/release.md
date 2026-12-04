@@ -102,6 +102,8 @@ one mechanically.
 6. **`v0.1.0`**, only when all of these hold:
    - the dry run passed;
    - a tax specialist has confirmed Rule 11a (decision 0043);
+     **waived by the owner on 2026-12-05**: v0.1.0 was released with Rule 11a still
+     marked pending, and any correction follows as a patch release;
    - the README refresh is merged;
    - `CHANGELOG.md` has the v0.1.0 section.
 
