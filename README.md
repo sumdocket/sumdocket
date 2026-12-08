@@ -19,11 +19,8 @@ your computer: the journal is a local SQLite file, there is no account, and noth
 uploaded. The only command that uses the network is `rates fetch`, which downloads Bank
 of Canada exchange rates when you run it.
 
-**Status: in production.** This engine powers [SumDocket](https://sumdocket.com), a hosted
-app for Canadian investors that went live on December 4, 2026. The hosted app runs this
-engine on its own servers; this repository is the engine and its offline command-line
-tool. The calculations are tested against public worked examples. Check the results
-before you file.
+The calculations are tested against public worked examples. Check the results before
+you file.
 
 ## Why
 
