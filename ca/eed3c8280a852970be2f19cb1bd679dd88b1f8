@@ -1,0 +1,35 @@
+cmd/sumdocket/version_test.go
+  s_4584e44f170e1b::t_4b5712572ee2a5 18
+engine/engine_test.go
+  s_4584e44f170e1b::t_ce9730074dc763 134
+engine/summary_test.go
+  s_4584e44f170e1b::t_00c96edb3f6f7a 27
+rulepack/rulepack.go
+  s_4584e44f170e1b::t_222f92664570ce 9,11,24,117
+rulepack/rulepack_test.go
+  s_4584e44f170e1b::t_393758a1fabb3e 4,21,23-24,57
+testdata/harness/error/events.jsonl
+  s_4584e44f170e1b::t_616ff95e1b1555 4
+testdata/harness/error/fixture.md
+  s_4584e44f170e1b::t_03e0b8c56f83a4 3
+testdata/harness/wrong-error/events.jsonl
+  s_4584e44f170e1b::t_1d273c9b45f6c2 4
+testdata/harness/wrong-error/fixture.md
+  s_4584e44f170e1b::t_56e2b92ded2ae2 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "caeed3c8280a852970be2f19cb1bd679dd88b1f8",
+  "prompts": {},
+  "sessions": {
+    "s_4584e44f170e1b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a26-38f5-7300-b135-5338b8d4cb84",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "naufal-nazar <naufalnazar0610@gmail.com>"
+    }
+  }
+}
