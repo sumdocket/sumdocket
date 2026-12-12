@@ -20,7 +20,7 @@ func d(t *testing.T, s string) date.Date {
 func TestShippedYears(t *testing.T) {
 	// Historical replay includes every year in the reviewed range.
 	ps := Packs()
-	if !slices.Equal(years(ps), []int{2020, 2021, 2022, 2023, 2024, 2025, 2026}) {
+	if !slices.Equal(years(ps), []int{2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027}) {
 		t.Fatalf("unexpected shipped years %v", years(ps))
 	}
 }
@@ -54,7 +54,7 @@ func TestSelectionAtYearBoundaries(t *testing.T) {
 
 // No fallback to the nearest year (decision 0013).
 func TestNoPackIsAnError(t *testing.T) {
-	for _, in := range []string{"2019-12-31", "2027-01-01", "2018-06-01"} {
+	for _, in := range []string{"2019-12-31", "2028-01-01", "2018-06-01"} {
 		if _, err := Select(d(t, in)); !cite.IsCode(err, cite.ErrPackNotFound) {
 			t.Errorf("Select(%s) err = %v, want %s", in, err, cite.ErrPackNotFound)
 		}

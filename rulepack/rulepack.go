@@ -21,7 +21,7 @@ import (
 )
 
 // shippedYears lists the tax years with a pack (decision 0013).
-var shippedYears = []int{2020, 2021, 2022, 2023, 2024, 2025, 2026}
+var shippedYears = []int{2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027}
 
 // Key identifies a pack: its tax year and the inclusive date range it
 // applies to.
@@ -42,6 +42,8 @@ type Rule struct {
 type Pack struct {
 	Key   Key
 	Rules []Rule
+	// Preview keeps unverified tax years provisional even after year end.
+	Preview bool
 	// SuperficialLossWindowDays is the number of days before and after a
 	// disposition in the superficial-loss window, inclusive (ITA 54
 	// "superficial loss").
@@ -77,6 +79,8 @@ type Schedule3Lines struct {
 	T3CapitalGains  string // capital gains (or losses) from T3 slips, box 21 (decision 0045)
 }
 
+// The 2027 preview uses the same parameters for local rollover testing only.
+// It has no verified Schedule 3 lines.
 // pack builds the pack for year. It returns a new value on every call, so
 // callers cannot change each other's packs.
 func pack(year int) Pack {
@@ -84,7 +88,8 @@ func pack(year int) Pack {
 	from, _ := date.Parse(fmt.Sprintf("%d-01-01", year))
 	to, _ := date.Parse(fmt.Sprintf("%d-12-31", year))
 	p := Pack{
-		Key: Key{TaxYear: year, EffectiveFrom: from, EffectiveTo: to},
+		Preview: year == 2027,
+		Key:     Key{TaxYear: year, EffectiveFrom: from, EffectiveTo: to},
 		Rules: []Rule{
 			{1, "Classification precedes ACB", []cite.Code{cite.ClassCapital, cite.ClassBusinessExcluded}},
 			{2, "ACB and gain/loss calculation", []cite.Code{cite.ACBAcquisitionCost, cite.GainDisposition, cite.ACBOpeningAttested}},

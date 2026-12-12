@@ -67,6 +67,9 @@ func packsLine() string {
 	var years []string
 	for _, p := range rulepack.Packs() {
 		status := "Schedule 3 lines not yet verified"
+		if p.Preview {
+			status = "preview, " + status
+		}
 		if p.Schedule3 != nil {
 			status = "Schedule 3 lines verified"
 		}
