@@ -12,6 +12,14 @@ release workflow tags, builds and publishes it. Details and verification:
 
 ## [Unreleased]
 
+### Added
+
+- Historical replay for trades from 2020 through 2024, including purchases
+  that contribute to later years' adjusted cost bases.
+- A 2027 preview pack for testing the year boundary and January repurchases.
+  It uses the existing shared parameters pending review. Annual summaries
+  remain provisional after year end. Only 2025 has verified Schedule 3 lines.
+
 ## [0.1.0] - 2026-12-05
 
 The first release. It has the same rules as v0.1.0-rc.2. By the owner's decision it is
