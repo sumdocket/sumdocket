@@ -1,0 +1,27 @@
+cmd/sumdocket/version.go
+  s_4584e44f170e1b::t_6b75bd802ae058 70-72
+cmd/sumdocket/version_test.go
+  s_4584e44f170e1b::t_f29b51f1d6b2cd 18
+engine/summary.go
+  s_4584e44f170e1b::t_f8525adf22d4d6 46
+rulepack/rulepack.go
+  s_4584e44f170e1b::t_128488689a7d3c 24,45-46,82-83,91-92
+rulepack/rulepack_test.go
+  s_4584e44f170e1b::t_6dc284701a86da 23,57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "819fefe66c2719256747ea76df010f27c0397359",
+  "prompts": {},
+  "sessions": {
+    "s_4584e44f170e1b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a26-38f5-7300-b135-5338b8d4cb84",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "naufal-nazar <naufalnazar0610@gmail.com>"
+    }
+  }
+}
