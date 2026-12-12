@@ -131,7 +131,7 @@ func TestPackSelectedPerEvent(t *testing.T) {
 }
 
 func TestNoPackStopsWithNoResult(t *testing.T) {
-	res, err := Compute(load(t, defs+trade("buy", "2024-06-01", "1", "1")), dt(t, "2025-12-31"), nil)
+	res, err := Compute(load(t, defs+trade("buy", "2019-06-03", "1", "1")), dt(t, "2025-12-31"), nil)
 	if !cite.IsCode(err, cite.ErrPackNotFound) || res != nil {
 		t.Errorf("res = %v, err = %v; want nil, %s", res, err, cite.ErrPackNotFound)
 	}

@@ -1,6 +1,7 @@
 package rulepack
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/sumdocket/sumdocket/cite"
@@ -17,10 +18,10 @@ func d(t *testing.T, s string) date.Date {
 }
 
 func TestShippedYears(t *testing.T) {
-	// Decision 0013: 2025 and 2026.
+	// Historical replay includes every year in the reviewed range.
 	ps := Packs()
-	if len(ps) != 2 || ps[0].Key.TaxYear != 2025 || ps[1].Key.TaxYear != 2026 {
-		t.Fatalf("Packs() years = %v, want [2025 2026]", years(ps))
+	if !slices.Equal(years(ps), []int{2020, 2021, 2022, 2023, 2024, 2025, 2026}) {
+		t.Fatalf("unexpected shipped years %v", years(ps))
 	}
 }
 
@@ -53,7 +54,7 @@ func TestSelectionAtYearBoundaries(t *testing.T) {
 
 // No fallback to the nearest year (decision 0013).
 func TestNoPackIsAnError(t *testing.T) {
-	for _, in := range []string{"2024-12-31", "2027-01-01", "2020-06-01"} {
+	for _, in := range []string{"2019-12-31", "2027-01-01", "2018-06-01"} {
 		if _, err := Select(d(t, in)); !cite.IsCode(err, cite.ErrPackNotFound) {
 			t.Errorf("Select(%s) err = %v, want %s", in, err, cite.ErrPackNotFound)
 		}

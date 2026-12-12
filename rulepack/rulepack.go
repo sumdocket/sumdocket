@@ -6,9 +6,9 @@
 // by an event's trade date (decision 0007) and never falls back to the
 // nearest year (decision 0013).
 //
-// 2025 and 2026 packs implement the rules of 05 listed in pack(). Their
+// 2020 through 2026 packs implement the rules of 05 listed in pack(). Their
 // core mechanics were unchanged across the 2020-2025 statute snapshots
-// inspected in 05 Part 8, so both years are built by the same function.
+// inspected in 05 Part 8, so these years are built by the same function.
 package rulepack
 
 import (
@@ -21,7 +21,7 @@ import (
 )
 
 // shippedYears lists the tax years with a pack (decision 0013).
-var shippedYears = []int{2025, 2026}
+var shippedYears = []int{2020, 2021, 2022, 2023, 2024, 2025, 2026}
 
 // Key identifies a pack: its tax year and the inclusive date range it
 // applies to.
@@ -114,7 +114,7 @@ func pack(year int) Pack {
 			{20, "Disposition reporting and records", []cite.Code{cite.ReportDispositions, cite.ReportT3Gains}},
 		},
 		SuperficialLossWindowDays: 30,
-		InclusionRate:             oneHalf,         // 2025 and 2026 alike (05 rule 12)
+		InclusionRate:             oneHalf,         // 2020 through 2026 (05 rule 12)
 		CurrencyExclusion:         twoHundred,      // unchanged 2020-2026 (05 rule 11)
 		T1135Threshold:            hundredThousand, // stable 2020-2026 (05 rule 13)
 		T1135PartBThreshold:       quarterMillion,
