@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_4584e44f170e1b::t_c787d673ca7d81 15-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "249b3fa55a89b6edd80d5d79a6a4ba802aaaa761",
+  "prompts": {},
+  "sessions": {
+    "s_4584e44f170e1b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a26-38f5-7300-b135-5338b8d4cb84",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "naufal-nazar <naufalnazar0610@gmail.com>"
+    }
+  }
+}
