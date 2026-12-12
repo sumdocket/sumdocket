@@ -12,6 +12,8 @@ release workflow tags, builds and publishes it. Details and verification:
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
 ### Added
 
 - Historical replay for trades from 2020 through 2024, including purchases
