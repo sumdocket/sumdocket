@@ -6,9 +6,9 @@
 // by an event's trade date (decision 0007) and never falls back to the
 // nearest year (decision 0013).
 //
-// 2025 and 2026 packs implement the rules of 05 listed in pack(). Their
+// 2020 through 2026 packs implement the rules of 05 listed in pack(). Their
 // core mechanics were unchanged across the 2020-2025 statute snapshots
-// inspected in 05 Part 8, so both years are built by the same function.
+// inspected in 05 Part 8, so these years are built by the same function.
 package rulepack
 
 import (
@@ -21,7 +21,7 @@ import (
 )
 
 // shippedYears lists the tax years with a pack (decision 0013).
-var shippedYears = []int{2025, 2026}
+var shippedYears = []int{2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027}
 
 // Key identifies a pack: its tax year and the inclusive date range it
 // applies to.
@@ -42,6 +42,8 @@ type Rule struct {
 type Pack struct {
 	Key   Key
 	Rules []Rule
+	// Preview keeps unverified tax years provisional even after year end.
+	Preview bool
 	// SuperficialLossWindowDays is the number of days before and after a
 	// disposition in the superficial-loss window, inclusive (ITA 54
 	// "superficial loss").
@@ -77,6 +79,8 @@ type Schedule3Lines struct {
 	T3CapitalGains  string // capital gains (or losses) from T3 slips, box 21 (decision 0045)
 }
 
+// The 2027 preview uses the same parameters for local rollover testing only.
+// It has no verified Schedule 3 lines.
 // pack builds the pack for year. It returns a new value on every call, so
 // callers cannot change each other's packs.
 func pack(year int) Pack {
@@ -84,7 +88,8 @@ func pack(year int) Pack {
 	from, _ := date.Parse(fmt.Sprintf("%d-01-01", year))
 	to, _ := date.Parse(fmt.Sprintf("%d-12-31", year))
 	p := Pack{
-		Key: Key{TaxYear: year, EffectiveFrom: from, EffectiveTo: to},
+		Preview: year == 2027,
+		Key:     Key{TaxYear: year, EffectiveFrom: from, EffectiveTo: to},
 		Rules: []Rule{
 			{1, "Classification precedes ACB", []cite.Code{cite.ClassCapital, cite.ClassBusinessExcluded}},
 			{2, "ACB and gain/loss calculation", []cite.Code{cite.ACBAcquisitionCost, cite.GainDisposition, cite.ACBOpeningAttested}},
@@ -114,7 +119,7 @@ func pack(year int) Pack {
 			{20, "Disposition reporting and records", []cite.Code{cite.ReportDispositions, cite.ReportT3Gains}},
 		},
 		SuperficialLossWindowDays: 30,
-		InclusionRate:             oneHalf,         // 2025 and 2026 alike (05 rule 12)
+		InclusionRate:             oneHalf,         // 2020 through 2026 (05 rule 12)
 		CurrencyExclusion:         twoHundred,      // unchanged 2020-2026 (05 rule 11)
 		T1135Threshold:            hundredThousand, // stable 2020-2026 (05 rule 13)
 		T1135PartBThreshold:       quarterMillion,

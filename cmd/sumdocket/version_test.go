@@ -15,7 +15,7 @@ func info(version string, settings ...string) *debug.BuildInfo {
 	return bi
 }
 
-const packs = "rule packs:  2025 (Schedule 3 lines verified), 2026 (Schedule 3 lines not yet verified)\n"
+const packs = "rule packs:  2020 (Schedule 3 lines not yet verified), 2021 (Schedule 3 lines not yet verified), 2022 (Schedule 3 lines not yet verified), 2023 (Schedule 3 lines not yet verified), 2024 (Schedule 3 lines not yet verified), 2025 (Schedule 3 lines verified), 2026 (Schedule 3 lines not yet verified), 2027 (preview, Schedule 3 lines not yet verified)\n"
 
 func TestVersionText(t *testing.T) {
 	cases := map[string]struct {

@@ -24,7 +24,7 @@ func TestSummaryRefusesUnknownTaxpayerAndYear(t *testing.T) {
 	if _, err := Summarize(entries, dt(t, "2025-12-31"), nil, "T9", 2025); !cite.IsCode(err, cite.ErrBadReference) {
 		t.Errorf("unknown taxpayer: err = %v", err)
 	}
-	if _, err := Summarize(entries, dt(t, "2025-12-31"), nil, "T1", 2024); !cite.IsCode(err, cite.ErrPackNotFound) {
+	if _, err := Summarize(entries, dt(t, "2025-12-31"), nil, "T1", 2019); !cite.IsCode(err, cite.ErrPackNotFound) {
 		t.Errorf("year without a pack: err = %v", err)
 	}
 }

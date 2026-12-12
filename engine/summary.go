@@ -43,7 +43,7 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 
 	sum := &ledger.YearSummary{
 		Taxpayer: tp, Year: year, AsOf: asOf, InclusionRate: pack.InclusionRate,
-		Provisional:             asOf.Before(yearEnd),
+		Provisional:             pack.Preview || asOf.Before(yearEnd),
 		Dispositions:            dispositions(res, tp, year),
 		EarlierNetCapitalLosses: []ledger.LossBalance{},
 	}

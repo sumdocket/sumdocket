@@ -45,5 +45,10 @@ cases are recorded in the decisions:
   shares is refused: substituted property is not traced (decision 0047).
 - Broker-integrated currency conversion (CAD paid for a foreign security) uses the actual
   CAD amount, pending a tax specialist's confirmation (decision 0043).
-- The 2026 Schedule 3 line mapping waits for CRA's 2026 guide; until then `-schedule3`
-  refuses for 2026 (decision 0023).
+- Trades dated from 2020 through 2026 use the shared rules. Trade dates outside
+  the installed packs still fail with `E.PACK.NOT_FOUND` (decision 0013).
+- The 2027 preview uses the same parameters to exercise year-end replay.
+  Year summaries stay provisional even after 2027 ends. Verify the rules and
+  effective dates before using these results for filing.
+- Only 2025 has verified Schedule 3 lines. Other years have no line mapping
+  and `-schedule3` refuses the export (decision 0023).
