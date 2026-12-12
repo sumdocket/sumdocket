@@ -1,0 +1,19 @@
+engine/multiyear_test.go
+  s_4584e44f170e1b::t_5730db2fb9cac2 1-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "eaa21f287113c77e5423b196a8afce8bcb7af678",
+  "prompts": {},
+  "sessions": {
+    "s_4584e44f170e1b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a26-38f5-7300-b135-5338b8d4cb84",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "naufal-nazar <naufalnazar0610@gmail.com>"
+    }
+  }
+}
