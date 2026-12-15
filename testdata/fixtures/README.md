@@ -39,7 +39,7 @@ decimal is written as a fraction, e.g. `"100/3"`. Nothing in this file is rounde
 - `pools`: one per taxpayer and security (ITA 47(1) pooling; there are no lots). `units`
   and `acb` are the pool's totals at the as-of date.
 - `rows`: one per event in processing order: trade date, then journal sequence
-  (decision 0007).
+  (decision 0007), with arrivals of foreign cash first on their date (decision 0050).
   - `units_in` / `units_out`: units added or removed.
   - `acb_delta`: the change to the pool's ACB.
   - `units_after` / `acb_after`: the running totals.
