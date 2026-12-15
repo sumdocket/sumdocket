@@ -12,6 +12,8 @@ release workflow tags, builds and publishes it. Details and verification:
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
 ### Changed
 
 - On one date, foreign cash that comes in (a conversion from CAD, a receipt, an
