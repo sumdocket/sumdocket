@@ -5,7 +5,8 @@
 // Pipeline: sort entries by sequence; build the definition context
 // (taxpayers, accounts, securities, classifications, declarations) from the
 // undated events; take the dated events (buy, sell, ticker change) known at
-// the as-of date, order them by trade date then sequence (decision 0007);
+// the as-of date, order them by trade date then sequence (decision 0007),
+// arrivals of foreign cash first on their date (decision 0050);
 // select each event's rule pack by trade date (decision 0013); apply the
 // rules. Any error aborts with no partial result. The engine never reads the
 // clock.
@@ -221,9 +222,16 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 			s.items = append(s.items, it)
 		}
 	}
-	// Trade date, then journal sequence (decision 0007). The sort is stable
-	// and items are already in sequence order.
-	slices.SortStableFunc(s.items, func(a, b item) int { return a.date.Compare(b.date) })
+	// Trade date, then journal sequence (decision 0007), except that on one
+	// date an arrival of foreign cash comes before everything else
+	// (decision 0050). The sort is stable and items are already in sequence
+	// order, so each group keeps journal order.
+	slices.SortStableFunc(s.items, func(a, b item) int {
+		if c := a.date.Compare(b.date); c != 0 {
+			return c
+		}
+		return cmp.Compare(sameDayGroup(a.entry.Event), sameDayGroup(b.entry.Event))
+	})
 	for i := range s.items {
 		s.items[i].pos = i
 	}
@@ -231,6 +239,21 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// sameDayGroup orders events within one date (decision 0050): 0 for an
+// event that brings foreign cash in and spends none (a conversion from CAD,
+// a receipt, an opening balance), 1 for everything else.
+func sameDayGroup(e event.Event) int {
+	switch ev := e.(type) {
+	case event.FXConversion:
+		if ev.FromCurrency == event.CAD {
+			return 0
+		}
+	case event.ForeignCashReceipt, event.OpeningForeignCash:
+		return 0
+	}
+	return 1
 }
 
 func isOpening(e event.Event) bool {

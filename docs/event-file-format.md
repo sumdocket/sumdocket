@@ -88,6 +88,10 @@ Notes:
 - Every amount in an event is in that event's one `currency`, commission included, so a
   CAD commission on a USD trade cannot be written; it is refused until an importer shows
   the case (decision 0034).
+- Events on the same date run in journal order (decision 0007), except that
+  `fx_conversion` from CAD, `foreign_cash_receipt` and `opening_foreign_cash` run before
+  the date's other events (decision 0050), so a conversion entered after the purchase it
+  paid for still counts first.
 - Foreign currency is property with its own cost (05 rule 11). `fx_conversion`,
   `foreign_cash_receipt`, `foreign_cash_payment` and `opening_foreign_cash` acquire or
   dispose of it. `foreign_cash_transfer` moves it between one taxpayer's own accounts

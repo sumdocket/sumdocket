@@ -12,6 +12,14 @@ release workflow tags, builds and publishes it. Details and verification:
 
 ## [Unreleased]
 
+### Changed
+
+- On one date, foreign cash that comes in (a conversion from CAD, a receipt, an
+  opening balance) now counts before the day's other events, so a purchase paid
+  for by a same-day conversion is no longer refused when the conversion was entered
+  after it (decision 0050, amending 0007). Days with no foreign cash arriving are
+  ordered exactly as before.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added
