@@ -168,9 +168,13 @@ exact output the engine must produce, written by hand from the rule and its sour
 
 What changed in each release is in the [changelog](CHANGELOG.md).
 
-- **v0.1:** the rules above (released)
-- **v0.2:** options, worthless shares, T5008 reconciliation, T5 slips, more brokers
-- **v0.3:** gifts, death and emigration, reserves, registered-account superficial-loss flows
+- **v0.1** (released December 5, 2026): the rules above
+- **v0.2** (released December 13, 2026): historical replay for trades from 2020 through
+  2024, and a 2027 preview pack for the year boundary
+- **v0.3** (released December 15, 2026): foreign cash arriving on a date counts before
+  that day's other events
+- **Planned:** options, worthless shares, T5008 reconciliation, T5 slips, more brokers;
+  gifts, death and emigration, reserves, registered-account superficial-loss flows
 
 ## Contributing
 
