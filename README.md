@@ -10,20 +10,52 @@ Your data stays on your machine. Every number traced. Every rule cited. Nothing 
 [![Go Reference](https://pkg.go.dev/badge/github.com/sumdocket/sumdocket.svg)](https://pkg.go.dev/github.com/sumdocket/sumdocket)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 ![Status](https://img.shields.io/badge/status-in_production-green)
+[![Use it online at sumdocket.com](https://img.shields.io/badge/use_it_online-sumdocket.com-0c2d3a)](https://sumdocket.com)
+
+### Prefer a website to a command line? [Use SumDocket online →](https://sumdocket.com)
+
+The same engine, in your browser, in English or French. Nothing to install.
 
 </div>
 
 Sumdocket computes adjusted cost base (ACB), capital gains and losses, and the Schedule 3
-figures for Canadian investors, from a journal of your transactions. It runs entirely on
-your computer: the journal is a local SQLite file, there is no account, and nothing is
-uploaded. The only command that uses the network is `rates fetch`, which downloads Bank
-of Canada exchange rates when you run it.
+figures for Canadian investors, from a journal of your transactions. This repository is
+the engine and its offline command-line tool, which runs entirely on your computer: the
+journal is a local SQLite file, there is no account, and nothing is uploaded. The only
+command that uses the network is `rates fetch`, which downloads Bank of Canada exchange
+rates when you run it.
 
-**Status: in production.** This engine powers [SumDocket](https://sumdocket.com), a hosted
-app for Canadian investors that went live on December 4, 2026. The hosted app runs this
-engine on its own servers; this repository is the engine and its offline command-line
-tool. The calculations are tested against public worked examples. Check the results
-before you file.
+**Status: in production.** The calculations are tested against public worked examples.
+Check the results before you file.
+
+## SumDocket, the hosted app
+
+[![SumDocket in the browser: an XEQT holding with a sale opened to its working, sample data](docs/assets/sumdocket-app.jpg)](https://sumdocket.com)
+
+[**SumDocket**](https://sumdocket.com) is this engine as a website for Canadian investors,
+live since December 4, 2026. It runs the same rules, with nothing to install:
+
+- **Import your broker's file:** Questrade activity (.xlsx), Wealthsimple activities
+  (.csv or .xlsx), or another broker's .csv whose columns you choose.
+- **See why every number is what it is:** each figure opens to its working and the rule
+  behind it.
+- **Answer only what the engine needs:** it asks when a fact only you know is missing,
+  instead of guessing.
+- **Get your Schedule 3 figures,** ready to copy or download, in English or French.
+- **Keep control of your records:** it keeps the trades read from your file, not the
+  file itself. Export or delete everything at any time. No ads, and your records are
+  never sold or used to train models.
+
+**[Start free at sumdocket.com →](https://sumdocket.com)**
+
+| | [sumdocket.com](https://sumdocket.com) | This repository |
+|---|---|---|
+| How you use it | In your browser | On the command line |
+| Setup | Sign up | Download a binary or build with Go |
+| Where your records live | In your SumDocket account, on its servers | A SQLite file on your computer |
+| Broker files | Questrade, Wealthsimple, any broker's CSV | The same importers, through `sumdocket import` |
+| Language | English and French | English |
+| Best for | Getting your figures without setup | Offline use, scripting, and checking the rules |
 
 ## Why
 
