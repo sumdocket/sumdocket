@@ -12,6 +12,13 @@ release workflow tags, builds and publishes it. Details and verification:
 
 ## [Unreleased]
 
+### Changed
+
+- The README now points to SumDocket, the hosted app at
+  [sumdocket.com](https://sumdocket.com) that runs this engine: a link at the top, a
+  section with a screenshot and what the app does, and a table for choosing between it
+  and the command-line tool. The roadmap lists what each release contained.
+
 ## [0.3.0] - 2026-12-15
 
 ### Changed
