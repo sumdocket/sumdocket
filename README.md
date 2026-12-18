@@ -1,66 +1,35 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="sumdocket: ACB and capital gains, offline-first, exact arithmetic. Every number traced to the Income Tax Act." width="100%">
+<img src="docs/assets/banner.svg" alt="SumDocket: adjusted cost base and capital gains for Canadian taxable accounts" width="100%">
 
-**Offline-first ACB and capital-gains engine for Canadian taxable accounts.**
+**Sold an ETF? See exactly how your capital gain was calculated.**
 
-Your data stays on your machine. Every number traced. Every rule cited. Nothing guessed.
+[Try the worked example](#quick-start) · [Download the CLI](https://github.com/sumdocket/sumdocket/releases) · [Go package](https://pkg.go.dev/github.com/sumdocket/sumdocket)
 
 [![CI](https://github.com/sumdocket/sumdocket/actions/workflows/ci.yml/badge.svg)](https://github.com/sumdocket/sumdocket/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/sumdocket/sumdocket.svg)](https://pkg.go.dev/github.com/sumdocket/sumdocket)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-![Status](https://img.shields.io/badge/status-in_production-green)
-[![Use it online at sumdocket.com](https://img.shields.io/badge/use_it_online-sumdocket.com-0c2d3a)](https://sumdocket.com)
-
-### Prefer a website to a command line? [Use SumDocket online →](https://sumdocket.com)
-
-The same engine, in your browser, in English or French. Nothing to install.
 
 </div>
 
-Sumdocket computes adjusted cost base (ACB), capital gains and losses, and the Schedule 3
-figures for Canadian investors, from a journal of your transactions. This repository is
-the engine and its offline command-line tool, which runs entirely on your computer: the
-journal is a local SQLite file, there is no account, and nothing is uploaded. The only
-command that uses the network is `rates fetch`, which downloads Bank of Canada exchange
-rates when you run it.
+SumDocket tracks adjusted cost base (ACB) and calculates capital gains and losses for
+Canadian taxable investment accounts. This repository contains the **open-source
+calculation engine** and its **offline command-line tool**. It uses exact arithmetic,
+shows the tax rule behind each calculation, and stops rather than guessing when a
+required fact is missing.
 
-**Status: in production.** The calculations are tested against public worked examples.
-Check the results before you file.
+In the [worked example below](#quick-start), two XEQT purchases put 150 units in the
+cost pool. When you sell 75, the result is **CAD $380 in capital gains**: $2,700 in
+proceeds, less $2,310 in allocated cost and $10 in selling commission. The ledger
+shows how it got there.
 
-## SumDocket, the hosted app
-
-[![SumDocket in the browser: an XEQT holding with a sale opened to its working, sample data](docs/assets/sumdocket-app.jpg)](https://sumdocket.com)
-
-[**SumDocket**](https://sumdocket.com) is this engine as a website for Canadian investors,
-live since December 4, 2026. It runs the same rules, with nothing to install:
-
-- **Import your broker's file:** Questrade activity (.xlsx), Wealthsimple activities
-  (.csv or .xlsx), or another broker's .csv whose columns you choose.
-- **See why every number is what it is:** each figure opens to its working and the rule
-  behind it.
-- **Answer only what the engine needs:** it asks when a fact only you know is missing,
-  instead of guessing.
-- **Get your Schedule 3 figures,** ready to copy or download, in English or French.
-- **Keep control of your records:** it keeps the trades read from your file, not the
-  file itself. Export or delete everything at any time. No ads, and your records are
-  never sold or used to train models.
-
-**[Start free at sumdocket.com →](https://sumdocket.com)**
-
-| | [sumdocket.com](https://sumdocket.com) | This repository |
-|---|---|---|
-| How you use it | In your browser | On the command line |
-| Setup | Sign up | Download a binary or build with Go |
-| Where your records live | In your SumDocket account, on its servers | A SQLite file on your computer |
-| Broker files | Questrade, Wealthsimple, any broker's CSV | The same importers, through `sumdocket import` |
-| Language | English and French | English |
-| Best for | Getting your figures without setup | Offline use, scripting, and checking the rules |
+The CLI keeps your journal in a local SQLite file. No account is required and nothing
+is uploaded. The optional `sumdocket rates fetch` command downloads Bank of Canada
+exchange rates.
 
 ## Why
 
-- **Broker gain reports are often wrong.** They see one account, miss return of capital
-  and reinvested distributions, and the T5008 cost box is not authoritative.
+- **Broker gain reports can miss adjustments.** A report may only see one account or
+  omit return of capital and reinvested distributions. The T5008 cost box is not authoritative.
 - **US-listed securities** need each amount converted at the Bank of Canada rate for its
   own date.
 - **Superficial losses** (selling at a loss and rebuying within 30 days, including by a
@@ -116,6 +85,13 @@ T1  XEQT (XEQT)  units 75  ACB 2310.00
 Below the table, each reason code is expanded into the Income Tax Act section or CRA
 guidance it implements. The year summary gives the totals, the taxable capital gain and
 the Schedule 3 lines.
+
+## The engine in use
+
+The [SumDocket web app](https://sumdocket.com) uses this engine. The hosted app itself
+is not part of this repository.
+
+![SumDocket web app showing the calculation behind a fictional XEQT sale](docs/assets/sumdocket-app.jpg)
 
 ## Commands
 
