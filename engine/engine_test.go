@@ -35,7 +35,7 @@ func trade(kind, tradeDate, qty, amount string) string {
 
 // load appends the JSON Lines events to a new journal and returns its
 // active entries.
-func load(t *testing.T, jsonl string) []journal.Entry {
+func load(t testing.TB, jsonl string) []journal.Entry {
 	t.Helper()
 	evs, err := eventfile.ReadAll(strings.NewReader(jsonl))
 	if err != nil {
@@ -50,7 +50,7 @@ func load(t *testing.T, jsonl string) []journal.Entry {
 	return j.Active()
 }
 
-func dt(t *testing.T, s string) date.Date {
+func dt(t testing.TB, s string) date.Date {
 	t.Helper()
 	d, err := date.Parse(s)
 	if err != nil {

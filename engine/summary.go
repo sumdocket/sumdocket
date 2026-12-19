@@ -25,18 +25,80 @@ import (
 // Summarize returns tp's summary for tax year as of asOf. It is provisional
 // if the year is not over at asOf or any of its rows is provisional.
 func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp event.TaxpayerID, year int) (*ledger.YearSummary, error) {
-	yearEnd, err := date.Parse(fmt.Sprintf("%04d-12-31", year))
-	if err != nil {
-		return nil, cite.ErrInvalidEvent.Newf("year %d: %v", year, err)
-	}
-	pack, err := rulepack.Select(yearEnd)
+	yearEnd, pack, err := yearRules(year)
 	if err != nil {
 		return nil, err
 	}
+	e, err := Evaluate(entries, asOf, rates)
+	if err != nil {
+		return nil, err
+	}
+	return e.summarize(tp, year, yearEnd, pack)
+}
+
+// Evaluation is the result of applying the journal as of one date, suitable
+// for obtaining multiple year summaries without running the ledger again.
+// Keep the original inputs unchanged while using the evaluation; release it
+// when its remaining summaries are no longer needed.
+type Evaluation struct {
+	state  *state
+	result *ledger.Result
+	asOf   date.Date
+}
+
+// Evaluate applies entries and rates as Compute does. As with Compute,
+// entries are normally journal.Journal.Active, their input order does not
+// matter, and rates may be nil for a journal with only CAD amounts.
+func Evaluate(entries []journal.Entry, asOf date.Date, rates *fx.Table) (*Evaluation, error) {
 	s, res, err := compute(entries, asOf, rates)
 	if err != nil {
 		return nil, err
 	}
+	return &Evaluation{state: s, result: res, asOf: asOf}, nil
+}
+
+// DispositionYears returns tp's sorted calendar years with a disposition
+// in the capital ledger. Currency dispositions alone do not add a year.
+func (e *Evaluation) DispositionYears(tp event.TaxpayerID) []int {
+	seen := make(map[int]bool)
+	var years []int
+	for _, p := range e.result.Pools {
+		if p.Taxpayer != tp {
+			continue
+		}
+		for _, r := range p.Rows {
+			if year := r.Date.Year(); r.Disposition != nil && !seen[year] {
+				seen[year] = true
+				years = append(years, year)
+			}
+		}
+	}
+	slices.Sort(years)
+	return years
+}
+
+// Summary returns the same year-summary fields as Summarize for the
+// evaluation's inputs and as-of date.
+func (e *Evaluation) Summary(tp event.TaxpayerID, year int) (*ledger.YearSummary, error) {
+	yearEnd, pack, err := yearRules(year)
+	if err != nil {
+		return nil, err
+	}
+	return e.summarize(tp, year, yearEnd, pack)
+}
+
+// yearRules validates the requested tax year before a standalone evaluation.
+func yearRules(year int) (date.Date, rulepack.Pack, error) {
+	yearEnd, err := date.Parse(fmt.Sprintf("%04d-12-31", year))
+	if err != nil {
+		return date.Date{}, rulepack.Pack{}, cite.ErrInvalidEvent.Newf("year %d: %v", year, err)
+	}
+	pack, err := rulepack.Select(yearEnd)
+	return yearEnd, pack, err
+}
+
+func (e *Evaluation) summarize(tp event.TaxpayerID, year int, yearEnd date.Date, pack rulepack.Pack) (*ledger.YearSummary, error) {
+	s, res, asOf := e.state, e.result, e.asOf
 	if !s.ctx.taxpayers[tp] {
 		return nil, cite.ErrBadReference.Newf("taxpayer %s is not defined in the journal", tp)
 	}
@@ -109,6 +171,7 @@ func Summarize(entries []journal.Entry, asOf date.Date, rates *fx.Table, tp even
 
 	for _, d := range s.dividends[tp] {
 		if d.Date.Year() == year {
+			d.Reasons = slices.Clone(d.Reasons)
 			sum.DividendsInKind = append(sum.DividendsInKind, d)
 		}
 	}
