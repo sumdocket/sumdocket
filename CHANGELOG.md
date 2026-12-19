@@ -24,6 +24,9 @@ release workflow tags, builds and publishes it. Details and verification:
 - T1135 evaluation retains annual aggregates and the final position needed for
   carry-in instead of a full position snapshot after every event. This lowers memory
   use without changing tax rules, report values, refusals, or the journal format.
+- T1135 now updates only changed positions for CAD buy/sell journals. Journals
+  with FX, corporate actions, or proportional foreign-account costs continue to
+  use the general calculation.
 - The README now points to SumDocket, the hosted app at
   [sumdocket.com](https://sumdocket.com) that runs this engine: a link at the top, a
   section with a screenshot and what the app does, and a table for choosing between it

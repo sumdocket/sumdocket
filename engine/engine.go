@@ -48,6 +48,7 @@ func compute(entries []journal.Entry, asOf date.Date, rates *fx.Table) (*state, 
 	if err := s.recordMoves(); err != nil {
 		return nil, nil, err
 	}
+	positions := s.newTradePositions()
 	for _, it := range s.items {
 		if err := s.apply(it); err != nil {
 			return nil, nil, err
@@ -55,10 +56,22 @@ func compute(entries []journal.Entry, asOf date.Date, rates *fx.Table) (*state, 
 		for _, a := range s.pending[it.entry.Seq] {
 			s.addACB(it, a)
 		}
+		var k accountKey
+		var wasHeld, isTrade bool
+		if positions != nil {
+			var tr event.Trade
+			tr, isTrade = tradeOf(it.entry.Event)
+			if isTrade {
+				k = accountKey{s.ctx.accountOwner[tr.Account], tr.Account, tr.Security}
+				wasHeld = !s.held.units[k].IsZero()
+			}
+		}
 		if err := s.trackHoldings(it); err != nil {
 			return nil, nil, err
 		}
-		if err := s.snapshotT1135(it); err != nil {
+		if positions != nil {
+			positions.snapshot(s, it, k, wasHeld, isTrade)
+		} else if err := s.snapshotT1135(it); err != nil {
 			return nil, nil, err
 		}
 	}
