@@ -31,7 +31,7 @@ never a guess.
 | seq | number | positive integer: the journal line number being referred to |
 | year | number | positive integer, e.g. `2023` |
 | currency | string | three uppercase letters, e.g. `CAD`, `USD`, `EUR` (the codes in the Bank of Canada's `FX<CCC>CAD` series) |
-| boolean | `true` / `false` | a JSON literal, not a string; used only for `specified_foreign_property` |
+| boolean | `true` / `false` | a JSON literal, not a string; used for `specified_foreign_property` and `whole_history` |
 | object | `{...}` | a nested object with exactly the keys listed for it, under the same rules as a line; used only for `receive` |
 | list | `[{...}, ...]` | a non-empty array of such objects, in order; used only for `receive` |
 
@@ -49,6 +49,8 @@ Keys are listed in canonical order; *optional* keys may be omitted.
 | `define_taxpayer` | `id`; *`spouse_of`* (ID of an earlier taxpayer; decision 0002) |
 | `define_account` | `id`, `taxpayer`, `type` (`taxable` only; `tfsa`/`rrsp`/`rrif` are refused in v0.1-core), *`location`* (`canada` or `foreign`; decision 0030) |
 | `define_security` | `id`, `issuer`, `class`, *`ticker`*, `currency`, *`specified_foreign_property`* (boolean; decision 0030) |
+| `attest_account_location` | `account`, `definition` (the exact active `define_account` seq), `location` (`canada` or `foreign`), `whole_history` (must be `true`) |
+| `attest_security_sfp` | `security`, `definition` (the exact active `define_security` seq), `specified_foreign_property` (explicit boolean), `whole_history` (must be `true`) |
 | `ticker_change` | `security`, `date`, `new_ticker` |
 | `classify` | `security`, `classification` (`capital` or `business`) |
 | `buy` | `account`, `security`, `trade_date`, `settlement_date`, `quantity`, `cost`, `commission`, `currency`, *`classification`* |
@@ -99,6 +101,16 @@ Notes:
   side is the actual cost or proceeds (decision 0027).
 - `location` and `specified_foreign_property` are attestations for the T1135 flag; an
   omitted one means "not stated", never "no" (decision 0030).
+- Historical attestations fill only a fact omitted from an earlier active definition.
+  The ID and definition sequence must both match, and only one attestation of that
+  fact can be active. Use one only if the fact applied throughout the history in the
+  journal; this is not a change of location or property status at a particular date.
+  It does not assign an opening position with no account. Recompute affected years
+  after appending. Previously exported files are not changed.
+- To undo a historical attestation, append a `reversal` targeting the attestation,
+  not the original definition. Both lines remain in the journal. Readers before
+  v0.5.0 cannot load a journal containing either attestation kind, including one
+  later reversed. Update every reader before writing these events.
 - A DRIP purchase is an ordinary `buy` with commission `"0"`. A reinvested distribution
   followed by a consolidation is a `reinvested_distribution` and then a `split`
   (decision 0020).
@@ -121,9 +133,9 @@ Notes:
 - Corrections are made by appending a `reversal`, never by editing earlier lines
   (decision 0014).
 
-## Source (any kind)
+## Source
 
-Every event may carry an optional `source` object saying where an importer read it
+Except for historical attestations, events may carry an optional `source` object saying where an importer read it
 (decision 0040):
 
 ```json

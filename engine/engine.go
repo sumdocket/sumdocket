@@ -220,6 +220,9 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		d, dated := tradeDate(e.Event)
 		switch {
 		case !dated:
+			if err := s.checkHistoricalAttestation(e, sorted); err != nil {
+				return nil, err
+			}
 			s.define(e)
 		case d.After(asOf):
 			// Not yet known at the as-of date (decision 0004).
@@ -395,6 +398,38 @@ func tradeDate(e event.Event) (date.Date, bool) {
 
 // define records an undated event in the context. The journal has already
 // checked references, so this cannot fail.
+// Compute also accepts raw active entries. Fail closed on invalid attestation
+// references rather than mutating a different definition or dereferencing nil.
+func (s *state) checkHistoricalAttestation(entry journal.Entry, entries []journal.Entry) error {
+	target := func(seq event.Seq) event.Event {
+		i, ok := slices.BinarySearchFunc(entries, seq, func(e journal.Entry, seq event.Seq) int { return cmp.Compare(e.Seq, seq) })
+		if !ok || seq >= entry.Seq {
+			return nil
+		}
+		return entries[i].Event
+	}
+	switch ev := entry.Event.(type) {
+	case event.AttestAccountLocation:
+		if err := ev.Validate(); err != nil {
+			return err
+		}
+		def, ok := target(ev.Definition).(event.DefineAccount)
+		if !ok || def.ID != ev.Account || s.ctx.location[ev.Account] != "" {
+			return cite.ErrBadReference.New("attestation requires the exact, unstated account definition")
+		}
+	case event.AttestSecuritySFP:
+		if err := ev.Validate(); err != nil {
+			return err
+		}
+		def, ok := target(ev.Definition).(event.DefineSecurity)
+		_, stated := s.ctx.foreignProperty[ev.Security]
+		if !ok || def.ID != ev.Security || stated {
+			return cite.ErrBadReference.New("attestation requires the exact, unstated security definition")
+		}
+	}
+	return nil
+}
+
 func (s *state) define(e journal.Entry) {
 	switch ev := e.Event.(type) {
 	case event.OpeningLossBalance:
@@ -405,6 +440,10 @@ func (s *state) define(e journal.Entry) {
 			s.ctx.spouse[ev.ID] = ev.SpouseOf
 			s.ctx.spouse[ev.SpouseOf] = ev.ID
 		}
+	case event.AttestAccountLocation:
+		s.ctx.location[ev.Account] = ev.Location
+	case event.AttestSecuritySFP:
+		s.ctx.foreignProperty[ev.Security] = ev.SpecifiedForeignProperty == event.SFPYes
 	case event.DefineAccount:
 		s.ctx.accountOwner[ev.ID] = ev.Taxpayer
 		s.ctx.location[ev.ID] = ev.Location

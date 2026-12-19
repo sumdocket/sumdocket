@@ -53,6 +53,12 @@ const (
 	KindRolloverElectionOut             Kind = "rollover_election_out"
 )
 
+// Event kinds for explicit missing-only historical tax facts.
+const (
+	KindAttestAccountLocation Kind = "attest_account_location"
+	KindAttestSecuritySFP     Kind = "attest_security_sfp"
+)
+
 var kinds = []Kind{
 	KindDefineTaxpayer, KindDefineAccount, KindDefineSecurity, KindTickerChange,
 	KindClassify, KindBuy, KindSell, KindRegisteredRepurchaseDeclaration, KindReversal,
@@ -60,6 +66,7 @@ var kinds = []Kind{
 	KindOpeningPool, KindOpeningLossBalance, KindFXConversion, KindForeignCashReceipt,
 	KindForeignCashPayment, KindForeignCashTransfer, KindOpeningForeignCash, KindT3Slip,
 	KindReorganization, KindElectedTransfer, KindSpinOff, KindSpinOffElection, KindRolloverElectionOut,
+	KindAttestAccountLocation, KindAttestSecuritySFP,
 }
 
 // Kinds returns the supported event kinds in canonical order.
@@ -123,6 +130,12 @@ func (s Sourced) Origin() Source { return s.Source }
 // outside this package's kinds, which only a programming error can pass.
 func WithSource(e Event, s Source) Event {
 	switch e := e.(type) {
+	case AttestAccountLocation:
+		e.Source = s
+		return e
+	case AttestSecuritySFP:
+		e.Source = s
+		return e
 	case DefineTaxpayer:
 		e.Source = s
 		return e

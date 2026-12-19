@@ -29,3 +29,5 @@
 {"kind":"spin_off","security":"S1","date":"2025-07-01","currency":"USD","receive":{"security":"S4","units_per_old":"0.25","fmv_per_unit":"30"},"original_fmv_per_unit":"120","attest":"Form 8937 and the 86.1 information filing"}
 {"kind":"spin_off_election","taxpayer":"T1","spin_off":29,"year":2025,"attest":"86.1 election letter filed with the 2025 return"}
 {"kind":"rollover_election_out","taxpayer":"T1","reorganization":26,"attest":"Gain reported on the 2025 Schedule 3"}
+{"kind":"attest_account_location","account":"A1","definition":3,"location":"canada","whole_history":true}
+{"kind":"attest_security_sfp","security":"S1","definition":4,"specified_foreign_property":false,"whole_history":true}
