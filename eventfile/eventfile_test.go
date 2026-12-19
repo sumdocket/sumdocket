@@ -26,8 +26,8 @@ func TestReadAllKinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(evs) != 31 {
-		t.Fatalf("got %d events, want 31", len(evs))
+	if len(evs) != 33 {
+		t.Fatalf("got %d events, want 33", len(evs))
 	}
 	seen := map[event.Kind]bool{}
 	for _, e := range evs {
@@ -364,5 +364,26 @@ func TestCorporateActionMutations(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestHistoricalAttestationEncodeRequiresExplicitValidValues(t *testing.T) {
+	for _, e := range []event.Event{
+		event.AttestSecuritySFP{Security: "S1", Definition: 1, WholeHistory: true},
+		event.AttestSecuritySFP{Security: "S1", Definition: 1, WholeHistory: true, SpecifiedForeignProperty: "maybe"},
+		event.AttestAccountLocation{Account: "A1", Definition: 1, Location: event.InCanada},
+	} {
+		if _, err := Encode(e); err == nil {
+			t.Fatalf("invalid attestation encoded: %+v", e)
+		}
+	}
+	e := event.AttestSecuritySFP{Security: "S1", Definition: 1, WholeHistory: true, SpecifiedForeignProperty: event.SFPNo}
+	encoded, err := Encode(e)
+	if err != nil || !bytes.Contains(encoded, []byte(`"specified_foreign_property":false`)) {
+		t.Fatalf("explicit false: %s %v", encoded, err)
+	}
+	parsed, err := ReadAll(bytes.NewReader(encoded))
+	if err != nil || len(parsed) != 1 || parsed[0].(event.AttestSecuritySFP) != e {
+		t.Fatalf("explicit false did not roundtrip: %+v %v", parsed, err)
 	}
 }

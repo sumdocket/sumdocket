@@ -12,6 +12,21 @@ release workflow tags, builds and publishes it. Details and verification:
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
+### Breaking
+
+- New explicit, reversible T1135 journal attestations can complete a missing
+  original account location or specified foreign property declaration for its
+  whole recorded history. Older versions cannot read journals containing these
+  event kinds. Upgrade readers before writing either event; after a write,
+  rolling back to an older parser is unsafe. Existing journals need no migration.
+
+### Added
+
+- Go callers can use structured T1135 refusal targets without parsing wording.
+  Previously emitted CLI JSON stays unchanged.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

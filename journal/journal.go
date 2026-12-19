@@ -39,7 +39,8 @@ var ErrTampered = errors.New("journal: hash chain does not verify")
 // Journal is an append-only event journal. The zero value is not usable;
 // call New.
 type Journal struct {
-	entries []Entry
+	entries  []Entry
+	attested map[event.Seq]bool // active missing-fact attestation keyed by target definition
 
 	reversed map[event.Seq]bool
 	refCount map[event.Seq]int         // active events referring to a seq
@@ -64,6 +65,7 @@ type election struct {
 func New() *Journal {
 	return &Journal{
 		reversed:   map[event.Seq]bool{},
+		attested:   map[event.Seq]bool{},
 		refCount:   map[event.Seq]int{},
 		refsOf:     map[event.Seq][]event.Seq{},
 		taxpayers:  map[event.TaxpayerID]event.Seq{},
@@ -106,6 +108,24 @@ func (j *Journal) Append(e event.Event) (event.Seq, error) {
 // sequence numbers e refers to.
 func (j *Journal) check(e event.Event) ([]event.Seq, error) {
 	switch e := e.(type) {
+	case event.AttestAccountLocation:
+		seq, ok := j.accounts[e.Account]
+		if !ok || seq != e.Definition {
+			return nil, cite.ErrBadReference.New("attestation requires the exact active account definition")
+		}
+		if j.attested[seq] || j.entries[seq-1].Event.(event.DefineAccount).Location != "" {
+			return nil, cite.ErrInvalidEvent.New("account location is already stated")
+		}
+		return []event.Seq{seq}, nil
+	case event.AttestSecuritySFP:
+		seq, ok := j.securities[e.Security]
+		if !ok || seq != e.Definition {
+			return nil, cite.ErrBadReference.New("attestation requires the exact active security definition")
+		}
+		if j.attested[seq] || j.entries[seq-1].Event.(event.DefineSecurity).SpecifiedForeignProperty != nil {
+			return nil, cite.ErrInvalidEvent.New("specified foreign property is already stated")
+		}
+		return []event.Seq{seq}, nil
 	case event.DefineTaxpayer:
 		if _, dup := j.taxpayers[e.ID]; dup {
 			return nil, cite.ErrInvalidEvent.Newf("taxpayer %s is already defined", e.ID)
@@ -368,6 +388,10 @@ func (j *Journal) apply(seq event.Seq, e event.Event, refs []event.Seq) {
 		}
 	}
 	switch e := e.(type) {
+	case event.AttestAccountLocation:
+		j.attested[e.Definition] = true
+	case event.AttestSecuritySFP:
+		j.attested[e.Definition] = true
 	case event.DefineTaxpayer:
 		j.taxpayers[e.ID] = seq
 		if e.SpouseOf != "" {
@@ -398,6 +422,10 @@ func (j *Journal) unapply(target event.Seq) {
 	}
 	delete(j.refsOf, target)
 	switch e := j.entries[target-1].Event.(type) {
+	case event.AttestAccountLocation:
+		delete(j.attested, e.Definition)
+	case event.AttestSecuritySFP:
+		delete(j.attested, e.Definition)
 	case event.DefineTaxpayer:
 		delete(j.taxpayers, e.ID)
 		if e.SpouseOf != "" {

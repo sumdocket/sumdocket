@@ -198,6 +198,18 @@ func (o *object) optionalSigned(key string) *money.Amount {
 	return &a
 }
 
+func isTrue(v *bool) bool { return v != nil && *v }
+
+func sfpFact(v *bool) event.SFPFact {
+	if v == nil {
+		return ""
+	}
+	if *v {
+		return event.SFPYes
+	}
+	return event.SFPNo
+}
+
 // optionalBool returns a JSON true or false, or nil when the key is
 // omitted.
 func (o *object) optionalBool(key string) *bool {
@@ -417,6 +429,10 @@ func decodeKind(k event.Kind, o *object) event.Event {
 		}
 	}
 	switch k {
+	case event.KindAttestAccountLocation:
+		return event.AttestAccountLocation{Account: event.AccountID(o.str("account", true)), Definition: event.Seq(o.positive("definition")), Location: event.AccountLocation(o.str("location", true)), WholeHistory: isTrue(o.optionalBool("whole_history"))}
+	case event.KindAttestSecuritySFP:
+		return event.AttestSecuritySFP{Security: event.SecurityID(o.str("security", true)), Definition: event.Seq(o.positive("definition")), SpecifiedForeignProperty: sfpFact(o.optionalBool("specified_foreign_property")), WholeHistory: isTrue(o.optionalBool("whole_history"))}
 	case event.KindDefineTaxpayer:
 		return event.DefineTaxpayer{
 			ID:       event.TaxpayerID(o.str("id", true)),
@@ -621,6 +637,16 @@ func optDate(d date.Date) string {
 
 func pairs(e event.Event) ([]kv, error) {
 	switch e := e.(type) {
+	case event.AttestAccountLocation:
+		if err := event.Check(e); err != nil {
+			return nil, err
+		}
+		return []kv{{"account", string(e.Account), false}, {"definition", int64(e.Definition), false}, {"location", string(e.Location), false}, {"whole_history", e.WholeHistory, false}}, nil
+	case event.AttestSecuritySFP:
+		if err := event.Check(e); err != nil {
+			return nil, err
+		}
+		return []kv{{"security", string(e.Security), false}, {"definition", int64(e.Definition), false}, {"specified_foreign_property", e.SpecifiedForeignProperty == event.SFPYes, false}, {"whole_history", e.WholeHistory, false}}, nil
 	case event.DefineTaxpayer:
 		return []kv{{"id", string(e.ID), false}, {"spouse_of", string(e.SpouseOf), true}}, nil
 	case event.DefineAccount:
@@ -781,6 +807,8 @@ func writePairs(b *bytes.Buffer, ps []kv) {
 			writeString(b, v)
 		case int64:
 			b.WriteString(strconv.FormatInt(v, 10))
+		case bool:
+			b.WriteString(strconv.FormatBool(v))
 		case *bool:
 			b.WriteString(strconv.FormatBool(*v))
 		case *money.Amount:

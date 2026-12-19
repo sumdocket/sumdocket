@@ -336,7 +336,7 @@ func (s *state) t1135Flag(tp event.TaxpayerID, year int, pack rulepack.Pack) (*l
 		return nil, &ledger.Refusal{Code: cite.ErrBusinessProperty, Message: "business-classified " + names(business) +
 			" would count as specified foreign property, unless used or held exclusively in carrying on an active business, which the engine cannot decide (ITA 233.3(1); decision 0035)"}
 	case len(undeclared) > 0:
-		return nil, &ledger.Refusal{Code: cite.ErrSFPUndeclared, Message: "add specified_foreign_property (true or false) to the define_security of " + names(undeclared) + " (decision 0030)"}
+		return nil, &ledger.Refusal{Code: cite.ErrSFPUndeclared, Message: "add specified_foreign_property (true or false) to the define_security of " + names(undeclared) + " (decision 0030)", MissingT1135: &ledger.MissingT1135Facts{Securities: slices.Sorted(maps.Keys(undeclared))}}
 	}
 	if o, found := s.firstOverdraw(tp, year); found {
 		what := string(o.security)
@@ -350,8 +350,14 @@ func (s *state) t1135Flag(tp event.TaxpayerID, year int, pack rulepack.Pack) (*l
 	}
 	switch {
 	case len(unlocated) > 0:
+		missing := &ledger.MissingT1135Facts{UnattributedOpening: unlocated[""]}
+		for _, id := range slices.Sorted(maps.Keys(unlocated)) {
+			if id != "" {
+				missing.Accounts = append(missing.Accounts, id)
+			}
+		}
 		return nil, &ledger.Refusal{Code: cite.ErrLocationUndeclared, Message: "add location (canada or foreign) to " + accountNames(unlocated) +
-			"; an opening_pool without an account is shown as (opening position) and needs an account (decisions 0030, 0038)"}
+			"; an opening_pool without an account is shown as (opening position) and needs an account (decisions 0030, 0038)", MissingT1135: missing}
 	}
 
 	if flag.FirstReached.IsZero() {

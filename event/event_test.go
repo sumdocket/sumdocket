@@ -97,6 +97,7 @@ func TestKinds(t *testing.T) {
 		KindOpeningPool, KindOpeningLossBalance, KindFXConversion, KindForeignCashReceipt,
 		KindForeignCashPayment, KindForeignCashTransfer, KindOpeningForeignCash, KindT3Slip,
 		KindReorganization, KindElectedTransfer, KindSpinOff, KindSpinOffElection, KindRolloverElectionOut,
+		KindAttestAccountLocation, KindAttestSecuritySFP,
 	}
 	got := Kinds()
 	if len(got) != len(want) {

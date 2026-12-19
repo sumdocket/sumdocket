@@ -107,6 +107,17 @@ type T1135Flag struct {
 type Refusal struct {
 	Code    cite.ErrorCode `json:"code"`
 	Message string         `json:"message"`
+	// MissingT1135 provides exact actionable and unattributed targets to
+	// Go callers. It is not a change to the existing CLI JSON format.
+	MissingT1135 *MissingT1135Facts `json:"-"`
+}
+
+// MissingT1135Facts describes unresolved historical declarations; these
+// identifiers are not inferred from the refusal's display text.
+type MissingT1135Facts struct {
+	Securities          []event.SecurityID
+	Accounts            []event.AccountID
+	UnattributedOpening bool
 }
 
 // Disposed is one actual or deemed disposition in the year: the record
