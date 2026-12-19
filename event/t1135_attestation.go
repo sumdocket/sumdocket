@@ -13,7 +13,10 @@ type AttestAccountLocation struct {
 	Sourced
 }
 
+// Kind identifies an account location attestation.
 func (AttestAccountLocation) Kind() Kind { return KindAttestAccountLocation }
+
+// Validate checks the attestation fields before journal validation.
 func (e AttestAccountLocation) Validate() error {
 	if err := checkID("account", string(e.Account)); err != nil {
 		return err
@@ -27,6 +30,7 @@ func (e AttestAccountLocation) Validate() error {
 // SFPFact is a value-level attestation: zero is unstated, not false.
 type SFPFact string
 
+// SFPYes and SFPNo are explicit answers; an empty fact is invalid.
 const (
 	SFPYes SFPFact = "yes"
 	SFPNo  SFPFact = "no"
@@ -42,7 +46,10 @@ type AttestSecuritySFP struct {
 	Sourced
 }
 
+// Kind identifies a specified foreign property attestation.
 func (AttestSecuritySFP) Kind() Kind { return KindAttestSecuritySFP }
+
+// Validate checks the attestation fields before journal validation.
 func (e AttestSecuritySFP) Validate() error {
 	if err := checkID("security", string(e.Security)); err != nil {
 		return err

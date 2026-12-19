@@ -53,6 +53,7 @@ const (
 	KindRolloverElectionOut             Kind = "rollover_election_out"
 )
 
+// Event kinds for explicit missing-only historical tax facts.
 const (
 	KindAttestAccountLocation Kind = "attest_account_location"
 	KindAttestSecuritySFP     Kind = "attest_security_sfp"
