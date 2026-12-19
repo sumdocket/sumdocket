@@ -174,22 +174,60 @@ type t1135Snap struct {
 	business   map[event.SecurityID]bool // business-classified property that would count (decision 0035)
 }
 
-// snapshotT1135 records every taxpayer's position after item it.
+// t1135Annual keeps the year's aggregate and its exact last position
+// for carry into the next reported year.
+type t1135Annual struct {
+	last         t1135Snap
+	relevant     bool
+	maxCost      money.Amount
+	firstReached date.Date
+	undeclared   map[event.SecurityID]bool
+	unlocated    map[event.AccountID]bool
+	business     map[event.SecurityID]bool
+}
+
+func newT1135Annual() *t1135Annual {
+	return &t1135Annual{
+		last:       t1135Snap{undeclared: map[event.SecurityID]bool{}, unlocated: map[event.AccountID]bool{}, business: map[event.SecurityID]bool{}},
+		undeclared: map[event.SecurityID]bool{}, unlocated: map[event.AccountID]bool{}, business: map[event.SecurityID]bool{},
+	}
+}
+
+// snapshotT1135 updates every taxpayer's annual position after item it.
 func (s *state) snapshotT1135(it item) error {
+	year := it.date.Year()
 	for tp := range s.ctx.taxpayers {
-		snap, err := s.position(tp)
+		years := s.t1135[tp]
+		if years == nil {
+			years = make(map[int]*t1135Annual)
+			s.t1135[tp] = years
+		}
+		stats := years[year]
+		if stats == nil {
+			stats = newT1135Annual()
+			years[year] = stats
+		}
+		snap, err := s.position(tp, stats)
 		if err != nil {
 			return err
 		}
 		snap.date = it.date
-		s.t1135[tp] = append(s.t1135[tp], snap)
+		stats.last = snap
+		stats.relevant = stats.relevant || snap.relevant
+		if snap.cost.Cmp(stats.maxCost) > 0 {
+			stats.maxCost, stats.firstReached = snap.cost, snap.date
+		}
 	}
 	return nil
 }
 
-// position computes tp's current cost amount and missing inputs.
-func (s *state) position(tp event.TaxpayerID) (t1135Snap, error) {
-	snap := t1135Snap{undeclared: map[event.SecurityID]bool{}, unlocated: map[event.AccountID]bool{}, business: map[event.SecurityID]bool{}}
+// position computes the same contributions using the last position's
+// reusable buffers. Annual refusal unions are separate and unconditional.
+func (s *state) position(tp event.TaxpayerID, stats *t1135Annual) (t1135Snap, error) {
+	snap := t1135Snap{undeclared: stats.last.undeclared, unlocated: stats.last.unlocated, business: stats.last.business}
+	clear(snap.undeclared)
+	clear(snap.unlocated)
+	clear(snap.business)
 	for k, units := range s.held.units {
 		if k.tp != tp || units.IsZero() {
 			continue
@@ -201,10 +239,10 @@ func (s *state) position(tp event.TaxpayerID) (t1135Snap, error) {
 		}
 		switch {
 		case !attested:
-			snap.undeclared[k.sec] = true
+			snap.undeclared[k.sec], stats.undeclared[k.sec] = true, true
 		case s.ctx.isBusiness(k.sec):
 			if sfp || located == event.OutsideCanada {
-				snap.business[k.sec] = true
+				snap.business[k.sec], stats.business[k.sec] = true, true
 			}
 		case sfp:
 			// Counted once per security below, from the whole pool.
@@ -217,7 +255,7 @@ func (s *state) position(tp event.TaxpayerID) (t1135Snap, error) {
 				snap.cost = snap.cost.Add(share)
 			}
 		case located == "":
-			snap.unlocated[k.account] = true
+			snap.unlocated[k.account], stats.unlocated[k.account] = true, true
 		}
 	}
 	for k, p := range s.pools {
@@ -240,7 +278,7 @@ func (s *state) position(tp event.TaxpayerID) (t1135Snap, error) {
 				snap.cost = snap.cost.Add(share)
 			}
 		case "":
-			snap.unlocated[k.account] = true
+			snap.unlocated[k.account], stats.unlocated[k.account] = true, true
 		}
 	}
 	return snap, nil
@@ -261,28 +299,36 @@ func shareOf(acb money.Amount, held, total money.Quantity) (money.Amount, error)
 // missing, or neither when nothing in the year bears on it (decision 0038).
 func (s *state) t1135Flag(tp event.TaxpayerID, year int, pack rulepack.Pack) (*ledger.T1135Flag, *ledger.Refusal) {
 	start, _ := date.Parse(fmt.Sprintf("%04d-01-01", year))
-	var inYear []t1135Snap
-	for _, snap := range s.t1135[tp] {
-		switch {
-		case snap.date.Before(start):
-			snap.date = start // carried in: in effect from January 1
-			inYear = []t1135Snap{snap}
-		case snap.date.Year() == year:
-			inYear = append(inYear, snap)
+	years := s.t1135[tp]
+	current := years[year]
+	var carried *t1135Annual
+	var previous int
+	for y, value := range years {
+		if y < year && (carried == nil || y > previous) {
+			previous, carried = y, value
 		}
 	}
-	if !slices.ContainsFunc(inYear, func(s t1135Snap) bool { return s.relevant }) {
+	if (carried == nil || !carried.last.relevant) && (current == nil || !current.relevant) {
 		return nil, nil
 	}
 
 	undeclared, unlocated, business := map[event.SecurityID]bool{}, map[event.AccountID]bool{}, map[event.SecurityID]bool{}
 	flag := &ledger.T1135Flag{}
-	for _, snap := range inYear {
+	if carried != nil {
+		snap := carried.last
 		maps.Copy(undeclared, snap.undeclared)
 		maps.Copy(unlocated, snap.unlocated)
 		maps.Copy(business, snap.business)
 		if snap.cost.Cmp(flag.MaxCostAmount) > 0 {
-			flag.MaxCostAmount, flag.FirstReached = snap.cost, snap.date
+			flag.MaxCostAmount, flag.FirstReached = snap.cost, start
+		}
+	}
+	if current != nil {
+		maps.Copy(undeclared, current.undeclared)
+		maps.Copy(unlocated, current.unlocated)
+		maps.Copy(business, current.business)
+		if current.maxCost.Cmp(flag.MaxCostAmount) > 0 {
+			flag.MaxCostAmount, flag.FirstReached = current.maxCost, current.firstReached
 		}
 	}
 	switch {

@@ -146,7 +146,7 @@ type state struct {
 	pools    map[poolKey]*ledger.Pool
 	cash     map[cashKey]*ledger.CashPool // foreign currency held (cash.go)
 	held     holdings                     // units and cash by account (t1135.go)
-	t1135    map[event.TaxpayerID][]t1135Snap
+	t1135    map[event.TaxpayerID]map[int]*t1135Annual
 	excluded []ledger.Excluded
 	// dividends are spin-off shares received without the 86.1 election
 	// (decision 0049), by taxpayer.
@@ -192,7 +192,7 @@ func newState(entries []journal.Entry, asOf date.Date) (*state, error) {
 		pools:       map[poolKey]*ledger.Pool{},
 		cash:        map[cashKey]*ledger.CashPool{},
 		held:        holdings{units: map[accountKey]money.Quantity{}, cash: map[cashAccountKey]money.Quantity{}},
-		t1135:       map[event.TaxpayerID][]t1135Snap{},
+		t1135:       map[event.TaxpayerID]map[int]*t1135Annual{},
 		provisional: map[poolKey]bool{},
 		rocApplied:  map[rocKey]money.Amount{},
 		dividends:   map[event.TaxpayerID][]ledger.DividendInKind{},
