@@ -1,0 +1,19 @@
+# A French-language export: semicolons, decimal commas with space grouping,
+# a currency symbol after the amount, and two title lines above the table.
+schema: courtier-fr-v1
+delimiter: semicolon
+header-row: 3
+number-format: 1 234,56
+currency-symbol: $
+date-column: Date
+date-format: 2006-01-02
+action-column: Type
+action Achat: buy
+action Vente: sell
+action Dividende: skip
+account-column: Compte
+symbol-column: Symbole
+quantity-column: Quantité
+amount-column: Montant
+commission-column: Frais
+currency-column: Devise

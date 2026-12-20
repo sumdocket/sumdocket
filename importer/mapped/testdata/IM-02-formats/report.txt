@@ -1,0 +1,10 @@
+Import of activities.csv (sha256 0000000000000000000000000000000000000000000000000000000000000000)
+Rows: 4 mapped to 4 proposed events, 1 skipped, 3 flagged.
+
+Flagged rows (nothing was proposed for them; decide each one):
+  row 7: column "Montant" value "1,234.56" does not match number-format 1 234,56
+  row 8: column "Montant" value "12 34,00" does not match number-format 1 234,56
+  row 9: column "Montant" value "10,00 €" does not match number-format 1 234,56
+
+Skipped rows (no ACB effect), by code:
+  Dividende: 1

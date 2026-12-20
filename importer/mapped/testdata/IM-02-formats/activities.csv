@@ -1,0 +1,11 @@
+Relevé d'activité "Compte X-1
+Généré le 2025-05-01
+Date;Type;Compte;Symbole;Quantité;Montant;Frais;Devise
+2025-01-03;Achat;X-1;ABC;1 000;12 345,67 $;9,99 $;CAD
+2025-02-10;Vente;X-1;ABC;-400;-5 000,00 $;9,99;CAD
+2025-03-31;Dividende;X-1;ABC;0;12,00;0;CAD
+2025-04-01;Achat;X-1;ABC;1;1,234.56;0;CAD
+2025-04-02;Achat;X-1;ABC;1;12 34,00;0;CAD
+2025-04-03;Achat;X-1;ABC;1;10,00 €;0;CAD
+2025-04-04;Achat;X-1;ABC;2;20,5;0;CAD
+2025-04-07;Achat;X-1;ABC;1;1 000,00;0;CAD
