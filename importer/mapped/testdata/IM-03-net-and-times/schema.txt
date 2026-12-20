@@ -1,0 +1,14 @@
+# Dates carry a time of day, and a net amount column checks the total.
+schema: broker-net-v1
+date-column: Executed
+date-format: 2006-01-02 15:04:05
+action-column: Side
+action BUY: buy
+action SELL: sell
+account-column: Account
+symbol-column: Symbol
+quantity-column: Qty
+amount-column: Gross
+commission-column: Fee
+net-amount-column: Net
+currency-column: Currency

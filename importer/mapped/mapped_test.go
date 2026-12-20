@@ -173,15 +173,45 @@ func TestTabsAndHeaderRow(t *testing.T) {
 }
 
 func TestFormatMutations(t *testing.T) {
-	dir := filepath.Join("testdata", "IM-02-formats")
-	s := mustSchema(t, golden.Read(t, dir, "schema.txt"))
-	m, err := importer.ParseMap(strings.NewReader(golden.Read(t, dir, "map.txt")))
+	for _, name := range []string{"IM-02-formats", "IM-03-net-and-times"} {
+		dir := filepath.Join("testdata", name)
+		s := mustSchema(t, golden.Read(t, dir, "schema.txt"))
+		m, err := importer.ParseMap(strings.NewReader(golden.Read(t, dir, "map.txt")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, in := range golden.Mutate([]byte(golden.Read(t, dir, "activities.csv")), 2000, ";,\n\"-.:0123456789 $ABSV") {
+			if p, err := Import(file, in, s, m); err == nil {
+				golden.CheckLoads(t, p)
+			}
+		}
+	}
+}
+
+func TestColonsInSchemaValues(t *testing.T) {
+	s := mustSchema(t, "schema: v1:2\ndate-column: Time: UTC\ndate-format: 2006-01-02 15:04\n"+
+		"action-column: A\naction Buy: Sell: buy\naccount-column: Acct\nsymbol-column: Sym\n"+
+		"quantity-column: Q\namount-column: Amt\ncurrency-column: C\n")
+	if s.Name != "v1:2" || s.format != "2006-01-02 15:04" || s.columns["date-column"] != "Time: UTC" {
+		t.Errorf("fixed keys split at the first colon: got %q, %q, %q", s.Name, s.format, s.columns["date-column"])
+	}
+	if s.actions["Buy: Sell"] != "buy" {
+		t.Errorf("an action value keeps its colon: got %v", s.actions)
+	}
+}
+
+func TestNetWithoutCommission(t *testing.T) {
+	s := mustSchema(t, minimal+"net-amount-column: N\n")
+	m, err := importer.ParseMap(strings.NewReader("account X: A1\nsecurity ABC: S1\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, in := range golden.Mutate([]byte(golden.Read(t, dir, "activities.csv")), 2000, ";\n\"-.,0123456789 $AV") {
-		if p, err := Import(file, in, s, m); err == nil {
-			golden.CheckLoads(t, p)
-		}
+	in := "D,A,Acct,Sym,Q,Amt,N,C\n2025-01-02,B,X,ABC,3,30.00,30,CAD\n2025-01-03,B,X,ABC,3,30.00,31.00,CAD\n"
+	p, err := Import(file, []byte(in), s, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Events) != 1 || len(p.Flags) != 1 {
+		t.Fatalf("want one event and one flag, got %d events and flags %v", len(p.Events), p.Flags)
 	}
 }

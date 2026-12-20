@@ -1,0 +1,7 @@
+Import of activities.csv (sha256 0000000000000000000000000000000000000000000000000000000000000000)
+Rows: 3 mapped to 3 proposed events, 0 skipped, 3 flagged.
+
+Flagged rows (nothing was proposed for them; decide each one):
+  row 4: Gross 109.99 + Fee 9.99 is not Net 109.99: check that Gross holds the total before commission
+  row 5: column "Executed" value "2025-03-04" does not match date-format 2006-01-02 15:04:05
+  row 7: Gross 10.00 + Fee 0 is not Net 10.01: check that Gross holds the total before commission
