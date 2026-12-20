@@ -18,6 +18,7 @@
 //	commission-column: Fees            # optional; defaults to 0
 //	commission-currency-column: Fee Ccy  # optional
 //	currency-column: Currency
+//	net-amount-column: Net             # optional; the row is flagged unless it equals amount ± commission
 //
 // Four optional lines describe how the file is written (decision 0051).
 // Each is declared by the person, never guessed, and a file that sets none
@@ -81,8 +82,15 @@ var delimiters = map[string]rune{"comma": ',', "semicolon": ';', "tab": '\t'}
 var (
 	required = []string{"date-column", "action-column", "account-column", "symbol-column",
 		"quantity-column", "amount-column", "currency-column"}
-	optional = []string{"settlement-column", "commission-column", "commission-currency-column"}
+	optional = []string{"settlement-column", "commission-column", "commission-currency-column", "net-amount-column"}
+	// formatKeys describe how the file is written (decision 0051).
+	formatKeys = []string{"schema", "date-format", "delimiter", "header-row", "number-format", "currency-symbol"}
 )
+
+// fixedKey reports whether key is a schema key rather than an action line.
+func fixedKey(key string) bool {
+	return slices.Contains(formatKeys, key) || slices.Contains(required, key) || slices.Contains(optional, key)
+}
 
 // ParseSchema reads a schema file. Errors name the line.
 func ParseSchema(r io.Reader) (*Schema, error) {
@@ -97,9 +105,15 @@ func ParseSchema(r io.Reader) (*Schema, error) {
 		if line == "" {
 			continue
 		}
-		i := strings.LastIndex(line, ":")
+		// A schema key ends at the first colon, so a date layout or column
+		// name may hold one; an action line ends at the last, so an action
+		// value may (decision 0051).
+		i := strings.Index(line, ":")
 		if i < 0 {
 			return nil, fmt.Errorf("schema line %d: want \"key: value\", got %q", n, line)
+		}
+		if !fixedKey(strings.TrimSpace(line[:i])) {
+			i = strings.LastIndex(line, ":")
 		}
 		key, value := strings.TrimSpace(line[:i]), strings.TrimSpace(line[i+1:])
 		if value == "" {
@@ -319,6 +333,33 @@ func (r row) date(key string) (date.Date, error) {
 	return date.Parse(t.Format(time.DateOnly))
 }
 
+// checkNet flags the row unless the stated net amount is exactly the total
+// plus the commission on a buy, or less it on a sell: the check the
+// Questrade importer makes (decision 0041 point 4), which catches a net
+// column mapped as the total. Nothing is computed from a price.
+func (r row) checkNet(action string, amount, commission money.Amount) error {
+	if _, ok := r.col["net-amount-column"]; !ok {
+		return nil
+	}
+	net, err := r.magnitude("net-amount-column")
+	if err != nil {
+		return err
+	}
+	want, op := amount.Add(commission), "+"
+	if action == "sell" {
+		want, op = amount.Sub(commission), "-"
+	}
+	if want.Equal(net) {
+		return nil
+	}
+	total := fmt.Sprintf("%s %s", r.s.columns["amount-column"], r.get("amount-column"))
+	if c, ok := r.s.columns["commission-column"]; ok {
+		total += fmt.Sprintf(" %s %s %s", op, c, r.get("commission-column"))
+	}
+	return importer.Flagf("%s is not %s %s: check that %s holds the total before commission",
+		total, r.s.columns["net-amount-column"], r.get("net-amount-column"), r.s.columns["amount-column"])
+}
+
 func (r row) dispatch(p *importer.Proposal, m *importer.Map) error {
 	if len(r.f) != r.width {
 		return importer.Flagf("row has %d fields, want %d", len(r.f), r.width)
@@ -366,6 +407,9 @@ func (r row) dispatch(p *importer.Proposal, m *importer.Map) error {
 	// A zero commission has no currency to disagree about.
 	if c := r.get("commission-currency-column"); c != "" && c != currency && !commission.IsZero() {
 		return importer.Flagf("commission currency %s differs from the trade currency %s: not supported until a broker shows the case (decisions 0034, 0044)", c, currency)
+	}
+	if err := r.checkNet(action, amount, commission); err != nil {
+		return err
 	}
 	if qty.IsZero() {
 		return importer.Flagf("quantity is zero")
