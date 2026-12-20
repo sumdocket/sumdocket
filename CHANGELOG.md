@@ -12,6 +12,21 @@ release workflow tags, builds and publishes it. Details and verification:
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-20
+
+### Added
+
+- The column-mapped CSV importer reads semicolon- and tab-separated files,
+  files with title lines above the header, grouped or decimal-comma numbers
+  such as `1 234,56`, and amounts carrying a currency symbol. Each is declared
+  in the schema (`delimiter`, `header-row`, `number-format`, `currency-symbol`)
+  and never guessed; schemas without these lines read files as before
+  (decision 0051).
+- A column-mapped CSV can name a net amount column. A row is flagged unless
+  the net equals the total plus the commission on a buy, or less it on a
+  sell, which catches a net total mapped as the amount. Date layouts may
+  include a time of day, and column names may hold a colon (decision 0052).
+
 ## [0.5.0] - 2026-12-19
 
 ### Breaking

@@ -72,6 +72,8 @@ day). No open points remain.
 | [0048](0048-elected-transfer.md) | Route 85: elected amount in statutory order, 85(1)(f)-(h) costs, loss-producing elections refused | C-Q1, Q11 | 05 rule 9E | statute + engine choice (refusal) |
 | [0049](0049-spin-offs.md) | Spin-offs: 86.1 with the election; 52(2) cost and a dividend in kind without it | C-Q8, Q9 | 05 rule 10 | statute |
 | [0050](0050-same-day-foreign-cash-arrivals.md) | Same-day foreign cash: arrivals (conversion from CAD, receipt, opening balance) come before the day's other events; amends 0007 point 3 | sumdocket-app#205 | 05 Part 7 F, rule 11 | engine choice |
+| [0051](0051-mapped-file-formats.md) | Mapped CSV formats: declared delimiter, header row, number format and currency symbol; defaults unchanged | sumdocket-app column mapper | — | engine choice (format) |
+| [0052](0052-mapped-net-check-and-times.md) | Mapped CSV: optional net amount checked exactly against amount ± commission; colons allowed in schema values, so dates may carry a time | sumdocket-app column mapper | — | engine choice (format) |
 
 Decisions are changed by adding a new record that supersedes an old one; superseded
 records stay in place with a pointer to their replacement.
