@@ -12,6 +12,8 @@ release workflow tags, builds and publishes it. Details and verification:
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-20
+
 ### Added
 
 - The column-mapped CSV importer reads semicolon- and tab-separated files,
